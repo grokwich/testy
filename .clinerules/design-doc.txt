@@ -1,0 +1,16 @@
+Please refer to the design doc for technical guidance and clearification.
+```
+/Users/marko/cmdr/git/cmdr-dev-testy/docs/*.md
+```
+
+If you are uncertain, please discuss with me.
+
+Please update the documentation to keep it consistent with any conversation or requests.
+
+
+## Project Tech
+
+- Typescript with ESM modules
+- pnpm with Workspaces
+- Turbo build system
+- ViTest for testing
