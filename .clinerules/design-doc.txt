@@ -1,16 +1,32 @@
-Please refer to the design doc for technical guidance and clearification.
-```
-/Users/marko/cmdr/git/cmdr-dev-testy/docs/*.md
-```
+If you are missing, or lacking in context, then please refer to the design docs for technical guidance and clearification.
 
-If you are uncertain, please discuss with me.
+1. 
+/Users/marko/cmdr/git/cmdr-dev-testy/docs/testy-architecture.md
+
+2. 
+/Users/marko/cmdr/git/cmdr-dev-testy/docs/testy-developer-guide.md
+
+3. 
+/Users/marko/cmdr/git/cmdr-dev-testy/docs/testy-extending.md
+
+4.
+/Users/marko/cmdr/git/cmdr-dev-testy/docs/testy-babel-transformation.md
+
+5.
+/Users/marko/cmdr/git/cmdr-dev-testy/docs/testy-transform-testing.md
+
+After reading these design docs, then read the Development Plan.
+
+If you not certain, please ask and confirm that step of the Plan we are working on.
+
+If anything is unclear or you need more information about specific aspects, please ask questions before proceeding with the implementation guidance.
 
 Please update the documentation to keep it consistent with any conversation or requests.
 
 
-## Project Tech
+## Primary Project Tech
 
 - Typescript with ESM modules
 - pnpm with Workspaces
-- Turbo build system
+- Turborepo build system
 - ViTest for testing

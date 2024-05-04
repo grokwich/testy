@@ -1,0 +1,19 @@
+{
+    "name": "@cmdr-dev/testy",
+    "version": "0.1.0",
+    "description": "Type-safe verification chains for TypeScript",
+    "type": "module",
+    "main": "dist/index.js",
+    "types": "dist/index.d.ts",
+    "scripts": {
+        "build": "tsc",
+        "test": "vitest run",
+        "test:watch": "vitest watch",
+        "test:coverage": "vitest run --coverage"
+    },
+    "devDependencies": {
+        "@types/node": "^20.17.32",
+        "typescript": "^5.8.3",
+        "vitest": "^1.4.0"
+    }
+}

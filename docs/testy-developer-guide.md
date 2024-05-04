@@ -55,88 +55,104 @@ The CLI is designed to work as a post-build step, processing the JavaScript outp
 3. **Preserves source maps**: Maintains existing source maps and updates them for transformed code
 4. **In-place transformation**: By default, transforms files in place without requiring a separate output directory
 
-For webpack or other bundler-based projects, the Babel plugin is recommended instead of the CLI tool.## Implementation Considerations
-
-### Performance
-
-Several strategies ensure optimal performance:
-
-1. **Lazy Evaluation**: Only compute expensive expressions when necessary
-2. **Selective Instrumentation**: Apply transformations only to verification expressions
-3. **Tree Shaking**: Design for proper dead code elimination in production builds
-4. **Conditional Compilation**: Support for disabling verifications in production
-5. **Minimal Runtime**: Keep runtime dependencies small and efficient
-
-### Browser Support
-
-Support for modern browsers:
-- Chrome, Firefox, Safari, Edge (latest 2 versions)
-- IE11 with appropriate polyfills
-- Node.js 14+ (including ESM support)
-
-### Bundle Size
-
-Strategies to minimize impact:
-- Core package under 5KB minified+gzipped
-- Separate matchers for tree shaking
-- Runtime-only mode for environments without Babel# Testy: Developer Guide and Examples
-
-## Installation and Setup
-
-### Basic Installation
-
-```bash
-# Install the main package
-npm install @cmdr-dev/testy
-
-# For TypeScript type definitions
-npm install @types/cmdr-dev__testy --save-dev
-```
-
-### Babel Plugin Setup
-
-For projects using Babel:
-
-```javascript
-// babel.config.js
-module.exports = {
-  plugins: [
-    '@cmdr-dev/testy-babel-plugin'
-  ]
-};
-```
-
-### CLI Usage
-
-For projects without Babel or as a post-build step:
-
-```bash
-# Install globally
-npm install -g @cmdr-dev/testy
-
-# Transform JavaScript files (post-build)
-testy transform 'dist/**/*.js'
-```
-
-You can also add it to your package.json scripts:
-
-```json
-{
-  "scripts": {
-    "build": "tsc",
-    "post-build": "testy transform 'dist/**/*.js'"
-  }
-}
-```
-
-The CLI is designed to work as a post-build step, processing the JavaScript output after TypeScript compilation. This approach:
-
-1. **Handles both JS and TS**: Works uniformly with JavaScript output regardless of source
-2. **Safe for multiple runs**: Transformation is idempotent since `verify()` calls are renamed to `_testy_verify()`
-3. **Preserves source maps**: Maintains existing source maps and updates them for transformed code
-4. **In-place transformation**: By default, transforms files in place without requiring a separate output directory
-
 For webpack or other bundler-based projects, the Babel plugin is recommended instead of the CLI tool.
+
+## Instance Management and Configuration
+
+Testy provides flexible ways to create and manage verification instances:
+
+### Direct Instance Creation
+
+The simplest approach is to create verification instances directly:
+
+```typescript
+import { createVerify } from '@cmdr-dev/testy';
+
+// Create a custom verification instance
+const verify = createVerify({
+    name: 'myVerify',
+    enabled: true
+});
+
+// Use in your code
+verify(condition).msg('Verification failed');
+```
+
+### Named Instances with Registry
+
+For more complex applications, you can use the registry system to manage named instances:
+
+```typescript
+import { getVerify, registerVerify, createVerify } from '@cmdr-dev/testy';
+
+// Get or create an instance with default configuration
+const assert = getVerify('assert');
+
+// Create with custom configuration
+const customAssert = getVerify('assert', {
+    enabled: true,
+    formatter: new CustomFormatter()
+});
+
+// Register a custom instance
+registerVerify('debug', createVerify({
+    name: 'debug',
+    enabled: process.env.DEBUG === 'true',
+    formatter: new VerboseFormatter()
+}));
+
+// Unregister when no longer needed
+unregisterVerify('debug');
+```
+
+### Lazy Initialization with Defaults
+
+The library provides convenience functions that use lazy initialization with sensible defaults:
+
+```typescript
+import { assert, testy } from '@cmdr-dev/testy';
+
+// Uses default configuration first time it's called
+assert(condition).msg('Critical error');
+
+// Disabled in production by default
+testy(complexCheck).msg('Development-time check');
+```
+
+### Runtime Reconfiguration
+
+For debugging or testing scenarios, you can reconfigure instances at runtime:
+
+```typescript
+import { registerVerify, createVerify } from '@cmdr-dev/testy';
+
+// Replace the 'testy' instance with a debug configuration
+registerVerify('testy', createVerify({
+    name: 'testy',
+    enabled: true, // Force enabled for debugging
+    formatter: new VerboseFormatter()
+}));
+```
+
+### Best Practices
+
+1. **Direct Creation for Simple Cases**: Use `createVerify()` directly when you need a single, well-scoped instance.
+
+2. **Registry for Shared Instances**: Use the registry system when you need to share or reconfigure instances across your application.
+
+3. **Scoped Instances for Tests**: Create fresh instances in test setup for better isolation:
+   ```typescript
+   beforeEach(() => {
+       testVerify = createVerify({
+           name: 'test',
+           enabled: true
+       });
+   });
+   ```
+
+4. **Lazy Defaults for Convenience**: Use `assert()` and `testy()` when you want simple access with sensible defaults.
+
+5. **Avoid Global Configuration**: Instead of global configuration, prefer creating and managing instances where they're needed.
 
 ## Usage Examples
 
@@ -148,7 +164,7 @@ import { verify } from '@cmdr-dev/testy';
 function validateUser(user) {
   verify(user.name.length > 0)
     .msg("User name cannot be empty");
-  
+
   verify(user.age >= 18)
     .msg(`User must be at least 18 years old, got ${user.age}`);
 }
@@ -159,6 +175,7 @@ function validateUser(user) {
 ```typescript
 import { createVerify } from '@cmdr-dev/testy';
 
+// Create custom instances
 const assert = createVerify({ name: 'assert', enabled: true });
 const expect = createVerify({ name: 'expect', enabled: true });
 const testy = createVerify({ name: 'testy', enabled: process.env.NODE_ENV !== 'production' });
@@ -298,9 +315,9 @@ const assert = createVerify({
 });
 
 function validateUser(user) {
-  // Only runs in dev/test 
+  // Only runs in dev/test
   testy(user.profile).hasProperty('preferences');
-  
+
   // Always runs - critical invariant
   assert(user.id).msg('User ID is required');
 }

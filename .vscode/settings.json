@@ -1,0 +1,41 @@
+{
+    "search.exclude": {
+        // Avoid polluting search results with lockfile content
+        "pnpm-lock.yaml": true
+    },
+    // Ensure VSCode uses pnpm instead of npm
+    "npm.packageManager": "pnpm",
+    // For those using file-nesting, nest the new files. E.g.:
+    "explorer.fileNesting.patterns": {
+        "package.json": "pnpm-workspace.yaml, pnpm-lock.yaml"
+    },
+    "workbench.colorCustomizations": {
+        "editorInfo.foreground": "#0097002d"
+    },
+    "editor.formatOnSave": false,
+    "editor.defaultFormatter": "esbenp.prettier-vscode",
+    "editor.folding": false,
+
+    // language settings.
+    "typescript.tsdk": "node_modules/typescript/lib",
+    "typescript.updateImportsOnFileMove.enabled": "always",
+    "typescript.preferences.importModuleSpecifier": "relative",
+    "typescript.preferences.importModuleSpecifierEnding": "minimal",
+    "typescript.enablePromptUseWorkspaceTsdk": true,
+    "typescript.suggest.autoImports": true,
+    "javascript.suggest.autoImports": true,
+    "typescript.suggest.enabled": true,
+
+    // disabling auto refesh on html preview (messing up with sockets)
+    // https://marketplace.visualstudio.com/items?itemName=ms-vscode.live-server
+    "livePreview.autoRefreshPreview": "Never",
+    "livePreview.customExternalBrowser": "Default",
+    "livePreview.openPreviewTarget": "External Browser",
+    "[json]": {
+        "editor.defaultFormatter": "vscode.json-language-features"
+    },
+    "[javascript]": {
+        "editor.defaultFormatter": "vscode.typescript-language-features"
+    },
+    "typescript.experimental.expandableHover": false
+}
