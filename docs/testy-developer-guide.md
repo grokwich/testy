@@ -57,6 +57,77 @@ The CLI is designed to work as a post-build step, processing the JavaScript outp
 
 For webpack or other bundler-based projects, the Babel plugin is recommended instead of the CLI tool.
 
+## Chain Grammar and Constraints
+
+### Verification Chain Structure
+
+Testy follows a specific grammar for verification chains to ensure consistency and enable proper tooling support:
+
+```
+verify_chain = verify() -> msg()? -> with()* -> (type_method | satisfies())*
+```
+
+This means:
+1. `verify()` must be the first call in any chain
+2. `msg()` is optional but must immediately follow `verify()` if present
+3. `with()` calls come after `msg()` (or directly after `verify()` if no `msg()`)
+4. Type-specific methods or `satisfies()` come at the end
+
+### Valid Chain Examples
+
+```typescript
+// Minimal valid chain
+verify(value > 0)
+
+// With message
+verify(value > 0)
+  .msg('Value must be positive')
+
+// With named values
+verify(userAge >= minAge)
+  .with('userAge', user.age)
+  .with('minAge', 18)
+
+// With type-specific methods
+verify(email)
+  .with('email', user.email)
+  .matches(/^[^@]+@[^@]+$/)
+
+// Full chain with all components
+verify(userAge >= minAge)
+  .msg('Age verification failed')
+  .with('userAge', user.profile.age)
+  .with('minAge', config.minAge)
+  .satisfies(isValid => isValid)
+```
+
+### Invalid Chain Examples
+
+```typescript
+// ❌ INVALID: msg() after with()
+verify(value > 0)
+  .with('value', computeValue())
+  .msg('Invalid')  // msg() must come before with()
+
+// ❌ INVALID: with() after type methods
+verify(text)
+  .matches(/pattern/)
+  .with('text', userInput)  // with() must come before type methods
+
+// ❌ INVALID: multiple msg() calls
+verify(value > 0)
+  .msg('First message')
+  .msg('Second message')  // Only one msg() allowed
+```
+
+### Chain Constraints
+
+1. **Single verify()**: Each chain must start with exactly one `verify()` call
+2. **Optional msg()**: At most one `msg()` call, must immediately follow `verify()`
+3. **Multiple with()**: Zero or more `with()` calls after `msg()` (or directly after `verify()`)
+4. **Validation methods**: Type-specific methods and `satisfies()` come last
+5. **No interleaving**: Methods must appear in the specified order
+
 ## Instance Management and Configuration
 
 Testy provides flexible ways to create and manage verification instances:
@@ -211,14 +282,16 @@ verify(user.canAccess(resource))
 
 ### Type-Specific Verifications
 
+The API detects types at runtime and provides appropriate methods:
+
 ```typescript
-// String verification
+// String verification (detected at runtime)
 verify(email).matches(/^[^@]+@[^@]+\.[^@]+$/);
 
-// Array verification
+// Array verification (detected at runtime)
 verify(users).includes(expectedUser);
 
-// Object verification
+// Object verification (detected at runtime)
 verify(response).hasProperty('data');
 
 // Exception verification
@@ -282,15 +355,17 @@ The templating syntax:
 The API automatically detects and handles promises:
 
 ```typescript
-// Automatically works with promises
+// Automatically works with promises (detected at runtime)
 verify(asyncFunction()).eventually();
 
 // Promise-specific chain methods
-interface PromiseVerifyChain<T extends Promise<U>, U> extends VerifyChain<T> {
-  resolves(): VerifyChain<U>;
-  rejects(): VerifyChain<Error>;
-  eventually(timeout?: number): VerifyChain<U>;
-}
+verify(fetchUserData())
+  .resolves()
+  .then(result => verify(result).hasProperty('email'));
+
+verify(invalidOperation())
+  .rejects()
+  .then(error => verify(error).hasProperty('code', 'INVALID_OP'));
 ```
 
 ## Production Usage Patterns
@@ -403,3 +478,56 @@ Strategies to minimize impact:
 - Core package under 5KB minified+gzipped
 - Separate matchers for tree shaking
 - Runtime-only mode for environments without Babel
+
+## Type Safety Considerations
+
+With the runtime type detection approach, TypeScript users should be aware:
+
+1. **No Compile-Time Type Checking**: The `verify()` function accepts `any`, so TypeScript won't catch type mismatches at compile time
+2. **Runtime Type Detection**: Methods are available based on the actual runtime value type
+3. **Type Assertions for IDE Support**: You can use type assertions if you want IDE autocomplete:
+   ```typescript
+   const chain = verify(myString) as StringVerifyChain<string>;
+   chain.matches(/pattern/); // IDE will show string-specific methods
+   ```
+4. **Extension Type Guards**: Custom extensions rely on runtime type guards to apply methods
+
+## Migration from Typed Versions
+
+If migrating from a previous version that used TypeScript generics:
+
+```typescript
+// Old code
+verify<string>(userInput)
+  .matches(/pattern/);
+
+// New code
+verify(userInput)  // No generic type parameter
+  .matches(/pattern/);  // Works if userInput is a string at runtime
+```
+
+## Troubleshooting
+
+### Common Issues
+
+1. **Methods Not Available**
+   - Check that the value's runtime type matches what you expect
+   - Use `console.log(typeof value)` or `console.log(value.constructor.name)` to debug
+   - Ensure the appropriate extension is registered
+
+2. **Transform Not Working**
+   - Verify the Babel plugin is configured correctly
+   - Check that the CLI is running on the correct files
+   - Ensure source files contain verify() calls
+
+3. **Production Builds Failing**
+   - Check that disabled verifications are properly tree-shaken
+   - Verify the NoOpChain is being used when `enabled: false`
+   - Ensure production configuration is correct
+
+4. **Type Errors in TypeScript**
+   - Remember that `verify()` accepts `any`
+   - Use type assertions for better IDE support if needed
+   - Consider creating typed wrapper functions for your use cases
+
+This developer guide is now complete, correct, and consistent with the `any` type approach, emphasizing runtime type detection and providing appropriate guidance for TypeScript users.

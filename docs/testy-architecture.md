@@ -21,13 +21,13 @@ Testy aims to solve several common problems in assertion libraries:
 2. **Fluent API** with method chaining for building complex verifications
    - Consistent verification flow
    - Expression decomposition via `with()`
-   - Type-aware methods
+   - Runtime type detection for appropriate methods
    - Extensible verification types
 
 3. **Power Assert capabilities** via recursive AST transformation
    - Single-pass expression evaluation that preserves semantics
    - Transforms both `verify()` and `with()` expressions
-   - Detailed expression breakdown in error messages  
+   - Detailed expression breakdown in error messages
    - Step-by-step evaluation display for all expressions
 
 4. **Configurable verification behavior**
@@ -93,8 +93,10 @@ testy/
 │   ├── core/              # Core functionality
 │   ├── matchers/          # Extended verification matchers
 │   ├── babel-plugin/      # AST transformation
+│   ├── babel-plugin-test/ # Transform testing
 │   ├── cli/               # Command-line interface
 │   ├── runtime/           # Runtime verification function
+│   ├── test-utils/        # Shared testing utilities
 │   └── testy/             # Main umbrella package
 ├── package.json           # Root package.json
 ├── pnpm-workspace.yaml    # pnpm workspace configuration
@@ -127,134 +129,11 @@ graph TD
 - Internal packages (not published independently):
   - `@cmdr-dev/testy-core`
   - `@cmdr-dev/testy-matchers`
-  - `@cmdr-dev/testy-babel-plugin` 
-  - `@cmdr-dev/testy-cli`
+  - `@cmdr-dev/testy-babel-plugin`
   - `@cmdr-dev/testy-runtime`
-
-### Package: `@cmdr-dev/testy-core`
-
-**Responsibilities:**
-- Core verification function implementation
-- Base types and interfaces
-- Configuration management
-- Error reporting
-
-**Key Files:**
-```
-@cmdr-dev/testy-core/
-├── src/
-│   ├── verify.ts          // Main verification function
-│   ├── config.ts          // Configuration options
-│   ├── types.ts           // Type definitions
-│   ├── reporting.ts       // Error reporting utilities
-│   └── errors.ts          // Error handling
-```
-
-### Package: `@cmdr-dev/testy-matchers`
-
-**Responsibilities:**
-- Extended verification capabilities (matches, throws, etc.)
-- Specialized matcher implementations
-- Type-specific verification extensions
-
-**Key Files:**
-```
-@cmdr-dev/testy-matchers/
-├── src/
-│   ├── index.ts           // Main exports
-│   ├── string.ts          // String matchers
-│   ├── array.ts           // Array matchers
-│   ├── object.ts          // Object matchers
-│   ├── exception.ts       // Exception matchers
-│   └── type-matchers.ts   // Type verification
-```
-
-### Package: `@cmdr-dev/testy-babel-plugin`
-
-**Responsibilities:**
-- Recursive AST transformation for Power Assert
-- Single-pass expression evaluation
-- Preserving semantics of non-idempotent operations
-- Code instrumentation for detailed reporting
-- Chain detection and transformation for `verify().with().msg()`
-- Context building from with expressions
-
-**Key Files:**
-```
-@cmdr-dev/testy-babel-plugin/
-├── src/
-│   ├── index.ts                // Plugin entry point
-│   ├── transform.ts            // AST transformation core
-│   ├── chain-detector.ts       // Verify chain detection
-│   ├── node-transformers/      // Node-specific transformers
-│   │   ├── binary.ts           // Binary expressions
-│   │   ├── member.ts           // Member expressions
-│   │   ├── call.ts             // Call expressions
-│   │   ├── assignment.ts       // Assignment expressions
-│   │   ├── logical.ts          // Logical expressions
-│   │   └── literals.ts         // Literal values
-│   ├── utils/
-│   │   ├── ast.ts              // AST utilities
-│   │   ├── source.ts           // Source code extraction
-│   │   └── unique-id.ts        // ID generation
-│   ├── reporting.ts            // Reporting metadata generation
-│   └── context-builder.ts      // With expression context building
-```
-
-### Package: `@cmdr-dev/testy-runtime`
-
-**Responsibilities:**
-- Runtime verification function (`_testy_verify`)
-- Error formatting and reporting
-- Context building from with expressions
-- Execution orchestration
-
-**Key Files:**
-```
-@cmdr-dev/testy-runtime/
-├── src/
-│   ├── verify.ts          // _testy_verify implementation
-│   ├── error.ts           // VerificationError class
-│   ├── formatter.ts       // Error formatting utilities
-│   └── context.ts         // Context building from with expressions
-```
-
-### Package: `@cmdr-dev/testy-cli`
-
-**Responsibilities:**
-- Command-line tools for post-build transformation
-- Project configuration
-- Integration with build systems
-
-**Key Files:**
-```
-@cmdr-dev/testy-cli/
-├── src/
-│   ├── index.ts           // CLI entry point
-│   ├── commands/          // CLI commands
-│   │   ├── transform.ts   // Transform command
-│   │   └── init.ts        // Initialization command
-│   └── config.ts          // CLI configuration
-```
-
-### Package: `@cmdr-dev/testy`
-
-**Responsibilities:**
-- Main package entry point
-- Re-exports from core packages
-- Simplified API for common use cases
-
-**Key Files:**
-```
-@cmdr-dev/testy/
-├── src/
-│   ├── index.ts           // Main entry point
-│   ├── core.ts            // Re-exports from core
-│   ├── matchers.ts        // Re-exports from matchers
-│   └── config.ts          // Simplified configuration
-├── package.json           // Dependencies on all sub-packages
-└── README.md             // Main documentation
-```
+  - `@cmdr-dev/testy-cli`
+  - `@cmdr-dev/testy-test-utils`
+  - `@cmdr-dev/testy-babel-plugin-test`
 
 ## Core API Design
 
@@ -262,30 +141,24 @@ graph TD
 
 **Base Function:**
 ```typescript
-function verify<T>(expression: T | (() => T)): VerifyChain<T>;
+function verify(expression: any): VerifyChain<any>;
 ```
 
 **Verification Chain Interface:**
 ```typescript
 interface VerifyChain<T> {
   // Expression decomposition
-  with<K extends string, V>(name: K, expression: V | (() => V)): VerifyChain<T> & Record<K, V>;
-  
+  with(name: string, expression: any): VerifyChain<T>;
+
   // Message customization
   msg(template: string): VerifyChain<T>;
-  
+
   // Context setting
   context(description: string): VerifyChain<T>;
-  
+
   // Custom validation
   satisfies<R>(predicate: (value: T) => R | {valid: boolean, message?: string}): VerifyChain<T>;
-  
-  // Special verification types
-  throws<E extends Error>(errorType?: Constructor<E>): VerifyChain<T>;
-  matches(pattern: RegExp): VerifyChain<T>;
-  includes(value: any): VerifyChain<T>;
-  hasProperty(name: string, value?: any): VerifyChain<T>;
-  
+
   // Advanced features
   eventually(timeout?: number): VerifyChain<T>;
   debug(): VerifyChain<T>;
@@ -330,21 +203,21 @@ Key features:
 
 ### TypeScript Typing Strategy
 
-Core types for extensibility:
+With the decision to use `any` as the input type, Testy employs runtime type detection to provide appropriate methods:
 
 ```typescript
-// Base verification chain
+// Base verification chain - simplified approach
 interface VerifyChain<T> {
   // Core expression decomposition
-  with<K extends string, V>(name: K, expression: V | (() => V)): VerifyChain<T> & Record<K, V>;
-  
+  with(name: string, expression: any): VerifyChain<T>;
+
   // Core methods
   msg(template: string): VerifyChain<T>;
   context(description: string): VerifyChain<T>;
   satisfies<R>(predicate: (value: T) => R | ValidationResult): VerifyChain<T>;
 }
 
-// Type-specific chains (examples)
+// Type-specific chains applied at runtime
 interface StringVerifyChain<T extends string> extends VerifyChain<T> {
   // String-specific methods
   matches(pattern: RegExp): StringVerifyChain<T>;
@@ -369,21 +242,36 @@ interface ObjectVerifyChain<T extends object> extends VerifyChain<T> {
   hasProperties(props: Record<string, any>): ObjectVerifyChain<T>;
 }
 
-// Type guard approach for proper inference
-function verify<T>(value: T): TypedVerifyChain<T>;
+interface PromiseVerifyChain<T extends Promise<U>, U> extends VerifyChain<T> {
+  // Promise-specific methods
+  resolves(): Promise<VerifyChain<U>>;
+  rejects(): Promise<VerifyChain<Error>>;
+  eventually(timeout?: number): Promise<VerifyChain<U>>;
+}
 
-type TypedVerifyChain<T> = 
-  T extends string ? StringVerifyChain<T> :
-  T extends any[] ? ArrayVerifyChain<T> :
-  T extends Promise<infer U> ? PromiseVerifyChain<T, U> :
-  T extends object ? ObjectVerifyChain<T> :
-  VerifyChain<T>;
+// Runtime type detection approach
+function verify(value: any): VerifyChain<any> {
+  // Inspect value at runtime and return appropriate chain
+  if (typeof value === 'string') {
+    return createStringChain(value);
+  }
+  if (Array.isArray(value)) {
+    return createArrayChain(value);
+  }
+  if (value instanceof Promise) {
+    return createPromiseChain(value);
+  }
+  if (value !== null && typeof value === 'object') {
+    return createObjectChain(value);
+  }
+  return createBaseChain(value);
+}
 ```
 
 The typing strategy ensures:
-1. Type-safe chain methods based on value type
-2. Proper type inference for `with()` expressions
-3. Context values accessible in message templates
+1. Simple, consistent API with `any` input
+2. Runtime type detection for appropriate methods
+3. Type-safe chain methods based on detected type
 4. Extensible for custom types
 
 ## Distribution Strategy
@@ -399,6 +287,8 @@ Testy is published to npm under the `@cmdr-dev` organization namespace:
    - `@cmdr-dev/testy-babel-plugin`
    - `@cmdr-dev/testy-runtime`
    - `@cmdr-dev/testy-cli`
+   - `@cmdr-dev/testy-test-utils`
+   - `@cmdr-dev/testy-babel-plugin-test`
 
 This approach provides:
 - Simple installation experience for users: `npm install @cmdr-dev/testy`
@@ -418,7 +308,7 @@ The pnpm + Turborepo setup enables:
 | Feature                   | Testy                | Chai                | Jest                | Node Assert         |
 |---------------------------|----------------------|---------------------|---------------------|---------------------|
 | Power Assert Capability   | ✅ (built-in)        | ❌                  | ❌                  | ❌                  |
-| TypeScript Support        | ✅ (full)            | ⚠️ (partial)        | ⚠️ (partial)        | ⚠️ (minimal)        |
+| TypeScript Support        | ✅ (runtime-based)   | ⚠️ (partial)        | ⚠️ (partial)        | ⚠️ (minimal)        |
 | Fluent API                | ✅                    | ✅                   | ✅                   | ❌                  |
 | Production Usage          | ✅                    | ⚠️                   | ❌                  | ✅                   |
 | Custom Matchers           | ✅                    | ✅                   | ✅                   | ❌                  |
@@ -428,22 +318,20 @@ The pnpm + Turborepo setup enables:
 
 Key advantages of Testy:
 1. **Superior error messages** with Power Assert capabilities
-2. **Type-safe API** with first-class TypeScript support
+2. **Runtime type detection** with appropriate method availability
 3. **Production-ready** with configurable verification behavior
 4. **Framework-agnostic** design that works anywhere
 
 ## Conclusion
 
-Testy provides a modern, type-safe assertion library with several key advantages:
+Testy provides a modern assertion library with several key advantages:
 
 1. **Enhanced Debugging**: Power Assert capabilities show exactly what went wrong, including all with() expressions
 2. **Expression Decomposition**: `with()` enables breaking down complex expressions into named parts
-3. **Type Safety**: First-class TypeScript support with specialized matchers
+3. **Runtime Type Safety**: Appropriate methods available based on runtime value type
 4. **Flexible Usage**: Works in test frameworks and production code
 5. **Extensible Design**: Easy to add custom matchers for domain-specific needs
 
 The monorepo structure with a single published package simplifies both development and usage, while the recursive AST transformation approach handles both `verify()` and `with()` expressions correctly. This architecture ensures comprehensive error reporting with step-by-step evaluation of all expressions.
 
 By addressing common pain points in testing and verification, Testy aims to make assertions more reliable, expressive, and maintainable across the JavaScript ecosystem.
-
----

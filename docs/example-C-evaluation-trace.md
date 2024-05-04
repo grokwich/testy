@@ -1,4 +1,4 @@
-# Example A: Evaluation Trace
+# Example C: Evaluation Trace
 
 ## Initial State
 

@@ -13,6 +13,23 @@ This document outlines the comprehensive testing strategy for Testy's expression
 5. **Performance Validation**: Ensure transformations are efficient
 6. **Maintainable Test Suite**: Easy to extend and debug
 7. **Metadata Integrity**: Validate source maps, location info, and tree structure
+8. **Chain Grammar Compliance**: Enforce verification chain grammar rules
+9. **Runtime Type Detection**: Validate runtime type-based method availability
+
+## Chain Grammar Rules
+
+Testy enforces strict grammar rules for verification chains:
+
+```
+verify_chain = verify() -> msg()? -> with()* -> (type_method | satisfies())*
+```
+
+This means:
+1. `verify()` must be the first call in any chain
+2. `msg()` is optional but must immediately follow `verify()` if present
+3. `with()` calls come after `msg()` (or directly after `verify()` if no `msg()`)
+4. Type-specific methods or `satisfies()` come at the end
+5. No interleaving of method types allowed
 
 ## Testing Architecture
 
@@ -24,6 +41,8 @@ packages/
 │   ├── src/
 │   │   ├── transform-helper.ts    # Core test helper
 │   │   ├── expression-generator.ts # Property test generators
+│   │   ├── chain-validator.ts     # Chain grammar validation
+│   │   ├── type-detection-helper.ts # Runtime type testing
 │   │   ├── coverage-reporter.ts   # Coverage analysis
 │   │   ├── visual-reporter.ts     # HTML/MD reporting
 │   │   ├── debug-helper.ts        # Debug visualization
@@ -38,6 +57,8 @@ packages/
 │   │   ├── cases/           # Data-driven test cases
 │   │   ├── fixtures/        # Complex test scenarios
 │   │   ├── integration/     # End-to-end tests
+│   │   ├── grammar/         # Chain grammar tests
+│   │   ├── type-detection/  # Runtime type tests
 │   │   └── utils/           # Test utilities
 │   └── package.json
 └── runtime/                  # Runtime verification function
@@ -59,11 +80,103 @@ graph TD
 
 ## Implementation Plan
 
-### Phase 1: Foundation (Week 1)
+### Phase 1: Foundation
 
-#### 1. Create `test-utils` Package
+#### 1. Create `test-utils` Package with Chain Validation
 
 ```typescript
+// packages/test-utils/src/chain-validator.ts
+export interface ChainValidationResult {
+  valid: boolean;
+  errors: string[];
+  methodOrder: string[];
+  runtimeTypeValidation?: {
+    expectedType: string;
+    actualType: string;
+    availableMethods: string[];
+  };
+}
+
+export function validateChainGrammar(chain: ParsedChain): ChainValidationResult {
+  const errors: string[] = [];
+  const methodOrder: string[] = [];
+
+  // Must start with verify()
+  if (!chain.verifyCall) {
+    errors.push("Chain must start with verify()");
+    return { valid: false, errors, methodOrder };
+  }
+
+  // Check method order compliance
+  let state: 'verify' | 'msg' | 'with' | 'type' = 'verify';
+
+  for (const call of chain.calls) {
+    const methodName = call.callee.property.name;
+    methodOrder.push(methodName);
+
+    switch (state) {
+      case 'verify':
+        if (methodName === 'msg') {
+          state = 'msg';
+        } else if (methodName === 'with') {
+          state = 'with';
+        } else if (isTypeSpecificMethod(methodName) || methodName === 'satisfies') {
+          state = 'type';
+        } else {
+          errors.push(`Invalid method '${methodName}' after verify()`);
+        }
+        break;
+
+      case 'msg':
+        if (methodName === 'with') {
+          state = 'with';
+        } else if (isTypeSpecificMethod(methodName) || methodName === 'satisfies') {
+          state = 'type';
+        } else {
+          errors.push(`Invalid method '${methodName}' after msg()`);
+        }
+        break;
+
+      case 'with':
+        if (methodName === 'with') {
+          // Stay in with state
+        } else if (isTypeSpecificMethod(methodName) || methodName === 'satisfies') {
+          state = 'type';
+        } else {
+          errors.push(`Invalid method '${methodName}' after with()`);
+        }
+        break;
+
+      case 'type':
+        if (!isTypeSpecificMethod(methodName) && methodName !== 'satisfies') {
+          errors.push(`Invalid method '${methodName}' after type-specific methods`);
+        }
+        break;
+    }
+  }
+
+  return {
+    valid: errors.length === 0,
+    errors,
+    methodOrder
+  };
+}
+
+function isTypeSpecificMethod(methodName: string): boolean {
+  const typeSpecificMethods = [
+    // String methods
+    'matches', 'startsWith', 'endsWith', 'includes', 'length',
+    // Array methods
+    'contains', 'every', 'some',
+    // Object methods
+    'hasProperty', 'hasProperties',
+    // Promise methods
+    'resolves', 'rejects', 'eventually'
+  ];
+
+  return typeSpecificMethods.includes(methodName);
+}
+
 // packages/test-utils/src/transform-helper.ts
 export interface TestCase {
   name: string;
@@ -72,8 +185,13 @@ export interface TestCase {
     name: string;
     expression: string;
   }>;
+  chainMethodCalls?: Array<{
+    method: string;
+    args: any[];
+  }>;
   inputs: TestInput[];
   options?: TransformOptions;
+  expectedGrammarValid?: boolean; // For testing invalid chains
 }
 
 export interface TestInput {
@@ -81,122 +199,112 @@ export interface TestInput {
   expected: {
     result: any;
     error?: ErrorExpectation;
-    mainNodes: NodeExpectation[];  // Main expression nodes
-    withNodes?: Array<{            // With expression nodes
+    mainNodes: NodeExpectation[];
+    withNodes?: Array<{
       name: string;
       nodes: NodeExpectation[];
     }>;
-    finalContext?: Record<string, any>; // Expected context after with evaluations
+    finalContext?: Record<string, any>;
+    runtimeType?: string; // Expected runtime type
+    availableMethods?: string[]; // Expected available methods
   };
-}
-
-export interface NodeExpectation {
-  type: string;
-  code: string;
-  value: any;
-  dependencies?: string[];
 }
 
 export class TransformTestHelper {
   private transformer: BabelTransformer;
-  
+  private chainValidator: ChainValidator;
+
   constructor(options?: HelperOptions) {
     this.transformer = new BabelTransformer(options);
+    this.chainValidator = new ChainValidator();
   }
-  
+
   async runTestCase(testCase: TestCase): Promise<TestResult> {
     // Build full verification chain
     const chain = this.buildVerificationChain(testCase);
-    
+
+    // Validate chain grammar
+    const grammarValidation = this.chainValidator.validateGrammar(chain);
+
+    if (!grammarValidation.valid && testCase.expectedGrammarValid !== false) {
+      throw new Error(`Invalid chain grammar: ${grammarValidation.errors.join(', ')}`);
+    }
+
     // Transform the entire chain
     const transformed = await this.transformer.transformChain(chain);
-    
+
     const results: InputResult[] = [];
-    
+
     for (const input of testCase.inputs) {
       const result = await this.executeTransformed(transformed, input.context);
       const validation = this.validateChainResult(result, input.expected);
-      
+
+      // Validate runtime type and available methods
+      if (input.expected.runtimeType) {
+        const typeValidation = this.validateRuntimeType(
+          result,
+          input.expected.runtimeType,
+          input.expected.availableMethods
+        );
+        validation.typeValidation = typeValidation;
+      }
+
       results.push({
         input,
         actual: result,
         validation,
-        passed: validation.success
+        passed: validation.success && (!validation.typeValidation || validation.typeValidation.valid)
       });
     }
-    
+
     return {
       testCase,
       transformed,
       results,
-      coverage: this.calculateCoverage(transformed)
+      coverage: this.calculateCoverage(transformed),
+      grammarValidation
     };
   }
-  
-  private buildVerificationChain(testCase: TestCase) {
+
+  private validateRuntimeType(
+    result: ChainExecutionResult,
+    expectedType: string,
+    expectedMethods?: string[]
+  ): RuntimeTypeValidation {
+    const actualType = this.detectRuntimeType(result.mainResult.result);
+    const availableMethods = this.getAvailableMethodsForType(actualType);
+
     return {
-      mainExpression: testCase.expression,
-      withExpressions: testCase.withExpressions || [],
-      location: this.generateMockLocation()
+      valid: actualType === expectedType &&
+             (!expectedMethods || this.arrayEquals(availableMethods, expectedMethods)),
+      expectedType,
+      actualType,
+      expectedMethods,
+      availableMethods
     };
   }
-  
-  private async executeTransformed(
-    transformed: TransformedCode,
-    context: Record<string, any>
-  ): Promise<ChainExecutionResult> {
-    // Execute transformed code with context
-    // Capture all evaluation steps for main and with expressions
-    const sandbox = this.createSandbox(context);
-    const result = await this.runInSandbox(transformed.code, sandbox);
-    
-    return {
-      mainResult: result.main,
-      withResults: result.withResults,
-      finalContext: result.context,
-      verifyResult: result.verifyResult
-    };
+
+  private detectRuntimeType(value: any): string {
+    if (typeof value === 'string') return 'string';
+    if (Array.isArray(value)) return 'array';
+    if (value instanceof Promise) return 'promise';
+    if (value !== null && typeof value === 'object') return 'object';
+    return typeof value;
   }
-  
-  private validateChainResult(
-    actual: ChainExecutionResult,
-    expected: ExpectedResult
-  ): ValidationResult {
-    const validations = [];
-    
-    // Validate main expression
-    validations.push(
-      this.validateExpressionResult(actual.mainResult, expected.mainNodes, 'main')
-    );
-    
-    // Validate each with expression
-    if (expected.withNodes) {
-      for (let i = 0; i < expected.withNodes.length; i++) {
-        const withExpected = expected.withNodes[i];
-        const withActual = actual.withResults[i];
-        
-        validations.push(
-          this.validateExpressionResult(withActual, withExpected.nodes, `with:${withExpected.name}`)
-        );
-      }
+
+  private getAvailableMethodsForType(type: string): string[] {
+    switch (type) {
+      case 'string':
+        return ['matches', 'startsWith', 'endsWith', 'includes', 'length'];
+      case 'array':
+        return ['includes', 'length', 'contains', 'every', 'some'];
+      case 'object':
+        return ['hasProperty', 'hasProperties'];
+      case 'promise':
+        return ['resolves', 'rejects', 'eventually'];
+      default:
+        return [];
     }
-    
-    // Validate final context
-    if (expected.finalContext) {
-      validations.push(
-        this.validateContext(actual.finalContext, expected.finalContext)
-      );
-    }
-    
-    // Validate overall result
-    validations.push(
-      this.validateFinalResult(actual.verifyResult, expected.result)
-    );
-    
-    return {
-      success: validations.every(v => v.success),
-      validations
-    };
   }
 }
 ```
@@ -209,7 +317,7 @@ import fc from 'fast-check';
 
 export const expressionGenerators = {
   identifier: () => fc.constantFrom('x', 'user', 'data', 'value'),
-  
+
   literal: () => fc.oneof(
     fc.integer(),
     fc.string(),
@@ -217,26 +325,76 @@ export const expressionGenerators = {
     fc.constant(null),
     fc.constant(undefined)
   ),
-  
+
   memberExpression: () => fc.tuple(
     expressionGenerators.identifier(),
     fc.constantFrom('name', 'value', 'data', 'prop')
   ).map(([obj, prop]) => `${obj}.${prop}`),
-  
+
   binaryExpression: () => fc.tuple(
     expressionGenerators.simple(),
     fc.constantFrom('+', '-', '*', '/', '>', '<', '>=', '<=', '===', '!=='),
     expressionGenerators.simple()
   ).map(([left, op, right]) => `${left} ${op} ${right}`),
-  
+
   // ... more generators
-  
-  complex: () => fc.oneof(
-    expressionGenerators.memberExpression(),
-    expressionGenerators.binaryExpression(),
-    expressionGenerators.callExpression(),
-    expressionGenerators.conditionalExpression()
-  )
+
+  // Grammar-compliant chain generators
+  validChain: () => {
+    return fc.tuple(
+      expressionGenerators.simple(), // verify expression
+      fc.option(fc.string(), { nil: undefined }), // optional msg
+      fc.array(
+        fc.record({
+          name: fc.string({ minLength: 1, maxLength: 10 }),
+          expression: expressionGenerators.simple()
+        }),
+        { minLength: 0, maxLength: 3 }
+      ), // with expressions
+      fc.option(fc.constantFrom('satisfies', 'matches', 'includes'), { nil: undefined })
+    ).map(([expr, msg, withs, typeMethods]) => {
+      let chain = `verify(${expr})`;
+      if (msg) chain += `.msg('${msg}')`;
+      withs.forEach(w => {
+        chain += `.with('${w.name}', ${w.expression})`;
+      });
+      if (typeMethods) {
+        chain += `.${typeMethods}()`;
+      }
+      return chain;
+    });
+  },
+
+  invalidChain: () => {
+    // Generate chains that violate grammar rules
+    return fc.oneof(
+      // msg after with
+      fc.tuple(
+        expressionGenerators.simple(),
+        fc.string(),
+        fc.string()
+      ).map(([expr, withName, msg]) =>
+        `verify(${expr}).with('${withName}', 1).msg('${msg}')`
+      ),
+
+      // with after type methods
+      fc.tuple(
+        fc.string(),
+        fc.string()
+      ).map(([text, withName]) =>
+        `verify('${text}').matches(/pattern/).with('${withName}', input)`
+      ),
+
+      // multiple msg
+      fc.tuple(
+        expressionGenerators.simple(),
+        fc.string(),
+        fc.string()
+      ).map(([expr, msg1, msg2]) =>
+        `verify(${expr}).msg('${msg1}').msg('${msg2}')`
+      )
+    );
+  }
 };
 
 // Context generators for test inputs
@@ -246,7 +404,7 @@ export const contextGenerators = {
     key: fc.string({ minLength: 1, maxLength: 10 }),
     values: [fc.integer(), fc.string(), fc.boolean()]
   }),
-  
+
   withContext: () => fc.record({
     user: fc.object(),
     data: fc.array(fc.anything()),
@@ -255,9 +413,9 @@ export const contextGenerators = {
 };
 ```
 
-### Phase 2: Core Test Implementation (Week 2)
+### Phase 2: Core Test Implementation
 
-#### 3. Data-Driven Test Cases
+#### 3. Data-Driven Test Cases with Grammar Validation
 
 ```typescript
 // packages/babel-plugin-test/src/cases/basic-verify.ts
@@ -274,7 +432,8 @@ export const basicVerifyTests: TestCase[] = [
             { type: "Identifier", code: "x", value: 10 },
             { type: "NumericLiteral", code: "5", value: 5 },
             { type: "BinaryExpression", code: "x > 5", value: true }
-          ]
+          ],
+          runtimeType: "boolean"
         }
       },
       {
@@ -285,7 +444,101 @@ export const basicVerifyTests: TestCase[] = [
             { type: "Identifier", code: "x", value: 3 },
             { type: "NumericLiteral", code: "5", value: 5 },
             { type: "BinaryExpression", code: "x > 5", value: false }
-          ]
+          ],
+          runtimeType: "boolean"
+        }
+      }
+    ]
+  }
+];
+
+// packages/babel-plugin-test/src/cases/chain-grammar.ts
+export const chainGrammarTests: TestCase[] = [
+  {
+    name: "valid chain with all components",
+    expression: "userAge >= minAge",
+    withExpressions: [
+      { name: "userAge", expression: "user.profile.age" },
+      { name: "minAge", expression: "config.minAge" }
+    ],
+    chainMethodCalls: [
+      { method: "msg", args: ["Age verification failed"] },
+      { method: "satisfies", args: ["isValid => isValid"] }
+    ],
+    expectedGrammarValid: true,
+    inputs: [
+      {
+        context: {
+          user: { profile: { age: 25 } },
+          config: { minAge: 18 }
+        },
+        expected: {
+          result: true,
+          runtimeType: "boolean"
+        }
+      }
+    ]
+  },
+  {
+    name: "invalid chain - msg after with",
+    expression: "value > 0",
+    withExpressions: [
+      { name: "value", expression: "computeValue()" }
+    ],
+    chainMethodCalls: [
+      { method: "msg", args: ["Invalid"] }
+    ],
+    expectedGrammarValid: false,
+    inputs: [] // Won't be executed due to grammar failure
+  }
+];
+
+// packages/babel-plugin-test/src/cases/runtime-type-detection.ts
+export const runtimeTypeDetectionTests: TestCase[] = [
+  {
+    name: "string runtime type detection",
+    expression: "text",
+    inputs: [
+      {
+        context: { text: "hello world" },
+        expected: {
+          result: "hello world",
+          runtimeType: "string",
+          availableMethods: ["matches", "startsWith", "endsWith", "includes", "length"]
+        }
+      }
+    ]
+  },
+  {
+    name: "array runtime type detection",
+    expression: "items",
+    inputs: [
+      {
+        context: { items: [1, 2, 3] },
+        expected: {
+          result: [1, 2, 3],
+          runtimeType: "array",
+          availableMethods: ["includes", "length", "contains", "every", "some"]
+        }
+      }
+    ]
+  },
+  {
+    name: "type-specific method on wrong type fails",
+    expression: "value",
+    chainMethodCalls: [
+      { method: "matches", args: ["/pattern/"] }
+    ],
+    inputs: [
+      {
+        context: { value: 123 }, // Number, not string
+        expected: {
+          result: 123,
+          runtimeType: "number",
+          error: {
+            type: "TypeError",
+            message: /matches is not a function/
+          }
         }
       }
     ]
@@ -333,60 +586,8 @@ export const withExpressionTests: TestCase[] = [
           finalContext: {
             a: 25,
             b: 18
-          }
-        }
-      }
-    ]
-  },
-  {
-    name: "complex with expressions with method calls",
-    expression: "userAge >= minAge",
-    withExpressions: [
-      { name: "userAge", expression: "getUser().profile.settings.age" },
-      { name: "minAge", expression: "calculateMinAge(config)" }
-    ],
-    inputs: [
-      {
-        context: {
-          getUser: () => ({
-            profile: {
-              settings: { age: 21 }
-            }
-          }),
-          calculateMinAge: (cfg) => cfg.base + cfg.adjustment,
-          config: { base: 18, adjustment: 3 }
-        },
-        expected: {
-          result: true,
-          mainNodes: [
-            { type: "Identifier", code: "userAge", value: 21 },
-            { type: "Identifier", code: "minAge", value: 21 },
-            { type: "BinaryExpression", code: "userAge >= minAge", value: true }
-          ],
-          withNodes: [
-            {
-              name: "userAge",
-              nodes: [
-                { type: "Identifier", code: "getUser", value: "[Function: getUser]" },
-                { type: "CallExpression", code: "getUser()", value: { profile: { settings: { age: 21 } } } },
-                { type: "MemberExpression", code: "getUser().profile", value: { settings: { age: 21 } } },
-                { type: "MemberExpression", code: "getUser().profile.settings", value: { age: 21 } },
-                { type: "MemberExpression", code: "getUser().profile.settings.age", value: 21 }
-              ]
-            },
-            {
-              name: "minAge",
-              nodes: [
-                { type: "Identifier", code: "calculateMinAge", value: "[Function: calculateMinAge]" },
-                { type: "Identifier", code: "config", value: { base: 18, adjustment: 3 } },
-                { type: "CallExpression", code: "calculateMinAge(config)", value: 21 }
-              ]
-            }
-          ],
-          finalContext: {
-            userAge: 21,
-            minAge: 21
-          }
+          },
+          runtimeType: "boolean"
         }
       }
     ]
@@ -394,7 +595,7 @@ export const withExpressionTests: TestCase[] = [
 ];
 ```
 
-#### 4. Test Runner Setup
+#### 4. Test Runner Setup with Grammar Validation
 
 ```typescript
 // packages/babel-plugin-test/src/transform.test.ts
@@ -405,38 +606,55 @@ import { loadTestCases } from './utils/test-loader';
 describe('Expression Transformation', () => {
   const helper = new TransformTestHelper();
   const testCases = loadTestCases('./cases/**/*.ts');
-  
+
   describe.each(testCases)('$category', ({ category, cases }) => {
     test.each(cases)('$name', async (testCase) => {
       const result = await helper.runTestCase(testCase);
-      
+
       // Basic validation
       expect(result.results.every(r => r.passed)).toBe(true);
-      
+
+      // Grammar validation
+      if (testCase.expectedGrammarValid !== undefined) {
+        expect(result.grammarValidation.valid).toBe(testCase.expectedGrammarValid);
+      }
+
       for (const inputResult of result.results) {
         // Validate main expression
         expect(inputResult.actual.mainResult.result).toEqual(
           inputResult.input.expected.result
         );
-        
+
+        // Validate runtime type detection
+        if (inputResult.input.expected.runtimeType) {
+          expect(inputResult.validation.typeValidation).toBeDefined();
+          expect(inputResult.validation.typeValidation.actualType).toBe(
+            inputResult.input.expected.runtimeType
+          );
+        }
+
+        // Validate available methods
+        if (inputResult.input.expected.availableMethods) {
+          expect(inputResult.validation.typeValidation.availableMethods).toEqual(
+            inputResult.input.expected.availableMethods
+          );
+        }
+
         // Validate with expressions if present
         if (testCase.withExpressions) {
           expect(inputResult.actual.withResults).toHaveLength(
             testCase.withExpressions.length
           );
-          
-          // Check each with result
+
           testCase.withExpressions.forEach((withExpr, index) => {
             const withResult = inputResult.actual.withResults[index];
             expect(withResult.name).toBe(withExpr.name);
-            
-            // Verify context was built correctly
             expect(inputResult.actual.finalContext[withExpr.name]).toEqual(
               withResult.result
             );
           });
         }
-        
+
         // Validate node structures
         validateNodeStructures(inputResult);
       }
@@ -444,38 +662,150 @@ describe('Expression Transformation', () => {
   });
 });
 
-function validateNodeStructures(inputResult) {
-  const { actual, input } = inputResult;
-  
-  // Validate main expression nodes
-  if (input.expected.mainNodes) {
-    const actualMainNodes = extractNodesFromResult(actual.mainResult);
-    validateNodes(actualMainNodes, input.expected.mainNodes, 'main');
-  }
-  
-  // Validate with expression nodes
-  if (input.expected.withNodes) {
-    input.expected.withNodes.forEach((expectedWith, index) => {
-      const actualWithResult = actual.withResults[index];
-      const actualWithNodes = extractNodesFromResult(actualWithResult);
-      validateNodes(actualWithNodes, expectedWith.nodes, `with:${expectedWith.name}`);
-    });
-  }
-}
+// Grammar-specific tests
+describe('Chain Grammar Validation', () => {
+  const helper = new TransformTestHelper();
 
-function validateNodes(actual, expected, context) {
-  expect(actual.length).toBe(expected.length);
-  
-  actual.forEach((node, index) => {
-    const expectedNode = expected[index];
-    expect(node.type).toBe(expectedNode.type);
-    expect(node.code).toBe(expectedNode.code);
-    expect(node.value).toEqual(expectedNode.value);
+  test('enforces correct method order', () => {
+    const invalidChains = [
+      {
+        code: "verify(x).with('x', 1).msg('failed')",
+        error: /msg\(\) must come before with\(\)/
+      },
+      {
+        code: "verify('text').matches(/pattern/).with('text', input)",
+        error: /with\(\) must come before type-specific methods/
+      },
+      {
+        code: "verify(x).msg('first').msg('second')",
+        error: /Only one msg\(\) allowed/
+      },
+      {
+        code: "verify(x).matches(/pattern/).with('x', 'text').includes('substring')",
+        error: /with\(\) must come before type-specific methods/
+      }
+    ];
+
+    for (const { code, error } of invalidChains) {
+      expect(() => helper.transform(code)).toThrow(error);
+    }
   });
-}
+
+  test('accepts valid chain orders', () => {
+    const validChains = [
+      "verify(x)",
+      "verify(x).msg('failed')",
+      "verify(x).with('x', 1)",
+      "verify(x).msg('failed').with('x', 1)",
+      "verify(x).with('x', 1).with('y', 2)",
+      "verify(x).msg('failed').with('x', 1).satisfies(x => x > 0)",
+      "verify('text').msg('failed').with('text', input).matches(/pattern/)"
+    ];
+
+    for (const chain of validChains) {
+      expect(() => helper.transform(chain)).not.toThrow();
+    }
+  });
+});
+
+// Runtime type detection tests
+describe('Runtime Type Detection', () => {
+  const helper = new TransformTestHelper();
+
+  test('detects string type and provides string methods', async () => {
+    const testCase = {
+      expression: "value",
+      inputs: [
+        {
+          context: { value: "hello" },
+          expected: {
+            result: "hello",
+            runtimeType: "string",
+            availableMethods: ['matches', 'startsWith', 'endsWith', 'includes', 'length']
+          }
+        }
+      ]
+    };
+
+    const result = await helper.runTestCase(testCase);
+    expect(result.results[0].validation.typeValidation.actualType).toBe('string');
+    expect(result.results[0].validation.typeValidation.availableMethods).toEqual(
+      ['matches', 'startsWith', 'endsWith', 'includes', 'length']
+    );
+  });
+
+  test('detects array type and provides array methods', async () => {
+    const testCase = {
+      expression: "value",
+      inputs: [
+        {
+          context: { value: [1, 2, 3] },
+          expected: {
+            result: [1, 2, 3],
+            runtimeType: "array",
+            availableMethods: ['includes', 'length', 'contains', 'every', 'some']
+          }
+        }
+      ]
+    };
+
+    const result = await helper.runTestCase(testCase);
+    expect(result.results[0].validation.typeValidation.actualType).toBe('array');
+    expect(result.results[0].validation.typeValidation.availableMethods).toEqual(
+      ['includes', 'length', 'contains', 'every', 'some']
+    );
+  });
+
+  test('prevents string methods on non-string values', async () => {
+    const testCase = {
+      expression: "value",
+      chainMethodCalls: [
+        { method: "matches", args: ["/pattern/"] }
+      ],
+      inputs: [
+        {
+          context: { value: 123 },
+          expected: {
+            result: 123,
+            error: {
+              type: "TypeError",
+              message: /matches is not a function/
+            }
+          }
+        }
+      ]
+    };
+
+    const result = await helper.runTestCase(testCase);
+    expect(result.results[0].validation.error).toBeDefined();
+  });
+});
+
+// API signature tests
+describe('API Signatures', () => {
+  test('verify accepts any type', () => {
+    const testCases = [
+      { expression: "123", expected: { type: 'number' } },
+      { expression: "'hello'", expected: { type: 'string' } },
+      { expression: "[1,2,3]", expected: { type: 'array' } },
+      { expression: "{}", expected: { type: 'object' } },
+      { expression: "Promise.resolve()", expected: { type: 'promise' } }
+    ];
+
+    for (const testCase of testCases) {
+      const result = transform(`verify(${testCase.expression})`);
+      expect(result).toContain('any'); // Should use 'any' type
+    }
+  });
+
+  test('with accepts any type', () => {
+    const result = transform(`verify(x).with('a', complexExpression)`);
+    expect(result).toContain('any'); // with() should accept 'any'
+  });
+});
 ```
 
-### Phase 3: Advanced Testing (Week 3)
+### Phase 3: Advanced Testing
 
 #### 5. Error Case Testing
 
@@ -514,49 +844,20 @@ export const errorCaseTests: TestCase[] = [
     ]
   },
   {
-    name: "error in main expression with valid with expressions",
-    expression: "items[index].value > threshold",
-    withExpressions: [
-      { name: "index", expression: "calculateIndex()" },
-      { name: "threshold", expression: "10" }
+    name: "type-specific method on wrong runtime type",
+    expression: "value",
+    chainMethodCalls: [
+      { method: "startsWith", args: ["prefix"] }
     ],
     inputs: [
       {
-        context: {
-          items: [],
-          calculateIndex: () => 0
-        },
+        context: { value: 42 },
         expected: {
           result: undefined,
           error: {
             type: "TypeError",
-            message: /Cannot read properties of undefined/,
-            location: "main"
-          },
-          mainNodes: [
-            { type: "Identifier", code: "items", value: [] },
-            { type: "Identifier", code: "index", value: 0 },
-            { type: "MemberExpression", code: "items[index]", value: undefined }
-            // Error occurs here
-          ],
-          withNodes: [
-            {
-              name: "index",
-              nodes: [
-                { type: "Identifier", code: "calculateIndex", value: "[Function: calculateIndex]" },
-                { type: "CallExpression", code: "calculateIndex()", value: 0 }
-              ]
-            },
-            {
-              name: "threshold",
-              nodes: [
-                { type: "NumericLiteral", code: "10", value: 10 }
-              ]
-            }
-          ],
-          finalContext: {
-            index: 0,
-            threshold: 10
+            message: /startsWith is not a function/,
+            location: "method:startsWith"
           }
         }
       }
@@ -575,71 +876,76 @@ import { expressionGenerators, contextGenerators } from '@testy/test-utils';
 import { ExecutionHelper } from '@testy/test-utils';
 
 test.prop([
-  expressionGenerators.simple(),
-  fc.array(
-    fc.record({
-      name: fc.string({ minLength: 1, maxLength: 10 }),
-      expression: expressionGenerators.simple()
-    }),
-    { minLength: 0, maxLength: 3 }
-  ),
+  expressionGenerators.validChain(),
   contextGenerators.simpleObject()
-])('preserves semantics with with expressions', async (mainExpr, withExprs, context) => {
+])('preserves semantics for valid chains', async (chainCode, context) => {
   const helper = new TransformTestHelper();
-  
-  // Build test case
-  const testCase = {
-    expression: mainExpr,
-    withExpressions: withExprs,
-    inputs: [{ context, expected: {} }]
-  };
-  
+
+  // Parse chain
+  const parsedChain = parseChainCode(chainCode);
+
   // Transform the chain
-  const transformed = await helper.transformChain(testCase);
-  
+  const transformed = await helper.transformChain(parsedChain);
+
   // Execute both original and transformed
-  const originalResult = await ExecutionHelper.executeChainOriginal(testCase, context);
+  const originalResult = await ExecutionHelper.executeChainOriginal(parsedChain, context);
   const transformedResult = await ExecutionHelper.executeTransformed(transformed, context);
-  
+
   // Verify semantic equivalence
   if (originalResult.error) {
     expect(transformedResult.error).toBeTruthy();
     expect(transformedResult.error.constructor.name).toBe(originalResult.error.constructor.name);
   } else {
     expect(transformedResult.verifyResult).toEqual(originalResult.result);
-    
-    // Verify context was built correctly
-    for (const withExpr of withExprs) {
-      expect(transformedResult.finalContext[withExpr.name]).toBeDefined();
-    }
   }
 });
 
 test.prop([
-  fc.nat({ max: 5 }).chain(depth => 
-    expressionGenerators.nestedMemberExpression(depth)
-  ),
-  fc.context()
-])('handles deeply nested with expressions', async (nestedExpr, context) => {
+  expressionGenerators.invalidChain()
+])('rejects invalid chains', async (invalidChainCode) => {
   const helper = new TransformTestHelper();
-  
+
+  // Should throw on invalid grammar
+  expect(() => {
+    helper.transform(invalidChainCode);
+  }).toThrow(/Invalid chain grammar/);
+});
+
+test.prop([
+  fc.oneof(
+    fc.string(),
+    fc.integer(),
+    fc.array(fc.anything()),
+    fc.object()
+  )
+])('runtime type detection works for all value types', async (value) => {
+  const helper = new TransformTestHelper();
+
   const testCase = {
-    expression: "value > 0",
-    withExpressions: [
-      { name: "value", expression: nestedExpr }
-    ],
-    inputs: [{ context, expected: {} }]
+    expression: "value",
+    inputs: [{
+      context: { value },
+      expected: { result: value }
+    }]
   };
-  
+
   const result = await helper.runTestCase(testCase);
-  
-  // Verify proper nesting handling
-  expect(result.transformed.metadata.withExpressions[0].expression.rootNode)
-    .toHaveProperty('type');
+  const actualType = result.results[0].validation.typeValidation.actualType;
+
+  // Verify type detection
+  if (typeof value === 'string') {
+    expect(actualType).toBe('string');
+  } else if (Array.isArray(value)) {
+    expect(actualType).toBe('array');
+  } else if (value !== null && typeof value === 'object') {
+    expect(actualType).toBe('object');
+  } else {
+    expect(actualType).toBe(typeof value);
+  }
 });
 ```
 
-### Phase 5: Complete Test Coverage (Week 5)
+### Phase 5: Complete Test Coverage
 
 #### 9. Integration Testing for Verify Chains
 
@@ -649,52 +955,67 @@ describe('Verify Chain Integration', () => {
   test('transforms complete verify chain correctly', async () => {
     const source = `
       verify(userAge >= minAge)
+        .msg("User age verification failed")
         .with("userAge", user.profile.age)
-        .with("minAge", config.requirements.minAge)
-        .msg("User age verification failed");
+        .with("minAge", config.requirements.minAge);
     `;
-    
+
     const result = await transformSource(source);
-    
+
     // Verify structure
     expect(result.ast).toContainVerifyCall();
     expect(result.metadata).toHaveProperty('mainExpression');
     expect(result.metadata.withExpressions).toHaveLength(2);
-    
+
+    // Grammar validation
+    expect(result.grammarValidation.valid).toBe(true);
+    expect(result.grammarValidation.methodOrder).toEqual([
+      'verify', 'msg', 'with', 'with'
+    ]);
+
     // Execute transformed code
     const context = {
       user: { profile: { age: 16 } },
       config: { requirements: { minAge: 18 } }
     };
-    
+
     const execution = await executeTransformed(result.code, context);
-    
+
     expect(execution.verifyResult).toBe(false);
     expect(execution.context).toEqual({
       userAge: 16,
       minAge: 18
     });
   });
-  
-  test('handles evaluation order correctly', async () => {
+
+  test('handles type-specific methods with runtime detection', async () => {
     const source = `
-      verify(result)
-        .with("result", computeResult())
-        .with("computeResult", () => count++);
-      
-      let count = 0;
+      verify(email)
+        .with("email", user.contact.email)
+        .matches(/^[^@]+@[^@]+$/);
     `;
-    
-    const transformed = await transformSource(source);
-    const execution = await executeTransformed(transformed.code);
-    
-    // Verify count was incremented exactly once
-    expect(execution.context.result).toBe(0);
-    expect(execution.evaluationOrder).toEqual([
-      'with:computeResult',
-      'with:result',
-      'main:result'
-    ]);
+
+    const contexts = [
+      {
+        user: { contact: { email: "test@example.com" } },
+        shouldMatch: true
+      },
+      {
+        user: { contact: { email: 123 } }, // Wrong type
+        shouldThrow: true
+      }
+    ];
+
+    for (const context of contexts) {
+      const execution = await executeTransformed(source, context);
+
+      if (context.shouldThrow) {
+        expect(execution.error).toBeTruthy();
+        expect(execution.error.message).toMatch(/matches is not a function/);
+      } else {
+        expect(execution.verifyResult).toBe(context.shouldMatch);
+      }
+    }
   });
 });
 ```
@@ -738,47 +1059,8 @@ export const executionOrderTests: TestCase[] = [
             { type: "Identifier", code: "b", value: 2 },
             { type: "BinaryExpression", code: "a + b", value: 3 }
           ],
-          finalContext: { a: 1, b: 2 }
-        }
-      }
-    ]
-  },
-  {
-    name: "with expressions can reference each other",
-    expression: "c > 10",
-    withExpressions: [
-      { name: "a", expression: "5" },
-      { name: "b", expression: "a * 2" },
-      { name: "c", expression: "b + 1" }
-    ],
-    inputs: [
-      {
-        context: {},
-        expected: {
-          result: true, // 11 > 10
-          withNodes: [
-            {
-              name: "a",
-              nodes: [{ type: "NumericLiteral", code: "5", value: 5 }]
-            },
-            {
-              name: "b",
-              nodes: [
-                { type: "Identifier", code: "a", value: 5 },
-                { type: "NumericLiteral", code: "2", value: 2 },
-                { type: "BinaryExpression", code: "a * 2", value: 10 }
-              ]
-            },
-            {
-              name: "c",
-              nodes: [
-                { type: "Identifier", code: "b", value: 10 },
-                { type: "NumericLiteral", code: "1", value: 1 },
-                { type: "BinaryExpression", code: "b + 1", value: 11 }
-              ]
-            }
-          ],
-          finalContext: { a: 5, b: 10, c: 11 }
+          finalContext: { a: 1, b: 2 },
+          runtimeType: "number"
         }
       }
     ]
@@ -807,235 +1089,13 @@ export const contextBuildingTests: TestCase[] = [
           result: true,
           finalContext: {
             userAge: 25 // From with expression, not original context
-          }
-        }
-      }
-    ]
-  },
-  {
-    name: "name conflicts handled correctly",
-    expression: "value > originalValue",
-    withExpressions: [
-      { name: "value", expression: "transform(value)" },
-      { name: "originalValue", expression: "value" }
-    ],
-    inputs: [
-      {
-        context: {
-          value: 10,
-          transform: (v) => v * 2
-        },
-        expected: {
-          result: true, // 20 > 10
-          finalContext: {
-            value: 20,
-            originalValue: 10
-          }
+          },
+          runtimeType: "boolean"
         }
       }
     ]
   }
 ];
-```
-
-#### 10. Metadata Validation
-
-```typescript
-// packages/babel-plugin-test/src/integration/metadata.test.ts
-describe('Transformation Metadata', () => {
-  test('preserves source location information', async () => {
-    const source = `
-      function test() {
-        verify(user.age > 18);
-      }
-    `;
-    
-    const result = await transform(source);
-    const metadata = extractMetadata(result);
-    
-    expect(metadata.location).toEqual({
-      start: { line: 3, column: 8 },
-      end: { line: 3, column: 29 }
-    });
-  });
-  
-  test('maintains correct evaluation order', async () => {
-    const result = await transformExpression('a.b() + c.d');
-    const order = result.metadata.evaluationOrder;
-    
-    // Verify post-order traversal
-    expect(order).toEqual([
-      'identifier_a',
-      'member_a_b',
-      'call_a_b',
-      'identifier_c',
-      'member_c_d',
-      'binary_plus'
-    ]);
-  });
-  
-  test('preserves source maps', async () => {
-    const result = await transform(source, { sourceMaps: true });
-    const sourceMap = result.map;
-    
-    expect(sourceMap).toBeDefined();
-    expect(sourceMap.mappings).toBeTruthy();
-    
-    // Verify mappings are correct
-    const consumer = await new SourceMapConsumer(sourceMap);
-    const originalPosition = consumer.originalPositionFor({
-      line: 5,
-      column: 10
-    });
-    
-    expect(originalPosition.line).toBe(3);
-  });
-});
-```
-
-#### 11. Runtime Testing
-
-```typescript
-// packages/babel-plugin-test/src/integration/runtime.test.ts
-import { _testy_verify } from '@testy/runtime';
-
-describe('Runtime Verification Function', () => {
-  test('executes transformed code correctly', () => {
-    const mockFn = vi.fn(() => ({
-      values: { node_1: true },
-      result: true
-    }));
-    
-    const metadata = {
-      source: "x === true",
-      rootNode: { /* ... */ }
-    };
-    
-    expect(() => {
-      _testy_verify(mockFn, metadata);
-    }).not.toThrow();
-    
-    expect(mockFn).toHaveBeenCalledOnce();
-  });
-  
-  test('throws VerificationError on failure', () => {
-    const mockFn = () => ({
-      values: { node_1: 5, node_2: 10, node_3: false },
-      result: false
-    });
-    
-    expect(() => {
-      _testy_verify(mockFn, mockMetadata);
-    }).toThrow(VerificationError);
-  });
-  
-  test('captures error location correctly', () => {
-    const mockFn = () => {
-      throw new TypeError("Cannot read property 'x' of null");
-    };
-    
-    try {
-      _testy_verify(mockFn, mockMetadata);
-    } catch (error) {
-      expect(error.errorNodeId).toBe('node_2');
-      expect(error.message).toContain("Cannot read property 'x' of null");
-    }
-  });
-});
-```
-
-#### 12. Performance Benchmarking
-
-```typescript
-// packages/babel-plugin-test/src/performance/benchmark.ts
-import { bench, describe } from 'vitest';
-
-describe('Transform Performance', () => {
-  bench('simple expression', () => {
-    transformExpression('x > 5');
-  });
-  
-  bench('complex nested expression', () => {
-    transformExpression('users.filter(u => u.active && u.age > 18).map(u => u.name).length > 0');
-  });
-  
-  bench('large expression tree', () => {
-    transformExpression(generateLargeExpression(50)); // 50 nodes
-  });
-});
-
-// Performance requirements
-const PERFORMANCE_THRESHOLDS = {
-  simple: 1, // ms
-  medium: 5, // ms
-  complex: 20 // ms
-};
-```
-
-#### 13. Debug Visualization
-
-```typescript
-// packages/test-utils/src/debug-helper.ts
-export class DebugHelper {
-  static visualizeTransformation(result: TransformResult) {
-    console.log('=== Original Expression ===');
-    console.log(result.original);
-    
-    console.log('\n=== Transformed Code ===');
-    console.log(result.transformed);
-    
-    console.log('\n=== Expression Tree ===');
-    this.printTree(result.metadata.rootNode);
-    
-    console.log('\n=== Evaluation Order ===');
-    result.metadata.evaluationOrder.forEach((id, index) => {
-      const node = this.findNode(result.metadata.rootNode, id);
-      console.log(`${index + 1}. ${node.code} (${node.type})`);
-    });
-  }
-  
-  static generateMermaidDiagram(metadata: TransformMetadata): string {
-    let mermaid = 'graph TD\n';
-    
-    function addNode(node: ExpressionNode) {
-      mermaid += `  ${node.id}["${node.code}<br/>${node.type}"]\n`;
-      
-      for (const child of node.children) {
-        mermaid += `  ${node.id} --> ${child.id}\n`;
-        addNode(child);
-      }
-    }
-    
-    addNode(metadata.rootNode);
-    return mermaid;
-  }
-  
-  static compareExecutions(original: ExecutionTrace, transformed: ExecutionTrace) {
-    console.log('=== Execution Comparison ===');
-    
-    const differences = [];
-    for (let i = 0; i < Math.max(original.length, transformed.length); i++) {
-      if (JSON.stringify(original[i]) !== JSON.stringify(transformed[i])) {
-        differences.push({
-          step: i,
-          original: original[i],
-          transformed: transformed[i]
-        });
-      }
-    }
-    
-    if (differences.length === 0) {
-      console.log('✓ Executions are identical');
-    } else {
-      console.log(`✗ Found ${differences.length} differences`);
-      differences.forEach(diff => {
-        console.log(`Step ${diff.step}:`);
-        console.log(`  Original: ${JSON.stringify(diff.original)}`);
-        console.log(`  Transformed: ${JSON.stringify(diff.transformed)}`);
-      });
-    }
-  }
-}
 ```
 
 ## Scripts and Configuration
@@ -1088,113 +1148,6 @@ export default defineConfig({
 });
 ```
 
-## Execution Helpers
-
-```typescript
-// packages/test-utils/src/execution-helper.ts
-export class ExecutionHelper {
-  static async executeOriginal(expression: string, context: Record<string, any>) {
-    const fn = new Function(...Object.keys(context), `return ${expression}`);
-    try {
-      const result = fn(...Object.values(context));
-      return { result, error: null };
-    } catch (error) {
-      return { result: null, error };
-    }
-  }
-  
-  static async executeChainOriginal(testCase: TestCase, context: Record<string, any>) {
-    const finalContext = { ...context };
-    
-    // Execute with expressions in order
-    if (testCase.withExpressions) {
-      for (const withExpr of testCase.withExpressions) {
-        try {
-          const result = await this.executeOriginal(withExpr.expression, finalContext);
-          if (result.error) {
-            return { error: result.error, location: `with:${withExpr.name}` };
-          }
-          finalContext[withExpr.name] = result.result;
-        } catch (error) {
-          return { error, location: `with:${withExpr.name}` };
-        }
-      }
-    }
-    
-    // Execute main expression with built context
-    try {
-      const mainResult = await this.executeOriginal(testCase.expression, finalContext);
-      return {
-        result: mainResult.result,
-        error: mainResult.error,
-        context: finalContext
-      };
-    } catch (error) {
-      return { error, location: 'main' };
-    }
-  }
-  
-  static async executeTransformed(
-    transformed: TransformedCode,
-    context: Record<string, any>
-  ) {
-    // Create execution environment
-    const sandbox = {
-      ...context,
-      _testy_verify: (fn: Function, metadata: any) => fn()
-    };
-    
-    // Execute transformed code
-    const fn = new Function(...Object.keys(sandbox), transformed.code);
-    try {
-      const result = fn(...Object.values(sandbox));
-      return {
-        mainResult: result.main,
-        withResults: result.withResults,
-        finalContext: result.context,
-        verifyResult: result.verifyResult,
-        error: null
-      };
-    } catch (error) {
-      return { error, trace: [] };
-    }
-  }
-  
-  static buildExecutionTrace(executionResult: ChainExecutionResult) {
-    const trace = [];
-    
-    // Add with expression traces
-    if (executionResult.withResults) {
-      executionResult.withResults.forEach((withResult, index) => {
-        trace.push({
-          type: 'with',
-          name: withResult.name,
-          steps: this.extractSteps(withResult),
-          result: withResult.result
-        });
-      });
-    }
-    
-    // Add main expression trace
-    trace.push({
-      type: 'main',
-      steps: this.extractSteps(executionResult.mainResult),
-      result: executionResult.mainResult.result
-    });
-    
-    return trace;
-  }
-  
-  private static extractSteps(expressionResult: any) {
-    return Object.entries(expressionResult.values).map(([id, value]) => ({
-      id,
-      value,
-      type: typeof value
-    }));
-  }
-}
-```
-
 ## Test Case Organization
 
 ### Directory Structure
@@ -1220,10 +1173,15 @@ packages/babel-plugin-test/src/cases/
 │   ├── complex-with.ts
 │   ├── nested-dependencies.ts
 │   └── execution-order.ts
-├── chains/
-│   ├── verify-with-chains.ts
-│   ├── context-building.ts
-│   └── name-conflicts.ts
+├── chain-grammar/
+│   ├── valid-chains.ts
+│   ├── invalid-chains.ts
+│   └── grammar-edge-cases.ts
+├── runtime-type-detection/
+│   ├── string-detection.ts
+│   ├── array-detection.ts
+│   ├── object-detection.ts
+│   └── type-method-validation.ts
 ├── edge-cases/
 │   ├── optional-chaining.ts
 │   ├── nullish-coalescing.ts
@@ -1232,134 +1190,57 @@ packages/babel-plugin-test/src/cases/
 └── error-scenarios/
     ├── runtime-errors.ts
     ├── type-errors.ts
-    ├── with-errors.ts
+    ├── grammar-errors.ts
     └── chain-errors.ts
-```
-
-### Test Case Format
-
-```typescript
-// Standard test case structure with with expressions
-export const testCases: TestCase[] = [
-  {
-    name: "descriptive test name",
-    expression: "main expression to verify",
-    withExpressions: [
-      { name: "varName", expression: "expression to evaluate" }
-    ],
-    inputs: [
-      {
-        context: { /* variables available */ },
-        expected: {
-          result: /* expected final value */,
-          mainNodes: [
-            /* expected main expression nodes */
-          ],
-          withNodes: [
-            {
-              name: "varName",
-              nodes: [/* expected nodes for this with expression */]
-            }
-          ],
-          finalContext: {
-            /* expected context after with evaluations */
-          }
-        }
-      }
-    ]
-  }
-];
-```
-
-## Automation Strategy
-
-### 1. Test Generation
-
-```typescript
-// Generate test cases from templates
-function generateTestCases(template: TestTemplate): TestCase[] {
-  const cases: TestCase[] = [];
-  
-  for (const operator of template.operators) {
-    for (const [left, right] of template.operandPairs) {
-      cases.push({
-        name: `${operator} with ${left.type} and ${right.type}`,
-        expression: `${left.expr} ${operator} ${right.expr}`,
-        inputs: generateInputsForOperands(left, right, operator)
-      });
-    }
-  }
-  
-  return cases;
-}
-```
-
-### 2. Continuous Integration
-
-```yaml
-# .github/workflows/transform-tests.yml
-name: Expression Transform Tests
-
-on: [push, pull_request]
-
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v3
-      - uses: pnpm/action-setup@v2
-      - uses: actions/setup-node@v3
-        with:
-          node-version: '18'
-          cache: 'pnpm'
-      
-      - run: pnpm install
-      - run: pnpm test:transform
-      - run: pnpm coverage:transform
-      
-      - uses: codecov/codecov-action@v3
-        with:
-          files: ./coverage/transform-coverage.json
 ```
 
 ## Development Milestones
 
-### Milestone 1.1: Foundation (Week 1)
+### Milestone 1.1: Foundation
 - [ ] Set up monorepo structure with pnpm and turborepo
 - [ ] Create test-utils package with core testing framework
 - [ ] Implement TransformTestHelper base functionality
-- [ ] Add support for verification chains in test helper
+- [ ] Add chain grammar validation utilities
+- [ ] Add runtime type detection testing framework
 - [ ] Set up vitest configuration across packages
 - [ ] Create basic execution helpers for both original and transformed code
 
-### Milestone 1.2: Core Tests (Week 2)
+### Milestone 1.2: Core Tests
 - [ ] Implement data-driven test framework
 - [ ] Create test cases for basic expressions (literals, identifiers)
 - [ ] Add test cases for simple with expressions
+- [ ] Implement chain grammar validation tests
+- [ ] Add runtime type detection tests
 - [ ] Add semantic equivalence validation
 - [ ] Implement context building tests
 - [ ] Set up continuous integration pipeline
 
-### Milestone 1.3: Comprehensive Coverage (Week 3)
+### Milestone 1.3: Comprehensive Coverage
 - [ ] Add complex expression tests (member chains, calls, conditionals)
 - [ ] Implement with expression chain tests
 - [ ] Create execution order validation tests
+- [ ] Add grammar compliance tests for all chain patterns
+- [ ] Implement runtime type validation for all types
 - [ ] Implement error case testing framework
 - [ ] Add property-based testing for expression combinations
 - [ ] Test context isolation and name conflict resolution
 
-### Milestone 1.4: Integration & Runtime (Week 4)
+### Milestone 1.4: Integration & Runtime
 - [ ] Test complete verify().with() chains
+- [ ] Validate grammar compliance in full chains
+- [ ] Test runtime type detection in complete chains
 - [ ] Implement runtime function testing
 - [ ] Add metadata validation tests (source maps, location info)
 - [ ] Test error location attribution
 - [ ] Create performance benchmarking suite
 - [ ] Integrate code coverage reporting
 
-### Milestone 1.5: Polish & Documentation (Week 5)
+### Milestone 1.5: Polish & Documentation
 - [ ] Create visual test reports (HTML/Markdown)
 - [ ] Add debug visualization for verify chains
 - [ ] Document testing patterns and best practices
+- [ ] Create chain grammar documentation
+- [ ] Document runtime type detection behavior
 - [ ] Optimize test execution performance
 - [ ] Set up automated nightly test runs
 - [ ] Create test case contribution guidelines
@@ -1370,6 +1251,8 @@ jobs:
    - 100% of AST node types tested
    - 100% of operators tested
    - Full coverage of with() expression patterns
+   - All chain grammar rules validated
+   - All runtime type detection scenarios covered
    - 95%+ line coverage of transform logic
    - 90%+ branch coverage of transform logic
    - All known edge cases covered
@@ -1381,6 +1264,8 @@ jobs:
    - Fast execution (< 30s for full suite)
    - Property-based tests find no semantic differences
    - Verify chains maintain correct execution order
+   - Grammar violations properly detected
+   - Runtime type mismatches properly handled
 
 3. **Maintainability**:
    - Easy to add new test cases (< 5 minutes per case)
@@ -1389,14 +1274,17 @@ jobs:
    - Automated test generation for common patterns
    - Visual reports for test results
    - Clear separation of chain vs simple expression tests
+   - Grammar validation utilities reusable
 
 4. **Performance**:
    - Simple expressions transform in < 1ms
    - Complex expressions transform in < 20ms
    - Verify chains with multiple with() calls < 30ms
+   - Grammar validation < 1ms
+   - Runtime type detection < 0.5ms
    - Test suite completes in < 30 seconds
    - Memory usage stays under 500MB
 
 ## Conclusion
 
-This testing strategy provides a solid foundation for Testy's expression transformation system. By focusing on data-driven, automated testing with comprehensive coverage, we ensure that the core transformation logic is reliable and maintainable. The phased implementation approach allows for incremental development while maintaining high quality standards throughout the process.
+This testing strategy provides a solid foundation for Testy's expression transformation system. By focusing on data-driven, automated testing with comprehensive coverage of grammar rules, runtime type detection, and semantic preservation, we ensure that the core transformation logic is reliable and maintainable. The phased implementation approach allows for incremental development while maintaining high quality standards throughout the process.

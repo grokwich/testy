@@ -1,4 +1,4 @@
-# Example A: Transform Trace
+# Example C: Transform Trace
 
 ## Initial State
 
