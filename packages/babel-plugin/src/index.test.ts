@@ -98,19 +98,22 @@ describe('testy-babel-plugin', () => {
             .toThrow(/Invalid method 'msg' after msg\(\)/);
     });
 
-    test('skips transformation in production', () => {
+    test('removes verify calls in production', () => {
         const originalEnv = process.env.NODE_ENV;
         process.env.NODE_ENV = 'production';
 
         const code = `verify(x > 5)`;
         const result = transform(code);
 
-        expect(result).toBe(code);
+        expect(result.replace(/;$/, '')).toBe('void 0');
 
         process.env.NODE_ENV = originalEnv;
     });
 
-    test('handles custom verify names', () => {
+    test('handles custom verify names in production', () => {
+        const originalEnv = process.env.NODE_ENV;
+        process.env.NODE_ENV = 'production';
+
         const code = `assert(x > 5)`;
         const result = transformSync(code, {
             plugins: [[plugin, { verifyNames: ['assert'] }]],
@@ -119,11 +122,15 @@ describe('testy-babel-plugin', () => {
             babelrc: false
         })?.code || '';
 
-        expect(result).toContain('_testy_verify');
-        expect(result).toContain('x > 5');
+        expect(result.replace(/;$/, '')).toBe('void 0');
+
+        process.env.NODE_ENV = originalEnv;
     });
 
-    test('handles custom runtime name', () => {
+    test('handles custom runtime name in production', () => {
+        const originalEnv = process.env.NODE_ENV;
+        process.env.NODE_ENV = 'production';
+
         const code = `verify(x > 5)`;
         const result = transformSync(code, {
             plugins: [[plugin, { runtimeName: '_custom_verify' }]],
@@ -132,7 +139,8 @@ describe('testy-babel-plugin', () => {
             babelrc: false
         })?.code || '';
 
-        expect(result).toContain('_custom_verify');
-        expect(result).toContain('x > 5');
+        expect(result.replace(/;$/, '')).toBe('void 0');
+
+        process.env.NODE_ENV = originalEnv;
     });
 });

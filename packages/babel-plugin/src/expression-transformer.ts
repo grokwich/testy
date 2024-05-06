@@ -34,10 +34,19 @@ import {
  */
 export function transformExpression(
     path: NodePath<Expression>,
-    scope = new Map<string, string>()
+    scope = new Map<string, string>(),
+    withContext?: {
+        definedNames: string[];
+        evaluationOrder: string[];
+    }
 ): ExpressionMetadata {
     const metadata = createMetadata(path);
     const node = path.node;
+
+    // Add with context if provided
+    if (withContext) {
+        metadata.withContext = withContext;
+    }
 
     // Transform based on expression type
     if (isLiteral(node)) {
@@ -111,15 +120,23 @@ function transformIdentifier(
         return;
     }
 
-    // Add to context refs if not bound locally
-    if (!binding) {
+    // Check if this identifier is defined in with context
+    const resolvesFromContext = metadata.withContext?.definedNames.includes(node.name);
+
+    // Add to context refs if not bound locally and not in with context
+    if (!binding && !resolvesFromContext) {
         metadata.contextRefs.push(node.name);
     }
 
     const step: EvaluationStep = {
         type: 'Identifier',
         code: node.name,
-        resultId: generateId('id')
+        resultId: generateId('id'),
+        metadata: {
+            name: node.name,
+            resolvesFromContext,
+            contextName: resolvesFromContext ? node.name : undefined
+        }
     };
     addStep(metadata, step);
 }
@@ -230,6 +247,10 @@ function transformBinaryExpression(
         transformExpression
     );
 
+    // Get metadata about operands
+    const leftStep = metadata.steps.find(s => s.resultId === leftId);
+    const rightStep = metadata.steps.find(s => s.resultId === rightId);
+
     const step: EvaluationStep = {
         type: 'BinaryOperation',
         code: `${leftId} ${path.node.operator} ${rightId}`,
@@ -238,7 +259,18 @@ function transformBinaryExpression(
         metadata: {
             operator: path.node.operator,
             leftId,
-            rightId
+            rightId,
+            leftOperand: {
+                type: leftStep?.type || 'unknown',
+                resolvesFromContext: leftStep?.metadata?.resolvesFromContext,
+                contextName: leftStep?.metadata?.contextName
+            },
+            rightOperand: {
+                type: rightStep?.type || 'unknown',
+                resolvesFromContext: rightStep?.metadata?.resolvesFromContext,
+                contextName: rightStep?.metadata?.contextName,
+                value: rightStep?.metadata?.literalValue
+            }
         }
     };
     addStep(metadata, step);

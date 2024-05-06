@@ -77,6 +77,17 @@ export interface EvaluationStep {
         operator?: string;
         leftId?: string;
         rightId?: string;
+        leftOperand?: {
+            type: string;
+            resolvesFromContext?: boolean;
+            contextName?: string;
+        };
+        rightOperand?: {
+            type: string;
+            resolvesFromContext?: boolean;
+            contextName?: string;
+            value?: any;
+        };
 
         // For unary operations
         operatorType?: string;
@@ -99,6 +110,11 @@ export interface EvaluationStep {
         // For literals
         literalType?: string;
         literalValue?: any;
+
+        // For identifiers
+        name?: string;
+        resolvesFromContext?: boolean;
+        contextName?: string;
     };
 }
 
@@ -120,6 +136,14 @@ export interface ExpressionMetadata {
 
     // Context references
     contextRefs: string[];
+
+    // With expression context
+    withContext?: {
+        // Names defined by with() expressions
+        definedNames: string[];
+        // Order of with() expressions
+        evaluationOrder: string[];
+    };
 
     // Evaluation order graph
     evaluationOrder?: {

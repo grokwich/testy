@@ -32,6 +32,58 @@ const chainStateConfig: Record<ChainState, StateConfig> = {
                 nextState: 'with',
                 handler: handleWithMethod
             },
+            matches: {
+                nextState: 'type',
+                handler: handleTypeMethod
+            },
+            startsWith: {
+                nextState: 'type',
+                handler: handleTypeMethod
+            },
+            endsWith: {
+                nextState: 'type',
+                handler: handleTypeMethod
+            },
+            includes: {
+                nextState: 'type',
+                handler: handleTypeMethod
+            },
+            length: {
+                nextState: 'type',
+                handler: handleTypeMethod
+            },
+            contains: {
+                nextState: 'type',
+                handler: handleTypeMethod
+            },
+            every: {
+                nextState: 'type',
+                handler: handleTypeMethod
+            },
+            some: {
+                nextState: 'type',
+                handler: handleTypeMethod
+            },
+            hasProperty: {
+                nextState: 'type',
+                handler: handleTypeMethod
+            },
+            hasProperties: {
+                nextState: 'type',
+                handler: handleTypeMethod
+            },
+            resolves: {
+                nextState: 'type',
+                handler: handleTypeMethod
+            },
+            rejects: {
+                nextState: 'type',
+                handler: handleTypeMethod
+            },
+            eventually: {
+                nextState: 'type',
+                handler: handleTypeMethod
+            },
             satisfies: {
                 nextState: 'type',
                 handler: handleTypeMethod
@@ -40,6 +92,10 @@ const chainStateConfig: Record<ChainState, StateConfig> = {
     },
     msg: {
         allowedMethods: {
+            with: {
+                nextState: 'with',
+                handler: handleWithMethod
+            },
             satisfies: {
                 nextState: 'type',
                 handler: handleTypeMethod
@@ -52,6 +108,58 @@ const chainStateConfig: Record<ChainState, StateConfig> = {
                 nextState: 'with',
                 handler: handleWithMethod
             },
+            matches: {
+                nextState: 'type',
+                handler: handleTypeMethod
+            },
+            startsWith: {
+                nextState: 'type',
+                handler: handleTypeMethod
+            },
+            endsWith: {
+                nextState: 'type',
+                handler: handleTypeMethod
+            },
+            includes: {
+                nextState: 'type',
+                handler: handleTypeMethod
+            },
+            length: {
+                nextState: 'type',
+                handler: handleTypeMethod
+            },
+            contains: {
+                nextState: 'type',
+                handler: handleTypeMethod
+            },
+            every: {
+                nextState: 'type',
+                handler: handleTypeMethod
+            },
+            some: {
+                nextState: 'type',
+                handler: handleTypeMethod
+            },
+            hasProperty: {
+                nextState: 'type',
+                handler: handleTypeMethod
+            },
+            hasProperties: {
+                nextState: 'type',
+                handler: handleTypeMethod
+            },
+            resolves: {
+                nextState: 'type',
+                handler: handleTypeMethod
+            },
+            rejects: {
+                nextState: 'type',
+                handler: handleTypeMethod
+            },
+            eventually: {
+                nextState: 'type',
+                handler: handleTypeMethod
+            },
             satisfies: {
                 nextState: 'type',
                 handler: handleTypeMethod
@@ -59,12 +167,7 @@ const chainStateConfig: Record<ChainState, StateConfig> = {
         }
     },
     type: {
-        allowedMethods: {
-            satisfies: {
-                nextState: 'type',
-                handler: handleTypeMethod
-            }
-        }
+        allowedMethods: {}  // No methods allowed after type-specific methods
     }
 };
 
@@ -173,6 +276,10 @@ function validateMethodTransition(
         }
 
         if (methodName === 'with') {
+            if (context.state === 'type') {
+                console.log('  Error: with() not allowed after type-specific methods');
+                throw new ChainParseError('Invalid method \'with\' after type-specific methods', path);
+            }
             console.log(`  Error: with() not allowed after ${context.state}`);
             throw new ChainParseError(`Invalid method 'with' after ${context.state}()`, path);
         }

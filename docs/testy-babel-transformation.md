@@ -29,9 +29,9 @@ The Testy API works the same way in both modes, making it easy to start in runti
 
 The Babel plugin transforms code at build time to enable Power Assert capabilities. The transformation process handles both the main `verify()` expression and any chained `with()` expressions, ensuring all expressions are evaluated exactly once in the correct order.
 
-### Expression Chain Detection
+### Expression Chain Detection and Evaluation Order
 
-The plugin identifies verification chains in the AST:
+The plugin identifies verification chains in the AST and ensures proper evaluation order:
 
 ```javascript
 // Original code
@@ -39,10 +39,14 @@ verify(userAge >= minAge)
   .with("userAge", user.profile.settings.age)
   .with("minAge", config.requirements.minAge);
 
-// The plugin detects:
-// 1. The initial verify() call
-// 2. Any chained with() calls
-// 3. Other chained methods like msg()
+// The plugin detects and processes in this order:
+// 1. First with() expression (user.profile.settings.age)
+// 2. Second with() expression (config.requirements.minAge)
+// 3. Finally the verify() expression (userAge >= minAge)
+
+// Variables in with() override variables in closure scope:
+// - userAge in verify() resolves to value from with() context
+// - Later with() expressions can reference values from earlier ones
 ```
 
 ### Lazy Expression Transformation
@@ -141,11 +145,14 @@ interface TransformedVerifyChain {
     // Main verify expression
     mainExpression: ExpressionMetadata;
     
-    // With expressions (if any)
+    // With expressions (if any), in evaluation order
     withExpressions: Array<{
       name: string;
       expression: ExpressionMetadata;
     }>;
+    
+    // Track context building order
+    contextOrder: string[];  // Names of with() expressions in order
   };
 }
 

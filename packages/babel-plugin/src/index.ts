@@ -5,12 +5,13 @@ import {
     blockStatement,
     CallExpression,
     callExpression,
-    cloneNode,
     Expression,
     identifier,
     isArrowFunctionExpression,
     isFunctionExpression,
-    returnStatement
+    numericLiteral,
+    returnStatement,
+    unaryExpression
 } from '@babel/types';
 import { ChainParseError } from './chain-parser.js';
 import { handleError, transformVerifyChain } from './transformation.js';
@@ -57,18 +58,20 @@ export default declare<TesyBabelPluginOptions>((api: any, options: TesyBabelPlug
                         return;
                     }
 
-                    // Skip in production if configured
+                    // Remove verify calls in production if configured
                     if (opts.disableInProduction && process.env.NODE_ENV === 'production') {
                         console.log('[Production Mode] Found verify call:', path.toString());
-                        console.log('- Preserving original code');
+                        console.log('- Removing verify call entirely');
 
-                        // Clone the node to avoid modifying the original
-                        const clonedNode = cloneNode(path.node);
-                        path.replaceWith(clonedNode);
+                        // Replace with void 0 (undefined)
+                        path.replaceWith(
+                            unaryExpression('void', numericLiteral(0))
+                        );
                         path.skip();
                         return;
                     }
 
+                    // Transform the verify chain
                     console.log('\n[Transform] Processing verify call:', path.toString());
                     console.log('- Verify name:', callee.node.name);
                     console.log('- Runtime name:', opts.runtimeName);
@@ -80,10 +83,11 @@ export default declare<TesyBabelPluginOptions>((api: any, options: TesyBabelPlug
 
                     if (!isAlreadyLazy) {
                         // Transform to lazy function
-                        path.node.arguments[0] = arrowFunctionExpression(
+                        const lazyFn = arrowFunctionExpression(
                             [],
                             blockStatement([returnStatement(expression)])
                         );
+                        path.node.arguments[0] = lazyFn;
                         console.log('- Transformed to lazy function');
                     }
 
@@ -102,6 +106,7 @@ export default declare<TesyBabelPluginOptions>((api: any, options: TesyBabelPlug
                     );
                     console.log('- Final transformation:', runtimeCall.toString());
 
+                    // In development mode, transform the verify call
                     path.replaceWith(runtimeCall);
                 } catch (error: unknown) {
                     if (error instanceof ChainParseError) {

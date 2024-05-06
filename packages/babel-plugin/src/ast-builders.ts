@@ -54,7 +54,7 @@ function createLocationObject(location: any): Expression {
  * Create a step object from raw step data
  */
 function createStepObject(step: EvaluationStep): ObjectProperty {
-    // Create an eval call to get the value
+    // Create an eval call to get the result
     const evalCall = callExpression(identifier('eval'), [stringLiteral(step.code)]);
 
     return createProperty(
@@ -64,6 +64,22 @@ function createStepObject(step: EvaluationStep): ObjectProperty {
             createStringProperty('code', step.code),
             createProperty('value', evalCall)
         ])
+    );
+}
+
+import {
+    variableDeclaration,
+    variableDeclarator,
+    Statement
+} from '@babel/types';
+
+/**
+ * Create a variable declaration statement
+ */
+function createVariableDeclaration(name: string, value: Expression): Statement {
+    return variableDeclaration(
+        'const',
+        [variableDeclarator(identifier(name), value)]
     );
 }
 
@@ -79,7 +95,10 @@ function createStepsObject(steps: EvaluationStep[]): Expression {
 /**
  * Create a single with result object
  */
-function createWithResultObject(name: string, metadata: any): ObjectProperty {
+function createWithResultObject(name: string, metadata: {
+    steps: EvaluationStep[];
+    withContext?: { definedNames: string[]; evaluationOrder: string[] };
+}): ObjectProperty {
     const lastStep = metadata.steps[metadata.steps.length - 1];
     // Create an eval call to get the result
     const evalCall = callExpression(identifier('eval'), [stringLiteral(lastStep.code)]);
@@ -88,7 +107,13 @@ function createWithResultObject(name: string, metadata: any): ObjectProperty {
         name,
         objectExpression([
             createProperty('result', evalCall),
-            createProperty('steps', createStepsObject(metadata.steps))
+            createProperty('steps', createStepsObject(metadata.steps)),
+            createProperty('resolvesFromContext', metadata.withContext ?
+                objectExpression(metadata.withContext.definedNames.map(name =>
+                    createStringProperty(name, name)
+                )) :
+                objectExpression([])
+            )
         ])
     );
 }
@@ -145,18 +170,51 @@ export function createEvaluationFunction(
     // Create an eval call to get the result
     const evalCall = callExpression(identifier('eval'), [stringLiteral(lastStep.code)]);
 
-    return arrowFunctionExpression(
-        [],
-        blockStatement([
-            returnStatement(
-                objectExpression([
-                    createProperty('result', evalCall),
-                    createProperty('steps', createStepsObject(mainMeta.steps)),
-                    createProperty('withResults', createWithResultsObject(withMetas))
-                ])
-            )
-        ])
-    );
+    // Build context object from with expressions in order
+    const contextProperties = withMetas.map(({ name, metadata }) => {
+        const lastWithStep = metadata.steps[metadata.steps.length - 1];
+        return createProperty(
+            name,
+            callExpression(identifier('eval'), [stringLiteral(lastWithStep.code)])
+        );
+    });
+
+    const statements = [
+        // First evaluate with expressions in order
+        ...withMetas.map(({ name, metadata }) => {
+            const lastWithStep = metadata.steps[metadata.steps.length - 1];
+            return createVariableDeclaration(
+                `_with_${name}`,
+                callExpression(identifier('eval'), [stringLiteral(lastWithStep.code)])
+            );
+        }),
+
+        // Build context object
+        createVariableDeclaration(
+            'context',
+            objectExpression(contextProperties)
+        ),
+
+        // Return final result with all metadata
+        returnStatement(
+            objectExpression([
+                createProperty('result', evalCall),
+                createProperty('steps', createStepsObject(mainMeta.steps)),
+                createProperty('withResults', createWithResultsObject(withMetas)),
+                createProperty('context', identifier('context')),
+                createProperty('evaluationOrder', objectExpression([
+                    createProperty('withNames', objectExpression(
+                        withMetas.map(({ name: withName }) => createStringProperty(withName, withName))
+                    )),
+                    createProperty('sequence', objectExpression(
+                        mainMeta.steps.map((step: EvaluationStep) => createStringProperty(step.resultId, step.code))
+                    ))
+                ]))
+            ])
+        )
+    ];
+
+    return arrowFunctionExpression([], blockStatement(statements));
 }
 
 /**
@@ -168,6 +226,14 @@ export function createMetadataObject(
 ): Expression {
     return objectExpression([
         createProperty('mainExpression', createMainExpressionMetadata(mainMeta)),
-        createProperty('withExpressions', createWithExpressionsMetadata(withMetas))
+        createProperty('withExpressions', createWithExpressionsMetadata(withMetas)),
+        createProperty('evaluationOrder', objectExpression([
+            createProperty('withNames', objectExpression(
+                withMetas.map(({ name: withName }) => createStringProperty(withName, withName))
+            )),
+            createProperty('sequence', objectExpression(
+                mainMeta.steps.map((step: EvaluationStep) => createStringProperty(step.resultId, step.code))
+            ))
+        ]))
     ]);
 }

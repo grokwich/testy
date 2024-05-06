@@ -15,6 +15,8 @@ This document outlines the comprehensive testing strategy for Testy's expression
 7. **Metadata Integrity**: Validate source maps, location info, and tree structure
 8. **Chain Grammar Compliance**: Enforce verification chain grammar rules
 9. **Runtime Type Detection**: Validate runtime type-based method availability
+10. **Evaluation Order**: Verify with() expressions evaluate top-to-bottom before verify()
+11. **Variable Resolution**: Validate that with-context variables override scope variables
 
 ## Chain Grammar Rules
 
@@ -30,6 +32,43 @@ This means:
 3. `with()` calls come after `msg()` (or directly after `verify()` if no `msg()`)
 4. Type-specific methods or `satisfies()` come at the end
 5. No interleaving of method types allowed
+
+### Evaluation Order and Variable Resolution
+
+The transformation system must ensure:
+1. with() expressions are evaluated in order from top to bottom
+2. verify() expression is evaluated last, after all with() expressions
+3. Variables defined in with() statements override variables in closure scope
+4. Later with() expressions can reference values from earlier ones
+
+Example test case:
+```typescript
+// Test case verifying evaluation order and variable resolution
+{
+  name: "with context overrides scope variables",
+  expression: "attempts <= maxRetries",
+  withExpressions: [
+    { name: "attempts", expression: "user.loginAttempts" },  // attempts = 2
+    { name: "maxRetries", expression: "settings.maxRetries" }  // maxRetries = 3
+  ],
+  inputs: [
+    {
+      context: {
+        attempts: 4,  // Scope variable (should be overridden)
+        user: { loginAttempts: 2 },
+        settings: { maxRetries: 3 }
+      },
+      expected: {
+        result: true,  // 2 <= 3
+        mainNodes: [
+          { type: "Identifier", code: "attempts", value: 2 },  // From with context
+          { type: "Identifier", code: "maxRetries", value: 3 }
+        ]
+      }
+    }
+  ]
+}
+```
 
 ## Testing Architecture
 

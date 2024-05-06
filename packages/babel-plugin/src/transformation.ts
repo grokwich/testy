@@ -21,18 +21,30 @@ export function transformMainExpression(path: NodePath<CallExpression>) {
 }
 
 /**
- * Transform with expressions
+ * Transform with expressions in order, building context as we go
  */
 export function transformWithExpressions(chain: ReturnType<typeof parseVerifyChain>) {
+    const withContext = {
+        definedNames: [] as string[],
+        evaluationOrder: [] as string[]
+    };
+
     return chain.withCalls.map(withCall => {
         const exprPath = withCall.path.get('arguments.1') as NodePath<Expression>;
         if (!exprPath) {
             throw new Error(`Missing expression in with() call`);
         }
-        const metadata = transformExpression(exprPath);
+
+        // Transform with current context
+        const metadata = transformExpression(exprPath, new Map(), withContext);
         if (!metadata.steps.length) {
             throw new Error('Failed to transform with expression');
         }
+
+        // Add this with() name to context for later expressions
+        withContext.definedNames.push(withCall.name);
+        withContext.evaluationOrder.push(withCall.name);
+
         return {
             name: withCall.name,
             metadata
@@ -60,9 +72,21 @@ export function transformVerifyChain(path: NodePath<CallExpression>, opts: Requi
     // Parse the chain
     const chain = parseVerifyChain(path, opts.verifyNames);
 
-    // Transform expressions
-    const mainMeta = transformMainExpression(path);
+    // Transform with() expressions first, building context
     const withMetas = transformWithExpressions(chain);
+
+    // Create context for main expression from all with() expressions
+    const withContext = {
+        definedNames: withMetas.map(w => w.name),
+        evaluationOrder: withMetas.map(w => w.name)
+    };
+
+    // Transform main expression with complete context
+    const mainMeta = transformExpression(
+        path.get('arguments.0') as NodePath<Expression>,
+        new Map(),
+        withContext
+    );
 
     // Build AST nodes
     const evaluationFn = createEvaluationFunction(mainMeta, withMetas);

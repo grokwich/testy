@@ -34,8 +34,8 @@ The main expression `attempts <= settings.maxRetries` is transformed into a lazy
 ```javascript
 // Original: attempts <= settings.maxRetries
 // Transformed to a function:
-() => {
-  const _expr_left_1 = attempts;  // From original scope
+(context) => {
+  const _expr_left_1 = context.attempts;  // From with context
   const _expr_right_obj_1 = settings;
   const _expr_right_1 = _expr_right_obj_1.maxRetries;
   const _expr_bin_1 = _expr_left_1 <= _expr_right_1;
@@ -97,7 +97,7 @@ _testy_verify(() => {
   };
 
   // Execute main verify expression
-  const _expr_left_1 = attempts;  // Original scope variable
+  const _expr_left_1 = _withContext_2.attempts;  // From with context, overrides scope variable
   const _expr_right_obj_1 = settings;
   const _expr_right_1 = _expr_right_obj_1.maxRetries;
   const _expr_bin_1 = _expr_left_1 <= _expr_right_1;
@@ -148,8 +148,9 @@ const metadata = {
       id: "left_1",
       code: "attempts",
       varName: "_expr_left_1",
-      type: "Identifier"
-      // Not a reference to with context
+      type: "Identifier",
+      isReference: true,
+      referenceTo: "with_1_1"  // References attempts from with context
     },
     right: {
       id: "right_1",
@@ -339,9 +340,9 @@ const _withContext_2 = {
 Finally, evaluate the main expression:
 
 ```javascript
-// attempts (from original scope, not from context)
-const _expr_left_1 = attempts;
-// = 4
+// attempts (from with context, overrides scope variable)
+const _expr_left_1 = _withContext_2.attempts;
+// = 4 (from user.profile.age via with context)
 
 // settings
 const _expr_right_obj_1 = settings;
@@ -433,12 +434,13 @@ Message: User has 4 attempts (-1 remaining) out of 3 allowed
 
 This example demonstrates key scoping behavior:
 
-1. The `attempts` in `verify(attempts <= settings.maxRetries)` refers to the variable in the current scope
+1. The `attempts` in `verify(attempts <= settings.maxRetries)` is resolved from the with() context (value: 4 from user.profile.age)
 2. The `attempts` in `.with("attempts", user.profile.age)` creates a named value in the with() context
 3. The `attempts` in `.with("remaining", settings.maxRetries - attempts)` references the with() context value
 4. The message template `#{attempts}` references the with() context value
 
 This scoping behavior ensures that:
-- Original expressions maintain their intended behavior
-- with() values are available for error reporting
+- Variables defined in with() override variables in the closure scope
+- with() expressions are evaluated in order (top to bottom)
+- verify() expression is evaluated last, using the complete context
 - Cross-references between with() expressions work correctly

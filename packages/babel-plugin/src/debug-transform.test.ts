@@ -38,8 +38,8 @@ describe('babel plugin debug tests', () => {
         })?.code || '';
 
         prettyPrint('Production Mode Transform', code, result);
-        // Account for Babel adding semicolon
-        expect(result.replace(/;$/, '')).toBe(code);
+        // In production, verify calls are removed and replaced with void 0
+        expect(result.replace(/;$/, '')).toBe('void 0');
     });
 
     test('custom verify names', () => {
@@ -69,15 +69,15 @@ describe('babel plugin debug tests', () => {
     });
 
     test('invalid chain', () => {
-        // Test case: verify(x).msg("test").with("x", 1)
-        // This should fail because with() is not allowed after msg()
-        const code = 'verify(x).msg("test").with("x", 1)';
+        // Test case: verify(x).with("x", 1).msg("test")
+        // This should fail because msg() is not allowed after with()
+        const code = 'verify(x).with("x", 1).msg("test")';
         console.log('\nTesting invalid chain:', code);
         expect(() => transformSync(code, {
             plugins: [[plugin]],
             filename: 'test.ts',
             configFile: false,
             babelrc: false
-        })).toThrow(/Invalid method 'with' after msg\(\)/);
+        })).toThrow(/Invalid method 'msg' after with\(\)/);
     });
 });

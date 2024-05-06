@@ -80,16 +80,19 @@ function _testy_verify(fn: () => any, metadata: any): void {
 - Transform with() expressions separately
 - Implement context building between expressions
 - Support cross-referencing between with expressions
-- Create proper evaluation order for context building
+- Ensure with() expressions evaluate in order from top to bottom
+- Ensure verify() expression evaluates last, after all with() expressions
+- Implement variable resolution where with-context variables override scope variables
 
 ```typescript
 function transformWithExpressions(
   mainExpr: string,
   withExprs: Array<{ name: string, expression: string }>
 ): any {
-  // Transform each with expression
-  // Create context building code
-  // Transform main expression with context
+  // Transform each with expression in order (top to bottom)
+  // Build context progressively, allowing later with() expressions to reference earlier ones
+  // Transform main expression with complete context
+  // Ensure variables in main expression resolve from context first, then scope
   // Return combined transformation
 }
 ```

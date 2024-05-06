@@ -22,9 +22,9 @@ export function transformSubexpression(
     path: NodePath<Expression>,
     metadata: ExpressionMetadata,
     scope: Map<string, string>,
-    transform: (path: NodePath<Expression>, scope: Map<string, string>) => ExpressionMetadata
+    transform: (path: NodePath<Expression>, scope: Map<string, string>, withContext?: { definedNames: string[]; evaluationOrder: string[] }) => ExpressionMetadata
 ): string {
-    const subMeta = transform(path, scope);
+    const subMeta = transform(path, scope, metadata.withContext);
     mergeSubexpressionResults(metadata, subMeta);
     return subMeta.steps[subMeta.steps.length - 1].resultId;
 }
@@ -72,6 +72,27 @@ export function createMetadata(path: NodePath<Expression>): ExpressionMetadata {
         evaluationOrder: {
             sequence: [],
             dependencies: {}
-        }
+        },
+        withContext: undefined
     };
+}
+
+/**
+ * Merges with context from sub-expressions
+ */
+export function mergeWithContext(
+    metadata: ExpressionMetadata,
+    subMeta: ExpressionMetadata
+): void {
+    if (subMeta.withContext) {
+        if (!metadata.withContext) {
+            metadata.withContext = {
+                definedNames: [...subMeta.withContext.definedNames],
+                evaluationOrder: [...subMeta.withContext.evaluationOrder]
+            };
+        } else {
+            metadata.withContext.definedNames.push(...subMeta.withContext.definedNames);
+            metadata.withContext.evaluationOrder.push(...subMeta.withContext.evaluationOrder);
+        }
+    }
 }

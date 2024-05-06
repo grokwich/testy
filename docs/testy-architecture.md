@@ -39,6 +39,8 @@ Testy aims to solve several common problems in assertion libraries:
    - `with()` method for breaking down complex expressions
    - Named intermediate values for better error reporting
    - Context building for main expression evaluation
+   - Evaluation order: with() expressions top-to-bottom, then verify()
+   - Variables in with() override variables in closure scope
 
 ## Technical Stack and Build System
 
@@ -247,6 +249,16 @@ Key features:
 - Context is used for main expression evaluation
 - All expressions appear in error reports with step-by-step breakdown
 - All expressions are automatically transformed to be lazily evaluated
+- Expressions are evaluated in order from top to bottom
+- Variables defined in with() take precedence over closure scope variables
+- Example of variable resolution:
+  ```typescript
+  // attempts in closure scope = 4
+  verify(attempts <= maxRetries)
+    .with("attempts", user.loginAttempts)  // attempts = 2
+    .with("maxRetries", config.maxRetries); // maxRetries = 3
+  // attempts in verify() resolves to 2 from context, not 4 from scope
+  ```
 
 ### TypeScript Typing Strategy
 

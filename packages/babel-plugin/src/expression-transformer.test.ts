@@ -67,6 +67,104 @@ function parseExpression(code: string): NodePath<Expression> {
         sourceType: 'module',
         plugins: ['typescript']
     });
+
+describe('with expression handling', () => {
+    test('evaluates with expressions in order', () => {
+        const path = parseExpression('verify(x).with("a", 1).with("b", a + 1)');
+        const result = transformExpression(path);
+
+        // Should have steps for:
+        // 1. First with: literal 1
+        // 2. Second with: reference 'a', literal 1, add operation
+        // 3. Main verify: reference 'x'
+        expect(result.steps).toHaveLength(5);
+
+        // Check evaluation order
+        expect(result.evaluationOrder?.sequence).toHaveLength(5);
+
+        // First with expression should be evaluated before second
+        const firstWithIndex = result.evaluationOrder!.sequence.findIndex(id =>
+            result.steps.find(s => s.resultId === id)?.type === 'Literal' &&
+            result.steps.find(s => s.resultId === id)?.metadata?.literalValue === 1
+        );
+
+        const secondWithIndex = result.evaluationOrder!.sequence.findIndex(id =>
+            result.steps.find(s => s.resultId === id)?.type === 'BinaryOperation'
+        );
+
+        expect(firstWithIndex).toBeLessThan(secondWithIndex);
+    });
+
+    test('resolves variables from with context before scope', () => {
+        const path = parseExpression('verify(x).with("x", 1)');
+        const result = transformExpression(path);
+
+        // The 'x' in verify() should be marked as resolving from context
+        const verifyStep = result.steps.find(s =>
+            s.type === 'Identifier' &&
+            s.metadata?.name === 'x'
+        );
+
+        expect(verifyStep?.metadata?.resolvesFromContext).toBe(true);
+        expect(verifyStep?.metadata?.contextName).toBe('x');
+    });
+
+    test('allows with expressions to reference earlier ones', () => {
+        const path = parseExpression('verify(x).with("a", 1).with("b", a).with("c", b + 1)');
+        const result = transformExpression(path);
+
+        // Check that 'a' and 'b' references in later with() expressions
+        // are marked as resolving from context
+        const bWithStep = result.steps.find(s =>
+            s.type === 'Identifier' &&
+            s.metadata?.name === 'a' &&
+            s.metadata?.resolvesFromContext
+        );
+
+        const cWithStep = result.steps.find(s =>
+            s.type === 'BinaryOperation' &&
+            s.metadata?.leftOperand?.type === 'Identifier' &&
+            s.metadata?.leftOperand?.resolvesFromContext
+        );
+
+        expect(bWithStep).toBeDefined();
+        expect(cWithStep).toBeDefined();
+        expect(bWithStep?.metadata?.contextName).toBe('a');
+        expect(cWithStep?.metadata?.leftOperand?.contextName).toBe('b');
+    });
+
+    test('tracks dependencies between with expressions', () => {
+        const path = parseExpression('verify(x).with("a", 1).with("b", a + 1).with("c", b + a)');
+        const result = transformExpression(path);
+
+        const deps = result.evaluationOrder?.dependencies;
+        expect(deps).toBeDefined();
+
+        // Find the steps for each with expression
+        const aStep = result.steps.find(s =>
+            s.type === 'Literal' &&
+            s.metadata?.literalValue === 1
+        );
+
+        const bStep = result.steps.find(s =>
+            s.type === 'BinaryOperation' &&
+            s.metadata?.rightOperand?.type === 'Literal' &&
+            s.metadata?.rightOperand?.value === 1
+        );
+
+        const cStep = result.steps.find(s =>
+            s.type === 'BinaryOperation' &&
+            s.metadata?.leftOperand?.contextName === 'b'
+        );
+
+        // b should depend on a
+        expect(deps![bStep!.resultId]).toContain(aStep!.resultId);
+
+        // c should depend on both a and b
+        expect(deps![cStep!.resultId]).toContain(aStep!.resultId);
+        expect(deps![cStep!.resultId]).toContain(bStep!.resultId);
+    });
+});
     const expression = (ast.program.body[0] as any).expression;
     return createNodePath(expression);
 }
