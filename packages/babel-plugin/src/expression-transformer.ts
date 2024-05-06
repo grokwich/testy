@@ -22,6 +22,12 @@ import {
     isLiteral
 } from '@babel/types';
 import { ExpressionMetadata, EvaluationStep } from './types.js';
+import {
+    addStep,
+    generateId,
+    createMetadata,
+    transformSubexpression
+} from './transform-utils.js';
 
 /**
  * Transforms an expression into atomic evaluation steps
@@ -30,26 +36,8 @@ export function transformExpression(
     path: NodePath<Expression>,
     scope = new Map<string, string>()
 ): ExpressionMetadata {
+    const metadata = createMetadata(path);
     const node = path.node;
-    const code = path.hub.getCode?.() || '';
-    const start = node.loc?.start;
-    const end = node.loc?.end;
-
-    const metadata: ExpressionMetadata = {
-        code: node.start != null && node.end != null
-            ? code.slice(node.start, node.end)
-            : path.toString(),
-        location: {
-            start: start ? { line: start.line, column: start.column } : { line: 0, column: 0 },
-            end: end ? { line: end.line, column: end.column } : { line: 0, column: 0 }
-        },
-        steps: [],
-        contextRefs: [],
-        evaluationOrder: {
-            sequence: [],
-            dependencies: {}
-        }
-    };
 
     // Transform based on expression type
     if (isLiteral(node)) {
@@ -141,19 +129,20 @@ function transformMemberExpression(
     metadata: ExpressionMetadata,
     scope: Map<string, string>
 ) {
-    // Transform object
-    const objectMeta = transformExpression(path.get('object') as NodePath<Expression>, scope);
-    metadata.steps.push(...objectMeta.steps);
-    metadata.contextRefs.push(...objectMeta.contextRefs);
+    const objectId = transformSubexpression(
+        path.get('object') as NodePath<Expression>,
+        metadata,
+        scope,
+        transformExpression
+    );
 
-    const objectId = objectMeta.steps[objectMeta.steps.length - 1].resultId;
-
-    // Transform property if computed
     if (path.node.computed) {
-        const propertyMeta = transformExpression(path.get('property') as NodePath<Expression>, scope);
-        metadata.steps.push(...propertyMeta.steps);
-        metadata.contextRefs.push(...propertyMeta.contextRefs);
-        const propertyId = propertyMeta.steps[propertyMeta.steps.length - 1].resultId;
+        const propertyId = transformSubexpression(
+            path.get('property') as NodePath<Expression>,
+            metadata,
+            scope,
+            transformExpression
+        );
 
         const step: EvaluationStep = {
             type: 'ComputedProperty',
@@ -168,7 +157,6 @@ function transformMemberExpression(
         };
         addStep(metadata, step);
     } else {
-        // Static property
         const property = (path.node.property as Identifier).name;
         const step: EvaluationStep = {
             type: 'StaticProperty',
@@ -190,21 +178,23 @@ function transformCallExpression(
     metadata: ExpressionMetadata,
     scope: Map<string, string>
 ) {
-    // Transform callee
-    const calleeMeta = transformExpression(path.get('callee') as NodePath<Expression>, scope);
-    metadata.steps.push(...calleeMeta.steps);
-    metadata.contextRefs.push(...calleeMeta.contextRefs);
+    const calleeId = transformSubexpression(
+        path.get('callee') as NodePath<Expression>,
+        metadata,
+        scope,
+        transformExpression
+    );
 
-    const calleeId = calleeMeta.steps[calleeMeta.steps.length - 1].resultId;
-
-    // Transform arguments
     const argIds: string[] = [];
     for (const argPath of path.get('arguments')) {
         if (argPath.isExpression()) {
-            const argMeta = transformExpression(argPath, scope);
-            metadata.steps.push(...argMeta.steps);
-            metadata.contextRefs.push(...argMeta.contextRefs);
-            argIds.push(argMeta.steps[argMeta.steps.length - 1].resultId);
+            const argId = transformSubexpression(
+                argPath,
+                metadata,
+                scope,
+                transformExpression
+            );
+            argIds.push(argId);
         }
     }
 
@@ -226,23 +216,19 @@ function transformBinaryExpression(
     metadata: ExpressionMetadata,
     scope: Map<string, string>
 ) {
-    // Transform left operand
-    const leftMeta = transformExpression(path.get('left') as NodePath<Expression>, scope);
-    metadata.steps.push(...leftMeta.steps);
-    metadata.contextRefs.push(...leftMeta.contextRefs);
-    metadata.evaluationOrder!.sequence.push(...leftMeta.evaluationOrder!.sequence);
-    Object.assign(metadata.evaluationOrder!.dependencies, leftMeta.evaluationOrder!.dependencies);
+    const leftId = transformSubexpression(
+        path.get('left') as NodePath<Expression>,
+        metadata,
+        scope,
+        transformExpression
+    );
 
-    const leftId = leftMeta.steps[leftMeta.steps.length - 1].resultId;
-
-    // Transform right operand
-    const rightMeta = transformExpression(path.get('right') as NodePath<Expression>, scope);
-    metadata.steps.push(...rightMeta.steps);
-    metadata.contextRefs.push(...rightMeta.contextRefs);
-    metadata.evaluationOrder!.sequence.push(...rightMeta.evaluationOrder!.sequence);
-    Object.assign(metadata.evaluationOrder!.dependencies, rightMeta.evaluationOrder!.dependencies);
-
-    const rightId = rightMeta.steps[rightMeta.steps.length - 1].resultId;
+    const rightId = transformSubexpression(
+        path.get('right') as NodePath<Expression>,
+        metadata,
+        scope,
+        transformExpression
+    );
 
     const step: EvaluationStep = {
         type: 'BinaryOperation',
@@ -263,14 +249,12 @@ function transformUnaryExpression(
     metadata: ExpressionMetadata,
     scope: Map<string, string>
 ) {
-    // Transform argument
-    const argMeta = transformExpression(path.get('argument') as NodePath<Expression>, scope);
-    metadata.steps.push(...argMeta.steps);
-    metadata.contextRefs.push(...argMeta.contextRefs);
-    metadata.evaluationOrder!.sequence.push(...argMeta.evaluationOrder!.sequence);
-    Object.assign(metadata.evaluationOrder!.dependencies, argMeta.evaluationOrder!.dependencies);
-
-    const argId = argMeta.steps[argMeta.steps.length - 1].resultId;
+    const argId = transformSubexpression(
+        path.get('argument') as NodePath<Expression>,
+        metadata,
+        scope,
+        transformExpression
+    );
 
     const step: EvaluationStep = {
         type: 'UnaryOperation',
@@ -290,23 +274,19 @@ function transformLogicalExpression(
     metadata: ExpressionMetadata,
     scope: Map<string, string>
 ) {
-    // Transform left operand
-    const leftMeta = transformExpression(path.get('left') as NodePath<Expression>, scope);
-    metadata.steps.push(...leftMeta.steps);
-    metadata.contextRefs.push(...leftMeta.contextRefs);
-    metadata.evaluationOrder!.sequence.push(...leftMeta.evaluationOrder!.sequence);
-    Object.assign(metadata.evaluationOrder!.dependencies, leftMeta.evaluationOrder!.dependencies);
+    const leftId = transformSubexpression(
+        path.get('left') as NodePath<Expression>,
+        metadata,
+        scope,
+        transformExpression
+    );
 
-    const leftId = leftMeta.steps[leftMeta.steps.length - 1].resultId;
-
-    // Transform right operand
-    const rightMeta = transformExpression(path.get('right') as NodePath<Expression>, scope);
-    metadata.steps.push(...rightMeta.steps);
-    metadata.contextRefs.push(...rightMeta.contextRefs);
-    metadata.evaluationOrder!.sequence.push(...rightMeta.evaluationOrder!.sequence);
-    Object.assign(metadata.evaluationOrder!.dependencies, rightMeta.evaluationOrder!.dependencies);
-
-    const rightId = rightMeta.steps[rightMeta.steps.length - 1].resultId;
+    const rightId = transformSubexpression(
+        path.get('right') as NodePath<Expression>,
+        metadata,
+        scope,
+        transformExpression
+    );
 
     const step: EvaluationStep = {
         type: 'LogicalOperation',
@@ -327,32 +307,26 @@ function transformConditionalExpression(
     metadata: ExpressionMetadata,
     scope: Map<string, string>
 ) {
-    // Transform test
-    const testMeta = transformExpression(path.get('test') as NodePath<Expression>, scope);
-    metadata.steps.push(...testMeta.steps);
-    metadata.contextRefs.push(...testMeta.contextRefs);
-    metadata.evaluationOrder!.sequence.push(...testMeta.evaluationOrder!.sequence);
-    Object.assign(metadata.evaluationOrder!.dependencies, testMeta.evaluationOrder!.dependencies);
+    const testId = transformSubexpression(
+        path.get('test') as NodePath<Expression>,
+        metadata,
+        scope,
+        transformExpression
+    );
 
-    const testId = testMeta.steps[testMeta.steps.length - 1].resultId;
+    const consId = transformSubexpression(
+        path.get('consequent') as NodePath<Expression>,
+        metadata,
+        scope,
+        transformExpression
+    );
 
-    // Transform consequent
-    const consMeta = transformExpression(path.get('consequent') as NodePath<Expression>, scope);
-    metadata.steps.push(...consMeta.steps);
-    metadata.contextRefs.push(...consMeta.contextRefs);
-    metadata.evaluationOrder!.sequence.push(...consMeta.evaluationOrder!.sequence);
-    Object.assign(metadata.evaluationOrder!.dependencies, consMeta.evaluationOrder!.dependencies);
-
-    const consId = consMeta.steps[consMeta.steps.length - 1].resultId;
-
-    // Transform alternate
-    const altMeta = transformExpression(path.get('alternate') as NodePath<Expression>, scope);
-    metadata.steps.push(...altMeta.steps);
-    metadata.contextRefs.push(...altMeta.contextRefs);
-    metadata.evaluationOrder!.sequence.push(...altMeta.evaluationOrder!.sequence);
-    Object.assign(metadata.evaluationOrder!.dependencies, altMeta.evaluationOrder!.dependencies);
-
-    const altId = altMeta.steps[altMeta.steps.length - 1].resultId;
+    const altId = transformSubexpression(
+        path.get('alternate') as NodePath<Expression>,
+        metadata,
+        scope,
+        transformExpression
+    );
 
     const step: EvaluationStep = {
         type: 'Conditional',
@@ -383,13 +357,12 @@ function transformObjectExpression(
             ? (propPath.node.key as Expression).type
             : (propPath.node.key as Identifier).name;
 
-        const valueMeta = transformExpression(propPath.get('value') as NodePath<Expression>, scope);
-        metadata.steps.push(...valueMeta.steps);
-        metadata.contextRefs.push(...valueMeta.contextRefs);
-        metadata.evaluationOrder!.sequence.push(...valueMeta.evaluationOrder!.sequence);
-        Object.assign(metadata.evaluationOrder!.dependencies, valueMeta.evaluationOrder!.dependencies);
-
-        const valueId = valueMeta.steps[valueMeta.steps.length - 1].resultId;
+        const valueId = transformSubexpression(
+            propPath.get('value') as NodePath<Expression>,
+            metadata,
+            scope,
+            transformExpression
+        );
         properties.push({ key, valueId });
         dependencies.push(valueId);
     }
@@ -413,13 +386,13 @@ function transformArrayExpression(
     for (const elemPath of path.get('elements')) {
         if (!elemPath.isExpression()) continue;
 
-        const elemMeta = transformExpression(elemPath, scope);
-        metadata.steps.push(...elemMeta.steps);
-        metadata.contextRefs.push(...elemMeta.contextRefs);
-        metadata.evaluationOrder!.sequence.push(...elemMeta.evaluationOrder!.sequence);
-        Object.assign(metadata.evaluationOrder!.dependencies, elemMeta.evaluationOrder!.dependencies);
-
-        elementIds.push(elemMeta.steps[elemMeta.steps.length - 1].resultId);
+        const elemId = transformSubexpression(
+            elemPath,
+            metadata,
+            scope,
+            transformExpression
+        );
+        elementIds.push(elemId);
     }
 
     const step: EvaluationStep = {
@@ -429,19 +402,4 @@ function transformArrayExpression(
         dependencies: elementIds
     };
     addStep(metadata, step);
-}
-
-// Counter for generating unique IDs
-let idCounter = 0;
-
-function generateId(prefix: string): string {
-    return `_${prefix}_${++idCounter}`;
-}
-
-function addStep(metadata: ExpressionMetadata, step: EvaluationStep) {
-    metadata.steps.push(step);
-    metadata.evaluationOrder!.sequence.push(step.resultId);
-    if (step.dependencies) {
-        metadata.evaluationOrder!.dependencies[step.resultId] = step.dependencies;
-    }
 }
