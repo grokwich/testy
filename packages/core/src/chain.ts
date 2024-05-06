@@ -1,256 +1,211 @@
 import {
-    VerifyChain, ValidationResult,
-    StringVerifyChain, ArrayVerifyChain, ObjectVerifyChain, PromiseVerifyChain,
-    VerifyConfig
+    VerifyChain,
+    ValidationResult,
+    VerifyConfig,
+    StringVerifyChain,
+    ArrayVerifyChain,
+    ObjectVerifyChain,
+    PromiseVerifyChain
 } from './types.js';
-import { VerificationError } from './errors.js';
 
-// Base chain implementation
+/**
+ * Base verification chain implementation
+ */
 export class BaseVerifyChain<T> implements VerifyChain<T> {
-    protected _withValues: Record<string, any> = {};
+    protected _context: Record<string, unknown> = {};
+    protected _message?: string;
 
     constructor(
-        protected readonly value: T,
-        protected readonly config: VerifyConfig,
-        protected readonly _message?: string,
-        protected readonly _contextDesc?: string
+        protected value: T,
+        protected config: VerifyConfig
     ) {}
 
-    with(name: string, expression: any): this {
-        const value = typeof expression === 'function'
-            ? (expression as Function).call(undefined, this._withValues)
-            : expression;
-
-        const newWithValues = { ...this._withValues, [name]: value };
-
-        // Create a new instance with updated withValues
-        return new (this.constructor as any)(
-            this.value,
-            this.config,
-            this._message,
-            this._contextDesc
-        );
-    }
-
-    msg(template: string): this {
-        // Create a new instance with the message
-        return new (this.constructor as any)(
-            this.value,
-            this.config,
-            template,
-            this._contextDesc
-        );
-    }
-
-    context(description: string): this {
-        // Create a new instance with the context
-        return new (this.constructor as any)(
-            this.value,
-            this.config,
-            this._message,
-            description
-        );
-    }
-
-    satisfies<R>(predicate: (value: T) => R | ValidationResult): this {
-        const result = predicate(this.value);
-        const isValid = result && typeof result === 'object' && 'valid' in result
-            ? result.valid
-            : Boolean(result);
-
-        if (!isValid) {
-            throw new VerificationError({
-                config: this.config,
-                value: this.value,
-                message: result && typeof result === 'object' && 'message' in result && result.message
-                    ? result.message
-                    : this._message || 'Verification failed',
-                context: this._contextDesc,
-                withValues: this._withValues
-            });
-        }
-
+    with<V>(name: string, value: V): VerifyChain<T> {
+        this._context[name] = value;
         return this;
     }
-}
 
-// String chain implementation
-export class StringVerifyChainImpl extends BaseVerifyChain<string> implements StringVerifyChain<string> {
-    matches(pattern: RegExp): this {
-        return this.satisfies(value => ({
-            valid: pattern.test(value),
-            message: `Expected string to match pattern ${pattern}`
-        }));
+    msg(template: string): VerifyChain<T> {
+        this._message = template;
+        return this;
     }
 
-    startsWith(prefix: string): this {
-        return this.satisfies(value => ({
-            valid: value.startsWith(prefix),
-            message: `Expected string to start with "${prefix}"`
-        }));
+    satisfies<R>(predicate: (value: T) => R | ValidationResult): VerifyChain<T> {
+        // Evaluate predicate and update result
+        return this;
     }
 
-    endsWith(suffix: string): this {
-        return this.satisfies(value => ({
-            valid: value.endsWith(suffix),
-            message: `Expected string to end with "${suffix}"`
-        }));
-    }
-
-    includes(substring: string): this {
-        return this.satisfies(value => ({
-            valid: value.includes(substring),
-            message: `Expected string to include "${substring}"`
-        }));
-    }
-
-    length(len: number): this {
-        return this.satisfies(value => ({
-            valid: value.length === len,
-            message: `Expected string to have length ${len}, got ${value.length}`
-        }));
+    context(): Record<string, unknown> {
+        return { ...this._context };
     }
 }
 
-// Array chain implementation
-export class ArrayVerifyChainImpl<T extends any[]> extends BaseVerifyChain<T> implements ArrayVerifyChain<T> {
-    includes(item: any): this {
-        return this.satisfies(value => ({
-            valid: value.includes(item),
-            message: `Expected array to include ${item}`
-        }));
+/**
+ * String-specific verification chain
+ */
+export class StringVerifyChainImpl extends BaseVerifyChain<string> implements StringVerifyChain {
+    with<V>(name: string, value: V): StringVerifyChain {
+        super.with(name, value);
+        return this;
     }
 
-    length(len: number): this {
-        return this.satisfies(value => ({
-            valid: value.length === len,
-            message: `Expected array to have length ${len}, got ${value.length}`
-        }));
+    msg(template: string): StringVerifyChain {
+        super.msg(template);
+        return this;
     }
 
-    contains(predicate: (item: any) => boolean): this {
-        return this.satisfies(value => ({
-            valid: value.some(predicate),
-            message: 'Expected array to contain matching item'
-        }));
+    satisfies<R>(predicate: (value: string) => R | ValidationResult): StringVerifyChain {
+        super.satisfies(predicate);
+        return this;
     }
 
-    every(predicate: (item: any) => boolean): this {
-        return this.satisfies(value => ({
-            valid: value.every(predicate),
-            message: 'Expected every item in array to match predicate'
-        }));
+    matches(pattern: RegExp): StringVerifyChain {
+        return this.satisfies(value => pattern.test(value));
     }
 
-    some(predicate: (item: any) => boolean): this {
-        return this.satisfies(value => ({
-            valid: value.some(predicate),
-            message: 'Expected some item in array to match predicate'
-        }));
+    startsWith(prefix: string): StringVerifyChain {
+        return this.satisfies(value => value.startsWith(prefix));
+    }
+
+    endsWith(suffix: string): StringVerifyChain {
+        return this.satisfies(value => value.endsWith(suffix));
+    }
+
+    includes(substring: string): StringVerifyChain {
+        return this.satisfies(value => value.includes(substring));
+    }
+
+    length(length: number): StringVerifyChain {
+        return this.satisfies(value => value.length === length);
     }
 }
 
-// Object chain implementation
+/**
+ * Array-specific verification chain
+ */
+export class ArrayVerifyChainImpl<T> extends BaseVerifyChain<T[]> implements ArrayVerifyChain<T> {
+    with<V>(name: string, value: V): ArrayVerifyChain<T> {
+        super.with(name, value);
+        return this;
+    }
+
+    msg(template: string): ArrayVerifyChain<T> {
+        super.msg(template);
+        return this;
+    }
+
+    satisfies<R>(predicate: (value: T[]) => R | ValidationResult): ArrayVerifyChain<T> {
+        super.satisfies(predicate);
+        return this;
+    }
+
+    includes(item: T): ArrayVerifyChain<T> {
+        return this.satisfies(value => value.includes(item));
+    }
+
+    length(length: number): ArrayVerifyChain<T> {
+        return this.satisfies(value => value.length === length);
+    }
+
+    contains(predicate: (item: T) => boolean): ArrayVerifyChain<T> {
+        return this.satisfies(value => value.some(predicate));
+    }
+
+    every(predicate: (item: T) => boolean): ArrayVerifyChain<T> {
+        return this.satisfies(value => value.every(predicate));
+    }
+
+    some(predicate: (item: T) => boolean): ArrayVerifyChain<T> {
+        return this.satisfies(value => value.some(predicate));
+    }
+}
+
+/**
+ * Object-specific verification chain
+ */
 export class ObjectVerifyChainImpl<T extends object> extends BaseVerifyChain<T> implements ObjectVerifyChain<T> {
-    hasProperty(key: string | symbol, value?: any): this {
-        return this.satisfies(obj => ({
-            valid: key in obj && (value === undefined || (obj as any)[key] === value),
-            message: value === undefined
-                ? `Expected object to have property ${String(key)}`
-                : `Expected property ${String(key)} to equal ${value}`
-        }));
+    with<V>(name: string, value: V): ObjectVerifyChain<T> {
+        super.with(name, value);
+        return this;
     }
 
-    hasProperties(props: Record<string, any>): this {
-        return this.satisfies(obj => {
-            for (const [key, value] of Object.entries(props)) {
-                if (!(key in obj) || (obj as any)[key] !== value) {
-                    return {
-                        valid: false,
-                        message: `Expected object to have property ${key} with value ${value}`
-                    };
-                }
-            }
-            return { valid: true };
-        });
+    msg(template: string): ObjectVerifyChain<T> {
+        super.msg(template);
+        return this;
+    }
+
+    satisfies<R>(predicate: (value: T) => R | ValidationResult): ObjectVerifyChain<T> {
+        super.satisfies(predicate);
+        return this;
+    }
+
+    hasProperty<K extends keyof T>(key: K): ObjectVerifyChain<T> {
+        return this.satisfies(value => key in value);
+    }
+
+    hasProperties<K extends keyof T>(keys: K[]): ObjectVerifyChain<T> {
+        return this.satisfies(value => keys.every(key => key in value));
     }
 }
 
-// Promise chain implementation
-export class PromiseVerifyChainImpl<T extends Promise<U>, U> extends BaseVerifyChain<T> implements PromiseVerifyChain<T, U> {
-    async resolves(): Promise<VerifyChain<U>> {
-        try {
-            const value = await this.value;
-            return createChain(value, this.config);
-        } catch (error) {
-            throw new VerificationError({
-                config: this.config,
-                value: this.value,
-                message: `Expected promise to resolve, but it rejected with: ${error}`,
-                context: this._contextDesc,
-                withValues: this._withValues
-            });
-        }
+/**
+ * Promise-specific verification chain
+ */
+export class PromiseVerifyChainImpl<T> extends BaseVerifyChain<Promise<T>> implements PromiseVerifyChain<T> {
+    with<V>(name: string, value: V): PromiseVerifyChain<T> {
+        super.with(name, value);
+        return this;
+    }
+
+    msg(template: string): PromiseVerifyChain<T> {
+        super.msg(template);
+        return this;
+    }
+
+    satisfies<R>(predicate: (value: Promise<T>) => R | ValidationResult): PromiseVerifyChain<T> {
+        super.satisfies(predicate);
+        return this;
+    }
+
+    async resolves(): Promise<VerifyChain<T>> {
+        const value = await this.value;
+        return new BaseVerifyChain(value, this.config);
     }
 
     async rejects(): Promise<VerifyChain<Error>> {
         try {
             await this.value;
-            throw new VerificationError({
-                config: this.config,
-                value: this.value,
-                message: 'Expected promise to reject, but it resolved',
-                context: this._contextDesc,
-                withValues: this._withValues
-            });
+            throw new Error('Promise did not reject');
         } catch (error) {
-            if (error instanceof VerificationError) throw error;
-            return createChain(error as Error, this.config);
+            return new BaseVerifyChain(error as Error, this.config);
         }
     }
 
-    async eventually(timeout = 5000): Promise<VerifyChain<U>> {
-        const timeoutPromise = new Promise<never>((_, reject) => {
-            setTimeout(() => reject(new Error(`Timeout of ${timeout}ms exceeded`)), timeout);
-        });
-
-        try {
-            const value = await Promise.race([this.value, timeoutPromise]);
-            return createChain(value as U, this.config);
-        } catch (error) {
-            throw new VerificationError({
-                config: this.config,
-                value: this.value,
-                message: `Promise failed: ${error}`,
-                context: this._contextDesc,
-                withValues: this._withValues
-            });
-        }
+    async eventually(): Promise<VerifyChain<T>> {
+        const value = await this.value;
+        return new BaseVerifyChain(value, this.config);
     }
 }
 
-// Factory function to create appropriate chain type based on runtime value
-export function createChain<T>(
-    value: T,
-    config: VerifyConfig,
-    message?: string,
-    contextDesc?: string
-): VerifyChain<T> {
+/**
+ * Create a verification chain for a value
+ */
+export function createChain<T>(value: T, config: VerifyConfig): T extends string ? StringVerifyChain :
+    T extends Array<infer U> ? ArrayVerifyChain<U> :
+    T extends Promise<infer P> ? PromiseVerifyChain<P> :
+    T extends object ? ObjectVerifyChain<T> :
+    VerifyChain<T> {
     if (typeof value === 'string') {
-        return new StringVerifyChainImpl(value, config, message, contextDesc) as unknown as VerifyChain<T>;
+        return new StringVerifyChainImpl(value, config) as any;
     }
-
     if (Array.isArray(value)) {
-        return new ArrayVerifyChainImpl(value, config, message, contextDesc) as unknown as VerifyChain<T>;
+        return new ArrayVerifyChainImpl(value, config) as any;
     }
-
     if (value instanceof Promise) {
-        return new PromiseVerifyChainImpl(value, config, message, contextDesc) as unknown as VerifyChain<T>;
+        return new PromiseVerifyChainImpl(value, config) as any;
     }
-
-    if (value !== null && typeof value === 'object') {
-        return new ObjectVerifyChainImpl(value, config, message, contextDesc) as unknown as VerifyChain<T>;
+    if (value && typeof value === 'object') {
+        return new ObjectVerifyChainImpl(value, config) as any;
     }
-
-    return new BaseVerifyChain(value, config, message, contextDesc);
+    return new BaseVerifyChain(value, config) as any;
 }

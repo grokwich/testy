@@ -1,64 +1,86 @@
 /**
- * Base configuration for verify functions
+ * Configuration for verify function
  */
 export interface VerifyConfig {
-    name: string;
+    // Whether verification is enabled
     enabled: boolean;
-    formatter?: Formatter;
-    reporter?: Reporter;
+
+    // Original expression string
+    expression: string;
+
+    // Function name used for verify
+    verifyName: string;
 }
 
 /**
- * Base verification chain interface
+ * Chain for building verifications
  */
 export interface VerifyChain<T> {
-    with(name: string, expression: any): this;
-    msg(template: string): this;
-    context(description: string): this;
-    satisfies<R>(predicate: (value: T) => R | ValidationResult): this;
+    // Add named value to context
+    with<V>(name: string, value: V): VerifyChain<T>;
+
+    // Add message template
+    msg(template: string): VerifyChain<T>;
+
+    // Add type-specific validation
+    satisfies<R>(predicate: (value: T) => R | ValidationResult): VerifyChain<T>;
+
+    // Get current context
+    context(): Record<string, unknown>;
 }
 
 /**
- * String-specific verification chain
+ * String-specific verification methods
  */
-export interface StringVerifyChain<T extends string> extends VerifyChain<T> {
-    matches(pattern: RegExp): this;
-    startsWith(prefix: string): this;
-    endsWith(suffix: string): this;
-    includes(substring: string): this;
-    length(len: number): this;
+export interface StringVerifyChain extends VerifyChain<string> {
+    matches(pattern: RegExp): StringVerifyChain;
+    startsWith(prefix: string): StringVerifyChain;
+    endsWith(suffix: string): StringVerifyChain;
+    includes(substring: string): StringVerifyChain;
+    length(length: number): StringVerifyChain;
 }
 
 /**
- * Array-specific verification chain
+ * Array-specific verification methods
  */
-export interface ArrayVerifyChain<T extends any[]> extends VerifyChain<T> {
-    includes(item: any): this;
-    length(len: number): this;
-    contains(predicate: (item: any) => boolean): this;
-    every(predicate: (item: any) => boolean): this;
-    some(predicate: (item: any) => boolean): this;
+export interface ArrayVerifyChain<T> extends VerifyChain<T[]> {
+    includes(item: T): ArrayVerifyChain<T>;
+    length(length: number): ArrayVerifyChain<T>;
+    contains(predicate: (item: T) => boolean): ArrayVerifyChain<T>;
+    every(predicate: (item: T) => boolean): ArrayVerifyChain<T>;
+    some(predicate: (item: T) => boolean): ArrayVerifyChain<T>;
 }
 
 /**
- * Object-specific verification chain
+ * Object-specific verification methods
  */
 export interface ObjectVerifyChain<T extends object> extends VerifyChain<T> {
-    hasProperty(key: string | symbol, value?: any): this;
-    hasProperties(props: Record<string, any>): this;
+    hasProperty<K extends keyof T>(key: K): ObjectVerifyChain<T>;
+    hasProperties<K extends keyof T>(keys: K[]): ObjectVerifyChain<T>;
 }
 
 /**
- * Promise-specific verification chain
+ * Promise-specific verification methods
  */
-export interface PromiseVerifyChain<T extends Promise<U>, U> extends VerifyChain<T> {
-    resolves(): Promise<VerifyChain<U>>;
+export interface PromiseVerifyChain<T> extends VerifyChain<Promise<T>> {
+    resolves(): Promise<VerifyChain<T>>;
     rejects(): Promise<VerifyChain<Error>>;
-    eventually(timeout?: number): Promise<VerifyChain<U>>;
+    eventually(): Promise<VerifyChain<T>>;
 }
 
 /**
- * Result of a validation operation
+ * Function that creates a verification chain
+ */
+export interface VerifyFunction {
+    <T>(expression: T): T extends string ? StringVerifyChain :
+        T extends Array<infer U> ? ArrayVerifyChain<U> :
+        T extends Promise<infer P> ? PromiseVerifyChain<P> :
+        T extends object ? ObjectVerifyChain<T> :
+        VerifyChain<T>;
+}
+
+/**
+ * Result of a validation
  */
 export interface ValidationResult {
     valid: boolean;
@@ -66,10 +88,10 @@ export interface ValidationResult {
 }
 
 /**
- * Result of a verification operation
+ * Error thrown when verification fails
  */
-export interface VerificationResult {
-    success: boolean;
+export interface VerificationErrorOptions {
+    config: VerifyConfig;
     value: unknown;
     message?: string;
     context?: string;
@@ -77,39 +99,35 @@ export interface VerificationResult {
 }
 
 /**
- * Error formatting interface
+ * Result of a verification
+ */
+export interface VerificationResult {
+    result: any;
+    steps: Array<{
+        type: string;
+        code: string;
+        value: any;
+    }>;
+    withResults: Record<string, {
+        result: any;
+        steps: Array<{
+            type: string;
+            code: string;
+            value: any;
+        }>;
+    }>;
+}
+
+/**
+ * Error message formatter
  */
 export interface Formatter {
-    format(error: Error): string;
+    format(error: VerificationErrorOptions): string;
 }
 
 /**
- * Error reporting interface
+ * Error reporter
  */
 export interface Reporter {
-    report(error: Error): void;
-}
-
-/**
- * Core verify function type
- */
-export type VerifyFunction = (expression: any) => VerifyChain<any>;
-
-/**
- * Type guard functions for chain types
- */
-export function isStringVerifyChain<T>(chain: VerifyChain<T>): chain is StringVerifyChain<T & string> {
-    return typeof (chain as any)['matches'] === 'function';
-}
-
-export function isArrayVerifyChain<T>(chain: VerifyChain<T>): chain is ArrayVerifyChain<T & any[]> {
-    return typeof (chain as any)['includes'] === 'function';
-}
-
-export function isObjectVerifyChain<T>(chain: VerifyChain<T>): chain is ObjectVerifyChain<T & object> {
-    return typeof (chain as any)['hasProperty'] === 'function';
-}
-
-export function isPromiseVerifyChain<T, U>(chain: VerifyChain<T>): chain is PromiseVerifyChain<T & Promise<U>, U> {
-    return typeof (chain as any)['resolves'] === 'function';
+    report(error: VerificationErrorOptions): void;
 }
