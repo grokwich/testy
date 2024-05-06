@@ -59,9 +59,47 @@ export interface ParsedVerifyChain {
  * A single evaluation step
  */
 export interface EvaluationStep {
+    // Type of the step (e.g., BinaryOperation, UnaryOperation)
     type: string;
+
+    // Original source code for this step
     code: string;
+
+    // Unique identifier for this step's result
     resultId: string;
+
+    // Dependencies on other steps
+    dependencies?: string[];
+
+    // Additional metadata based on step type
+    metadata?: {
+        // For binary/logical operations
+        operator?: string;
+        leftId?: string;
+        rightId?: string;
+
+        // For unary operations
+        operatorType?: string;
+        argumentId?: string;
+
+        // For member expressions
+        objectId?: string;
+        propertyName?: string;
+        isComputed?: boolean;
+
+        // For function calls
+        calleeId?: string;
+        argumentIds?: string[];
+
+        // For conditionals
+        testId?: string;
+        consequentId?: string;
+        alternateId?: string;
+
+        // For literals
+        literalType?: string;
+        literalValue?: any;
+    };
 }
 
 /**
@@ -82,6 +120,14 @@ export interface ExpressionMetadata {
 
     // Context references
     contextRefs: string[];
+
+    // Evaluation order graph
+    evaluationOrder?: {
+        // Steps in order of evaluation
+        sequence: string[];
+        // Dependencies between steps
+        dependencies: Record<string, string[]>;
+    };
 }
 
 /**
