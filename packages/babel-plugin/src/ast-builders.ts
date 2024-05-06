@@ -9,7 +9,10 @@ import {
     numericLiteral,
     Expression,
     ObjectProperty,
-    callExpression
+    callExpression,
+    memberExpression,
+    assignmentExpression,
+    expressionStatement
 } from '@babel/types';
 import { EvaluationStep } from './types.js';
 
@@ -170,30 +173,36 @@ export function createEvaluationFunction(
     // Create an eval call to get the result
     const evalCall = callExpression(identifier('eval'), [stringLiteral(lastStep.code)]);
 
-    // Build context object from with expressions in order
-    const contextProperties = withMetas.map(({ name, metadata }) => {
-        const lastWithStep = metadata.steps[metadata.steps.length - 1];
-        return createProperty(
-            name,
-            callExpression(identifier('eval'), [stringLiteral(lastWithStep.code)])
-        );
-    });
-
     const statements = [
-        // First evaluate with expressions in order
-        ...withMetas.map(({ name, metadata }) => {
-            const lastWithStep = metadata.steps[metadata.steps.length - 1];
-            return createVariableDeclaration(
-                `_with_${name}`,
-                callExpression(identifier('eval'), [stringLiteral(lastWithStep.code)])
-            );
-        }),
-
-        // Build context object
+        // Create initial empty context
         createVariableDeclaration(
             'context',
-            objectExpression(contextProperties)
+            objectExpression([])
         ),
+
+        // First evaluate with expressions in order, building context progressively
+        ...withMetas.flatMap(({ name, metadata }) => {
+            const lastWithStep = metadata.steps[metadata.steps.length - 1];
+            return [
+                // Evaluate the with expression
+                createVariableDeclaration(
+                    `_with_${name}`,
+                    callExpression(identifier('eval'), [stringLiteral(lastWithStep.code)])
+                ),
+                // Update context by assigning new value
+                expressionStatement(
+                    assignmentExpression(
+                        '=',
+                        memberExpression(
+                            identifier('context'),
+                            identifier(name),
+                            false
+                        ),
+                        identifier(`_with_${name}`)
+                    )
+                )
+            ];
+        }),
 
         // Return final result with all metadata
         returnStatement(

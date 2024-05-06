@@ -29,14 +29,17 @@ export function transformWithExpressions(chain: ReturnType<typeof parseVerifyCha
         evaluationOrder: [] as string[]
     };
 
+    // Create a scope map to track variable references
+    const scope = new Map<string, string>();
+
     return chain.withCalls.map(withCall => {
         const exprPath = withCall.path.get('arguments.1') as NodePath<Expression>;
         if (!exprPath) {
             throw new Error(`Missing expression in with() call`);
         }
 
-        // Transform with current context
-        const metadata = transformExpression(exprPath, new Map(), withContext);
+        // Transform with current context and scope
+        const metadata = transformExpression(exprPath, scope, withContext);
         if (!metadata.steps.length) {
             throw new Error('Failed to transform with expression');
         }
@@ -44,6 +47,10 @@ export function transformWithExpressions(chain: ReturnType<typeof parseVerifyCha
         // Add this with() name to context for later expressions
         withContext.definedNames.push(withCall.name);
         withContext.evaluationOrder.push(withCall.name);
+
+        // Add the result to scope for later expressions to reference
+        const lastStep = metadata.steps[metadata.steps.length - 1];
+        scope.set(withCall.name, lastStep.resultId);
 
         return {
             name: withCall.name,
