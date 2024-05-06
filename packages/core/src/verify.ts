@@ -1,4 +1,12 @@
-import { VerifyConfig, VerifyFunction, VerifyChain } from './types.js';
+import {
+    VerifyConfig,
+    VerifyFunction,
+    VerifyChain,
+    StringVerifyChain,
+    ArrayVerifyChain,
+    PromiseVerifyChain,
+    ObjectVerifyChain
+} from './types.js';
 import { NoOpChain, createNoOpChain } from './no-op-chain.js';
 import { createChain } from './chain.js';
 
@@ -6,9 +14,14 @@ import { createChain } from './chain.js';
  * Create a verify function with the given configuration
  */
 export function createVerify(config: VerifyConfig): VerifyFunction {
-    return <T>(expression: T) => {
+    function verify<T extends string>(expression: T): StringVerifyChain;
+    function verify<T extends any[]>(expression: T): ArrayVerifyChain<T[number]>;
+    function verify<T extends Promise<any>>(expression: T): PromiseVerifyChain<T extends Promise<infer P> ? P : never>;
+    function verify<T extends object>(expression: T): ObjectVerifyChain<T>;
+    function verify<T>(expression: T): VerifyChain<T>;
+    function verify(expression: unknown) {
         if (!config.enabled) {
-            return createNoOpChain(expression);
+            return createNoOpChain(expression) as any;
         }
 
         // Handle function inputs by evaluating them
@@ -17,6 +30,23 @@ export function createVerify(config: VerifyConfig): VerifyFunction {
             : expression;
 
         // Create chain with evaluated result and config
-        return createChain(value, config);
-    };
+        const chain = createChain(value, config);
+
+        // Return appropriate chain type based on value type
+        if (typeof value === 'string') {
+            return chain as StringVerifyChain;
+        }
+        if (Array.isArray(value)) {
+            return chain as ArrayVerifyChain<unknown>;
+        }
+        if (value instanceof Promise) {
+            return chain as PromiseVerifyChain<unknown>;
+        }
+        if (value && typeof value === 'object') {
+            return chain as ObjectVerifyChain<object>;
+        }
+        return chain as VerifyChain<unknown>;
+    }
+
+    return verify;
 }

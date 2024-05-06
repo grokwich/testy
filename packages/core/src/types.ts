@@ -71,12 +71,12 @@ export interface PromiseVerifyChain<T> extends VerifyChain<Promise<T>> {
 /**
  * Function that creates a verification chain
  */
-export interface VerifyFunction {
-    <T>(expression: T): T extends string ? StringVerifyChain :
-        T extends Array<infer U> ? ArrayVerifyChain<U> :
-        T extends Promise<infer P> ? PromiseVerifyChain<P> :
-        T extends object ? ObjectVerifyChain<T> :
-        VerifyChain<T>;
+export type VerifyFunction = {
+    <T extends string>(expression: T): StringVerifyChain;
+    <T extends any[]>(expression: T): ArrayVerifyChain<T[number]>;
+    <T extends Promise<any>>(expression: T): PromiseVerifyChain<T extends Promise<infer P> ? P : never>;
+    <T extends object>(expression: T): ObjectVerifyChain<T>;
+    <T>(expression: T): VerifyChain<T>;
 }
 
 /**

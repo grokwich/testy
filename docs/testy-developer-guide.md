@@ -551,18 +551,59 @@ Strategies to minimize impact:
 - Separate matchers for tree shaking
 - Runtime-only mode for environments without Babel
 
-## Type Safety Considerations
+## Type Safety and Inference
 
-With the runtime type detection approach, TypeScript users should be aware:
+Testy provides both runtime type detection and compile-time type inference:
 
-1. **No Compile-Time Type Checking**: The `verify()` function accepts `any`, so TypeScript won't catch type mismatches at compile time
-2. **Runtime Type Detection**: Methods are available based on the actual runtime value type
-3. **Type Assertions for IDE Support**: You can use type assertions if you want IDE autocomplete:
+1. **Compile-Time Type Inference**: The `verify()` function infers the appropriate chain type based on the input:
    ```typescript
-   const chain = verify(myString) as StringVerifyChain<string>;
-   chain.matches(/pattern/); // IDE will show string-specific methods
+   // String verification - TypeScript infers StringVerifyChain
+   verify("hello").matches(/pattern/);
+
+   // Array verification - TypeScript infers ArrayVerifyChain<number>
+   verify([1, 2, 3]).includes(2);
+
+   // Promise verification - TypeScript infers PromiseVerifyChain<string>
+   verify(Promise.resolve("result")).resolves();
+
+   // Object verification - TypeScript infers ObjectVerifyChain<User>
+   verify(user).hasProperty("name");
    ```
-4. **Extension Type Guards**: Custom extensions rely on runtime type guards to apply methods
+
+2. **Runtime Type Detection**: Methods are available based on the actual runtime value type:
+   ```typescript
+   function validateInput(value: unknown) {
+       if (typeof value === 'string') {
+           verify(value).matches(/pattern/);  // StringVerifyChain methods available
+       } else if (Array.isArray(value)) {
+           verify(value).includes(item);      // ArrayVerifyChain methods available
+       }
+   }
+   ```
+
+3. **Type-Safe Chains**: Each chain type provides its own set of type-specific methods:
+   - `StringVerifyChain`: `matches()`, `startsWith()`, `endsWith()`, `includes()`, `length()`
+   - `ArrayVerifyChain<T>`: `includes()`, `length()`, `contains()`, `every()`, `some()`
+   - `ObjectVerifyChain<T>`: `hasProperty()`, `hasProperties()`
+   - `PromiseVerifyChain<T>`: `resolves()`, `rejects()`, `eventually()`
+
+4. **Generic Type Support**: Type parameters are preserved throughout the chain:
+   ```typescript
+   interface User {
+       id: number;
+       name: string;
+   }
+
+   // TypeScript knows this is ArrayVerifyChain<User>
+   verify(users).every(user => user.name.length > 0);
+   ```
+
+5. **Function Expression Types**: Type inference works with both direct values and functions:
+   ```typescript
+   // Both have the same type inference
+   verify(x > 5);
+   verify(() => x > 5);
+   ```
 
 ## Migration from Typed Versions
 
