@@ -38,8 +38,8 @@ export function transformWithExpressions(chain: ReturnType<typeof parseVerifyCha
             throw new Error(`Missing expression in with() call`);
         }
 
-        // Transform with current context and scope
-        const metadata = transformExpression(exprPath, scope, withContext);
+        // Transform with current context
+        const metadata = transformExpression(exprPath, withContext);
         if (!metadata.steps.length) {
             throw new Error('Failed to transform with expression');
         }
@@ -91,7 +91,6 @@ export function transformVerifyChain(path: NodePath<CallExpression>, opts: Requi
     // Transform main expression with complete context
     const mainMeta = transformExpression(
         path.get('arguments.0') as NodePath<Expression>,
-        new Map(),
         withContext
     );
 

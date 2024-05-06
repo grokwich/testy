@@ -1,4 +1,4 @@
-import { VerifyConfig } from './types.js';
+import { VerifyConfig, EvaluationStep, VerificationResult } from './types.js';
 import chalk from 'chalk';
 
 // Color scheme
@@ -11,27 +11,6 @@ const colors = {
     value: chalk.magenta,
     arrow: chalk.gray
 };
-
-interface EvaluationStep {
-    type: string;
-    code: string;
-    value: any;
-}
-
-interface WithExpression {
-    name: string;
-    expression: string;
-    steps: EvaluationStep[];
-}
-
-interface VerificationResult {
-    result: any;
-    steps: EvaluationStep[];
-    withResults: Record<string, {
-        result: any;
-        steps: EvaluationStep[];
-    }>;
-}
 
 /**
  * Formats a value for display in error messages

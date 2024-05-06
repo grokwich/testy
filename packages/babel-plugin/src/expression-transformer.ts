@@ -34,7 +34,6 @@ import {
  */
 export function transformExpression(
     path: NodePath<Expression>,
-    scope = new Map<string, string>(),
     withContext?: {
         definedNames: string[];
         evaluationOrder: string[];
@@ -50,25 +49,25 @@ export function transformExpression(
 
     // Transform based on expression type
     if (isLiteral(node)) {
-        transformLiteral(path, metadata, scope);
+        transformLiteral(path, metadata);
     } else if (isIdentifier(node)) {
-        transformIdentifier(path as NodePath<Identifier>, metadata, scope);
+        transformIdentifier(path as NodePath<Identifier>, metadata);
     } else if (isMemberExpression(node)) {
-        transformMemberExpression(path as NodePath<MemberExpression>, metadata, scope);
+        transformMemberExpression(path as NodePath<MemberExpression>, metadata);
     } else if (isCallExpression(node)) {
-        transformCallExpression(path as NodePath<CallExpression>, metadata, scope);
+        transformCallExpression(path as NodePath<CallExpression>, metadata);
     } else if (isBinaryExpression(node)) {
-        transformBinaryExpression(path as NodePath<BinaryExpression>, metadata, scope);
+        transformBinaryExpression(path as NodePath<BinaryExpression>, metadata);
     } else if (isUnaryExpression(node)) {
-        transformUnaryExpression(path as NodePath<UnaryExpression>, metadata, scope);
+        transformUnaryExpression(path as NodePath<UnaryExpression>, metadata);
     } else if (isLogicalExpression(node)) {
-        transformLogicalExpression(path as NodePath<LogicalExpression>, metadata, scope);
+        transformLogicalExpression(path as NodePath<LogicalExpression>, metadata);
     } else if (isConditionalExpression(node)) {
-        transformConditionalExpression(path as NodePath<ConditionalExpression>, metadata, scope);
+        transformConditionalExpression(path as NodePath<ConditionalExpression>, metadata);
     } else if (isObjectExpression(node)) {
-        transformObjectExpression(path as NodePath<ObjectExpression>, metadata, scope);
+        transformObjectExpression(path as NodePath<ObjectExpression>, metadata);
     } else if (isArrayExpression(node)) {
-        transformArrayExpression(path as NodePath<ArrayExpression>, metadata, scope);
+        transformArrayExpression(path as NodePath<ArrayExpression>, metadata);
     } else {
         // Unknown expression type
         const step: EvaluationStep = {
@@ -84,8 +83,7 @@ export function transformExpression(
 
 function transformLiteral(
     path: NodePath<Expression>,
-    metadata: ExpressionMetadata,
-    scope: Map<string, string>
+    metadata: ExpressionMetadata
 ) {
     const node = path.node as any;
     const step: EvaluationStep = {
@@ -102,23 +100,11 @@ function transformLiteral(
 
 function transformIdentifier(
     path: NodePath<Identifier>,
-    metadata: ExpressionMetadata,
-    scope: Map<string, string>
+    metadata: ExpressionMetadata
 ) {
     const node = path.node;
     const binding = path.scope.getBinding(node.name);
 
-    // Check if this is a reference to a previous step
-    if (scope.has(node.name)) {
-        const step: EvaluationStep = {
-            type: 'Reference',
-            code: node.name,
-            resultId: scope.get(node.name)!,
-            dependencies: [scope.get(node.name)!]
-        };
-        addStep(metadata, step);
-        return;
-    }
 
     // Check if this identifier is defined in with context
     const resolvesFromContext = metadata.withContext?.definedNames.includes(node.name);
@@ -143,13 +129,11 @@ function transformIdentifier(
 
 function transformMemberExpression(
     path: NodePath<MemberExpression>,
-    metadata: ExpressionMetadata,
-    scope: Map<string, string>
+    metadata: ExpressionMetadata
 ) {
     const objectId = transformSubexpression(
         path.get('object') as NodePath<Expression>,
         metadata,
-        scope,
         transformExpression
     );
 
@@ -157,7 +141,6 @@ function transformMemberExpression(
         const propertyId = transformSubexpression(
             path.get('property') as NodePath<Expression>,
             metadata,
-            scope,
             transformExpression
         );
 
@@ -192,13 +175,11 @@ function transformMemberExpression(
 
 function transformCallExpression(
     path: NodePath<CallExpression>,
-    metadata: ExpressionMetadata,
-    scope: Map<string, string>
+    metadata: ExpressionMetadata
 ) {
     const calleeId = transformSubexpression(
         path.get('callee') as NodePath<Expression>,
         metadata,
-        scope,
         transformExpression
     );
 
@@ -208,7 +189,6 @@ function transformCallExpression(
             const argId = transformSubexpression(
                 argPath,
                 metadata,
-                scope,
                 transformExpression
             );
             argIds.push(argId);
@@ -230,20 +210,17 @@ function transformCallExpression(
 
 function transformBinaryExpression(
     path: NodePath<BinaryExpression>,
-    metadata: ExpressionMetadata,
-    scope: Map<string, string>
+    metadata: ExpressionMetadata
 ) {
     const leftId = transformSubexpression(
         path.get('left') as NodePath<Expression>,
         metadata,
-        scope,
         transformExpression
     );
 
     const rightId = transformSubexpression(
         path.get('right') as NodePath<Expression>,
         metadata,
-        scope,
         transformExpression
     );
 
@@ -278,13 +255,11 @@ function transformBinaryExpression(
 
 function transformUnaryExpression(
     path: NodePath<UnaryExpression>,
-    metadata: ExpressionMetadata,
-    scope: Map<string, string>
+    metadata: ExpressionMetadata
 ) {
     const argId = transformSubexpression(
         path.get('argument') as NodePath<Expression>,
         metadata,
-        scope,
         transformExpression
     );
 
@@ -303,20 +278,17 @@ function transformUnaryExpression(
 
 function transformLogicalExpression(
     path: NodePath<LogicalExpression>,
-    metadata: ExpressionMetadata,
-    scope: Map<string, string>
+    metadata: ExpressionMetadata
 ) {
     const leftId = transformSubexpression(
         path.get('left') as NodePath<Expression>,
         metadata,
-        scope,
         transformExpression
     );
 
     const rightId = transformSubexpression(
         path.get('right') as NodePath<Expression>,
         metadata,
-        scope,
         transformExpression
     );
 
@@ -336,27 +308,23 @@ function transformLogicalExpression(
 
 function transformConditionalExpression(
     path: NodePath<ConditionalExpression>,
-    metadata: ExpressionMetadata,
-    scope: Map<string, string>
+    metadata: ExpressionMetadata
 ) {
     const testId = transformSubexpression(
         path.get('test') as NodePath<Expression>,
         metadata,
-        scope,
         transformExpression
     );
 
     const consId = transformSubexpression(
         path.get('consequent') as NodePath<Expression>,
         metadata,
-        scope,
         transformExpression
     );
 
     const altId = transformSubexpression(
         path.get('alternate') as NodePath<Expression>,
         metadata,
-        scope,
         transformExpression
     );
 
@@ -376,8 +344,7 @@ function transformConditionalExpression(
 
 function transformObjectExpression(
     path: NodePath<ObjectExpression>,
-    metadata: ExpressionMetadata,
-    scope: Map<string, string>
+    metadata: ExpressionMetadata
 ) {
     const properties: Array<{ key: string; valueId: string }> = [];
     const dependencies: string[] = [];
@@ -392,7 +359,6 @@ function transformObjectExpression(
         const valueId = transformSubexpression(
             propPath.get('value') as NodePath<Expression>,
             metadata,
-            scope,
             transformExpression
         );
         properties.push({ key, valueId });
@@ -410,8 +376,7 @@ function transformObjectExpression(
 
 function transformArrayExpression(
     path: NodePath<ArrayExpression>,
-    metadata: ExpressionMetadata,
-    scope: Map<string, string>
+    metadata: ExpressionMetadata
 ) {
     const elementIds: string[] = [];
 
@@ -421,7 +386,6 @@ function transformArrayExpression(
         const elemId = transformSubexpression(
             elemPath,
             metadata,
-            scope,
             transformExpression
         );
         elementIds.push(elemId);

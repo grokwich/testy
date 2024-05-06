@@ -24,6 +24,7 @@
         "vitest": "^1.0.0"
     },
     "dependencies": {
+        "@cmdr-dev/testy-shared": "workspace:*",
         "chalk": "5"
     }
 }

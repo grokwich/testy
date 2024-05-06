@@ -30,8 +30,8 @@ export class BaseVerifyChain<T> implements VerifyChain<T> {
         return this;
     }
 
-    satisfies<R>(predicate: (value: T) => R | ValidationResult): VerifyChain<T> {
-        // Evaluate predicate and update result
+    satisfies(predicate: (value: T) => boolean | ValidationResult): VerifyChain<T> {
+        predicate(this.value); // Execute predicate but ignore result in base implementation
         return this;
     }
 
@@ -54,7 +54,7 @@ export class StringVerifyChainImpl extends BaseVerifyChain<string> implements St
         return this;
     }
 
-    satisfies<R>(predicate: (value: string) => R | ValidationResult): StringVerifyChain {
+    satisfies(predicate: (value: string) => boolean | ValidationResult): StringVerifyChain {
         super.satisfies(predicate);
         return this;
     }
@@ -94,7 +94,7 @@ export class ArrayVerifyChainImpl<T> extends BaseVerifyChain<T[]> implements Arr
         return this;
     }
 
-    satisfies<R>(predicate: (value: T[]) => R | ValidationResult): ArrayVerifyChain<T> {
+    satisfies(predicate: (value: T[]) => boolean | ValidationResult): ArrayVerifyChain<T> {
         super.satisfies(predicate);
         return this;
     }
@@ -134,7 +134,7 @@ export class ObjectVerifyChainImpl<T extends object> extends BaseVerifyChain<T> 
         return this;
     }
 
-    satisfies<R>(predicate: (value: T) => R | ValidationResult): ObjectVerifyChain<T> {
+    satisfies(predicate: (value: T) => boolean | ValidationResult): ObjectVerifyChain<T> {
         super.satisfies(predicate);
         return this;
     }
@@ -162,7 +162,7 @@ export class PromiseVerifyChainImpl<T> extends BaseVerifyChain<Promise<T>> imple
         return this;
     }
 
-    satisfies<R>(predicate: (value: Promise<T>) => R | ValidationResult): PromiseVerifyChain<T> {
+    satisfies(predicate: (value: Promise<T>) => boolean | ValidationResult): PromiseVerifyChain<T> {
         super.satisfies(predicate);
         return this;
     }
@@ -190,11 +190,15 @@ export class PromiseVerifyChainImpl<T> extends BaseVerifyChain<Promise<T>> imple
 /**
  * Create a verification chain for a value
  */
-export function createChain<T>(value: T, config: VerifyConfig): T extends string ? StringVerifyChain :
-    T extends Array<infer U> ? ArrayVerifyChain<U> :
-    T extends Promise<infer P> ? PromiseVerifyChain<P> :
-    T extends object ? ObjectVerifyChain<T> :
-    VerifyChain<T> {
+export function createChain<T>(value: T, config: VerifyConfig): T extends string
+    ? StringVerifyChain
+    : T extends Array<infer U>
+    ? ArrayVerifyChain<U>
+    : T extends Promise<infer P>
+    ? PromiseVerifyChain<P>
+    : T extends object
+    ? ObjectVerifyChain<T>
+    : VerifyChain<T> {
     if (typeof value === 'string') {
         return new StringVerifyChainImpl(value, config) as any;
     }

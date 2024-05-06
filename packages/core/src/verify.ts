@@ -7,7 +7,7 @@ import {
     PromiseVerifyChain,
     ObjectVerifyChain
 } from './types.js';
-import { NoOpChain, createNoOpChain } from './no-op-chain.js';
+import { createNoOpChain } from './no-op-chain.js';
 import { createChain } from './chain.js';
 
 /**

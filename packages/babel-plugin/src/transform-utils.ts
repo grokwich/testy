@@ -21,10 +21,9 @@ export function mergeSubexpressionResults(
 export function transformSubexpression(
     path: NodePath<Expression>,
     metadata: ExpressionMetadata,
-    scope: Map<string, string>,
-    transform: (path: NodePath<Expression>, scope: Map<string, string>, withContext?: { definedNames: string[]; evaluationOrder: string[] }) => ExpressionMetadata
+    transform: (path: NodePath<Expression>, withContext?: { definedNames: string[]; evaluationOrder: string[] }) => ExpressionMetadata
 ): string {
-    const subMeta = transform(path, scope, metadata.withContext);
+    const subMeta = transform(path, metadata.withContext);
     mergeSubexpressionResults(metadata, subMeta);
     return subMeta.steps[subMeta.steps.length - 1].resultId;
 }

@@ -16,6 +16,10 @@ importers:
         version: 5.8.3
 
   packages/babel-plugin:
+    dependencies:
+      '@cmdr-dev/testy-shared':
+        specifier: workspace:*
+        version: link:../shared
     devDependencies:
       '@babel/core':
         specifier: ^7.27.1
@@ -56,6 +60,9 @@ importers:
 
   packages/core:
     dependencies:
+      '@cmdr-dev/testy-shared':
+        specifier: workspace:*
+        version: link:../shared
       chalk:
         specifier: '5'
         version: 5.4.1
@@ -69,6 +76,18 @@ importers:
       '@vitest/ui':
         specifier: ^1.0.0
         version: 1.6.1(vitest@1.6.1)
+      typescript:
+        specifier: ^5.0.0
+        version: 5.8.3
+      vitest:
+        specifier: ^1.0.0
+        version: 1.6.1(@types/node@20.17.32)(@vitest/ui@1.6.1)
+
+  packages/shared:
+    devDependencies:
+      '@types/node':
+        specifier: ^20.0.0
+        version: 20.17.32
       typescript:
         specifier: ^5.0.0
         version: 5.8.3

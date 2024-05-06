@@ -1,14 +1,14 @@
 import {
     VerifyChain,
-    ValidationResult,
     StringVerifyChain,
     ArrayVerifyChain,
     ObjectVerifyChain,
-    PromiseVerifyChain
+    PromiseVerifyChain,
+    ValidationResult
 } from './types.js';
 
 /**
- * No-op implementation of verification chain
+ * Base no-op chain implementation
  */
 export class NoOpChain<T> implements VerifyChain<T> {
     with<V>(_name: string, _value: V): VerifyChain<T> {
@@ -19,7 +19,7 @@ export class NoOpChain<T> implements VerifyChain<T> {
         return this;
     }
 
-    satisfies<R>(_predicate: (value: T) => ValidationResult | R): VerifyChain<T> {
+    satisfies(_predicate: (value: T) => boolean | ValidationResult): VerifyChain<T> {
         return this;
     }
 
@@ -31,7 +31,23 @@ export class NoOpChain<T> implements VerifyChain<T> {
 /**
  * String-specific no-op chain
  */
-export class NoOpStringChain extends NoOpChain<string> implements StringVerifyChain {
+export class NoOpStringChain implements StringVerifyChain {
+    with<V>(_name: string, _value: V): StringVerifyChain {
+        return this;
+    }
+
+    msg(_template: string): StringVerifyChain {
+        return this;
+    }
+
+    satisfies(_predicate: (value: string) => boolean | ValidationResult): StringVerifyChain {
+        return this;
+    }
+
+    context(): Record<string, unknown> {
+        return {};
+    }
+
     matches(_pattern: RegExp): StringVerifyChain {
         return this;
     }
@@ -56,7 +72,23 @@ export class NoOpStringChain extends NoOpChain<string> implements StringVerifyCh
 /**
  * Array-specific no-op chain
  */
-export class NoOpArrayChain<T> extends NoOpChain<T[]> implements ArrayVerifyChain<T> {
+export class NoOpArrayChain<T> implements ArrayVerifyChain<T> {
+    with<V>(_name: string, _value: V): ArrayVerifyChain<T> {
+        return this;
+    }
+
+    msg(_template: string): ArrayVerifyChain<T> {
+        return this;
+    }
+
+    satisfies(_predicate: (value: T[]) => boolean | ValidationResult): ArrayVerifyChain<T> {
+        return this;
+    }
+
+    context(): Record<string, unknown> {
+        return {};
+    }
+
     includes(_item: T): ArrayVerifyChain<T> {
         return this;
     }
@@ -81,7 +113,23 @@ export class NoOpArrayChain<T> extends NoOpChain<T[]> implements ArrayVerifyChai
 /**
  * Object-specific no-op chain
  */
-export class NoOpObjectChain<T extends object> extends NoOpChain<T> implements ObjectVerifyChain<T> {
+export class NoOpObjectChain<T extends object> implements ObjectVerifyChain<T> {
+    with<V>(_name: string, _value: V): ObjectVerifyChain<T> {
+        return this;
+    }
+
+    msg(_template: string): ObjectVerifyChain<T> {
+        return this;
+    }
+
+    satisfies(_predicate: (value: T) => boolean | ValidationResult): ObjectVerifyChain<T> {
+        return this;
+    }
+
+    context(): Record<string, unknown> {
+        return {};
+    }
+
     hasProperty<K extends keyof T>(_key: K): ObjectVerifyChain<T> {
         return this;
     }
@@ -94,7 +142,23 @@ export class NoOpObjectChain<T extends object> extends NoOpChain<T> implements O
 /**
  * Promise-specific no-op chain
  */
-export class NoOpPromiseChain<T> extends NoOpChain<Promise<T>> implements PromiseVerifyChain<T> {
+export class NoOpPromiseChain<T> implements PromiseVerifyChain<T> {
+    with<V>(_name: string, _value: V): PromiseVerifyChain<T> {
+        return this;
+    }
+
+    msg(_template: string): PromiseVerifyChain<T> {
+        return this;
+    }
+
+    satisfies(_predicate: (value: Promise<T>) => boolean | ValidationResult): PromiseVerifyChain<T> {
+        return this;
+    }
+
+    context(): Record<string, unknown> {
+        return {};
+    }
+
     async resolves(): Promise<VerifyChain<T>> {
         return new NoOpChain<T>();
     }
