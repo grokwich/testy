@@ -1,7 +1,10 @@
 import {
-    VerifyChain, ValidationResult,
-    StringVerifyChain, ArrayVerifyChain, ObjectVerifyChain, PromiseVerifyChain,
-    TypedVerifyChain
+    VerifyChain,
+    ValidationResult,
+    StringVerifyChain,
+    ArrayVerifyChain,
+    ObjectVerifyChain,
+    PromiseVerifyChain
 } from './types.js';
 
 /**
@@ -9,82 +12,77 @@ import {
  * When config.enabled is false, this chain is returned which implements
  * all methods as no-ops, ensuring no expressions or parameters are evaluated.
  */
-export class NoOpChain<T> {
+export class NoOpChain implements VerifyChain<any>, StringVerifyChain<string>, ArrayVerifyChain<any[]>, ObjectVerifyChain<object>, PromiseVerifyChain<Promise<any>, any> {
     // Core chain methods
-    with<K extends string, V>(name: K, expression: V | (() => V)): this & Record<K, V> {
-        return this as any;
-    }
-
-    msg(template: string): this {
+    with(_name: string, _expression: any): this {
         return this;
     }
 
-    context(description: string): this {
+    msg(_template: string): this {
         return this;
     }
 
-    satisfies<R>(predicate: (value: any) => R | ValidationResult): this {
+    context(_description: string): this {
+        return this;
+    }
+
+    satisfies<R>(_predicate: (value: any) => R | ValidationResult): this {
         return this;
     }
 
     // String-specific methods
-    matches(pattern: RegExp): this {
+    matches(_pattern: RegExp): this {
         return this;
     }
 
-    startsWith(prefix: string): this {
+    startsWith(_prefix: string): this {
         return this;
     }
 
-    endsWith(suffix: string): this {
+    endsWith(_suffix: string): this {
         return this;
     }
 
-    includes(substring: string | any): this {
+    includes(_substring: string | any): this {
         return this;
     }
 
-    length(len: number): this {
+    length(_len: number): this {
         return this;
     }
 
     // Array-specific methods
-    contains(predicate: (item: any) => boolean): this {
+    contains(_predicate: (item: any) => boolean): this {
         return this;
     }
 
-    every(predicate: (item: any) => boolean): this {
+    every(_predicate: (item: any) => boolean): this {
         return this;
     }
 
-    some(predicate: (item: any) => boolean): this {
+    some(_predicate: (item: any) => boolean): this {
         return this;
     }
 
     // Object-specific methods
-    hasProperty(key: string | symbol, value?: any): this {
+    hasProperty(_key: string | symbol, _value?: any): this {
         return this;
     }
 
-    hasProperties(props: Record<string, any>): this {
+    hasProperties(_props: Record<string, any>): this {
         return this;
     }
 
     // Promise-specific methods
-    resolves(): Promise<NoOpChain<any>> {
-        return Promise.resolve(new NoOpChain<any>());
+    resolves(): Promise<VerifyChain<any>> {
+        return Promise.resolve(this);
     }
 
-    rejects(): Promise<NoOpChain<Error>> {
-        return Promise.resolve(new NoOpChain<Error>());
+    rejects(): Promise<VerifyChain<Error>> {
+        return Promise.resolve(this);
     }
 
-    eventually(timeout?: number): Promise<NoOpChain<any>> {
-        return Promise.resolve(new NoOpChain<any>());
+    eventually(_timeout?: number): Promise<VerifyChain<any>> {
+        return Promise.resolve(this);
     }
-}
-
-// Type assertion function to cast NoOpChain to the appropriate TypedVerifyChain
-export function asTypedVerifyChain<T>(chain: NoOpChain<T>): TypedVerifyChain<T> {
-    return chain as unknown as TypedVerifyChain<T>;
 }

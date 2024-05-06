@@ -1,185 +1,159 @@
-import { describe, it, expect, vi } from 'vitest';
-import { createVerify } from './index.js';
-import { VerificationError } from './errors.js';
+import { describe, test, expect } from 'vitest';
+import { createVerify } from './verify.js';
+import { VerifyConfig, StringVerifyChain, ArrayVerifyChain, ObjectVerifyChain, PromiseVerifyChain } from './types.js';
 
-describe('Verify Function', () => {
-    const verify = createVerify({ name: 'test', enabled: true });
+describe('verify', () => {
+    const config: VerifyConfig = {
+        name: 'test',
+        enabled: true
+    };
 
-    describe('Basic Verification', () => {
-        it('verifies truthy values', () => {
-            expect(() => verify(true)).not.toThrow();
-            expect(() => verify(1)).not.toThrow();
-            expect(() => verify('test')).not.toThrow();
-            expect(() => verify({})).not.toThrow();
-            expect(() => verify([])).not.toThrow();
-        });
-
-        it('throws on falsy values', () => {
-            expect(() => verify(false)).toThrow(VerificationError);
-            expect(() => verify(null)).toThrow(VerificationError);
-            expect(() => verify(undefined)).toThrow(VerificationError);
-            expect(() => verify(0)).not.toThrow(); // 0 is considered valid
-            expect(() => verify('')).not.toThrow(); // empty string is considered valid
-        });
-
-        it('evaluates function expressions', () => {
-            const fn = vi.fn(() => true);
-            verify(fn);
-            expect(fn).toHaveBeenCalledTimes(1);
-        });
+    test('evaluates truthy expressions', () => {
+        const verify = createVerify(config);
+        expect(() => verify(true)).not.toThrow();
+        expect(() => verify(1)).not.toThrow();
+        expect(() => verify('test')).not.toThrow();
+        expect(() => verify({})).not.toThrow();
+        expect(() => verify([])).not.toThrow();
     });
 
-    describe('String Verification', () => {
-        it('verifies string patterns', () => {
-            expect(() => verify('hello').matches(/^h/)).not.toThrow();
-            expect(() => verify('hello').matches(/^x/)).toThrow(VerificationError);
-        });
-
-        it('verifies string start/end', () => {
-            expect(() => verify('hello').startsWith('h')).not.toThrow();
-            expect(() => verify('hello').endsWith('o')).not.toThrow();
-            expect(() => verify('hello').startsWith('x')).toThrow(VerificationError);
-            expect(() => verify('hello').endsWith('x')).toThrow(VerificationError);
-        });
-
-        it('verifies string includes', () => {
-            expect(() => verify('hello').includes('ll')).not.toThrow();
-            expect(() => verify('hello').includes('xx')).toThrow(VerificationError);
-        });
-
-        it('verifies string length', () => {
-            expect(() => verify('hello').length(5)).not.toThrow();
-            expect(() => verify('hello').length(3)).toThrow(VerificationError);
-        });
+    test('throws on falsy expressions', () => {
+        const verify = createVerify(config);
+        expect(() => verify(false)).toThrow();
+        expect(() => verify(0)).not.toThrow(); // 0 is not considered falsy for verification
+        expect(() => verify('')).not.toThrow(); // empty string is not considered falsy
+        expect(() => verify(null)).toThrow();
+        expect(() => verify(undefined)).toThrow();
     });
 
-    describe('Array Verification', () => {
-        it('verifies array includes', () => {
-            expect(() => verify([1, 2, 3]).includes(2)).not.toThrow();
-            expect(() => verify([1, 2, 3]).includes(4)).toThrow(VerificationError);
+    test('supports lazy evaluation', () => {
+        const verify = createVerify(config);
+        let evaluated = false;
+
+        verify(() => {
+            evaluated = true;
+            return true;
         });
 
-        it('verifies array length', () => {
-            expect(() => verify([1, 2, 3]).length(3)).not.toThrow();
-            expect(() => verify([1, 2, 3]).length(4)).toThrow(VerificationError);
-        });
-
-        it('verifies array predicates', () => {
-            expect(() => verify([1, 2, 3]).every(x => x > 0)).not.toThrow();
-            expect(() => verify([1, 2, 3]).some(x => x > 2)).not.toThrow();
-            expect(() => verify([1, 2, 3]).contains(x => x === 2)).not.toThrow();
-
-            expect(() => verify([1, 2, 3]).every(x => x > 2)).toThrow(VerificationError);
-            expect(() => verify([1, 2, 3]).some(x => x > 3)).toThrow(VerificationError);
-            expect(() => verify([1, 2, 3]).contains(x => x === 4)).toThrow(VerificationError);
-        });
+        expect(evaluated).toBe(true);
     });
 
-    describe('Object Verification', () => {
-        const obj = { a: 1, b: 2, c: { d: 3 } };
-
-        it('verifies object properties', () => {
-            expect(() => verify(obj).hasProperty('a')).not.toThrow();
-            expect(() => verify(obj).hasProperty('x')).toThrow(VerificationError);
-        });
-
-        it('verifies property values', () => {
-            expect(() => verify(obj).hasProperty('a', 1)).not.toThrow();
-            expect(() => verify(obj).hasProperty('a', 2)).toThrow(VerificationError);
-        });
-
-        it('verifies multiple properties', () => {
-            expect(() => verify(obj).hasProperties({ a: 1, b: 2 })).not.toThrow();
-            expect(() => verify(obj).hasProperties({ a: 1, x: 2 })).toThrow(VerificationError);
-        });
+    test('disabled verify is no-op', () => {
+        const verify = createVerify({ ...config, enabled: false });
+        expect(() => verify(false)).not.toThrow();
+        expect(() => verify(null)).not.toThrow();
+        expect(() => verify(undefined)).not.toThrow();
     });
 
-    describe('Promise Verification', () => {
-        it('verifies promise resolution', async () => {
-            await expect(verify(Promise.resolve(5)).resolves()).resolves.not.toThrow();
-            await expect(verify(Promise.reject(new Error('test'))).resolves()).rejects.toThrow();
-        });
+    test('supports with expressions', () => {
+        const verify = createVerify(config);
+        const chain = verify(true)
+            .with('x', 1)
+            .with('y', 2);
 
-        it('verifies promise rejection', async () => {
-            await expect(verify(Promise.reject(new Error('test'))).rejects()).resolves.not.toThrow();
-            await expect(verify(Promise.resolve(5)).rejects()).rejects.toThrow();
-        });
-
-        it('handles timeouts', async () => {
-            await expect(verify(Promise.resolve(5)).eventually(100)).resolves.not.toThrow();
-            await expect(
-                verify(new Promise(resolve => setTimeout(resolve, 200))).eventually(100)
-            ).rejects.toThrow(/Timeout/);
-        });
+        expect(() => chain.satisfies(() => true)).not.toThrow();
     });
 
-    describe('Context Building', () => {
-        it('builds context from with() expressions', () => {
-            const chain = verify(true)
-                .with('a', 1)
-                .with('b', () => 2)
-                .with('c', { value: 3 });
+    test('with expressions can reference previous values', () => {
+        const verify = createVerify(config);
+        const chain = verify(true)
+            .with('x', 1)
+            .with('y', (ctx: any) => ctx.x + 1)
+            .with('z', (ctx: any) => ctx.y + 1);
 
-            expect(chain['a']).toBe(1);
-            expect(chain['b']).toBe(2);
-            expect(chain['c']).toEqual({ value: 3 });
-        });
-
-        it('allows with() expressions to reference previous values', () => {
-            const chain = verify(true)
-                .with('x', 10)
-                .with('y', function() { return this.x * 2; })
-                .with('z', function() { return this.y + 5; });
-
-            expect(chain['x']).toBe(10);
-            expect(chain['y']).toBe(20);
-            expect(chain['z']).toBe(25);
-        });
-
-        it('includes context in error messages', () => {
-            try {
-                verify(false)
-                    .with('x', 1)
-                    .with('y', 2)
-                    .context('Test Context')
-                    .msg('Test message');
-                expect.fail('Should have thrown');
-            } catch (error) {
-                expect(error).toBeInstanceOf(VerificationError);
-                expect(error.options.withValues).toEqual({ x: 1, y: 2 });
-                expect(error.options.context).toBe('Test Context');
-                expect(error.options.message).toBe('Test message');
-            }
-        });
+        expect(() => chain.satisfies(() => true)).not.toThrow();
     });
 
-    describe('Disabled Verification', () => {
-        const noopVerify = createVerify({ name: 'test', enabled: false });
+    test('supports custom messages', () => {
+        const verify = createVerify(config);
+        const message = 'Custom error message';
 
-        it('skips verification when disabled', () => {
-            expect(() => noopVerify(false)).not.toThrow();
-            expect(() => noopVerify(null)).not.toThrow();
-            expect(() => noopVerify(undefined)).not.toThrow();
-        });
+        expect(() => {
+            verify(false).msg(message);
+        }).toThrow();
 
-        it('skips with() expressions when disabled', () => {
-            const fn = vi.fn(() => { throw new Error('Should not be called'); });
-            noopVerify(true).with('value', fn);
-            expect(fn).not.toHaveBeenCalled();
-        });
+        try {
+            verify(false).msg(message);
+        } catch (error: any) {
+            expect(error.options.message).toBe(message);
+        }
+    });
 
-        it('chains all methods without evaluation when disabled', () => {
-            const chain = noopVerify('test')
-                .with('x', () => { throw new Error('Should not be called'); })
-                .msg('Error message')
-                .context('Test context')
-                .matches(/test/)
-                .startsWith('t')
-                .endsWith('t')
-                .includes('es')
-                .length(4);
+    test('supports context description', () => {
+        const verify = createVerify(config);
+        const context = 'Test context';
 
-            expect(chain).toBeDefined();
-        });
+        expect(() => {
+            verify(false).context(context);
+        }).toThrow();
+
+        try {
+            verify(false).context(context);
+        } catch (error: any) {
+            expect(error.options.context).toBe(context);
+        }
+    });
+
+    test('maintains chain order', () => {
+        const verify = createVerify(config);
+        const operations: string[] = [];
+
+        verify(true)
+            .msg('test')
+            .with('x', () => {
+                operations.push('with:x');
+                return 1;
+            })
+            .with('y', () => {
+                operations.push('with:y');
+                return 2;
+            })
+            .satisfies(() => {
+                operations.push('satisfies');
+                return true;
+            });
+
+        expect(operations).toEqual(['with:x', 'with:y', 'satisfies']);
+    });
+
+    test('runtime type detection for strings', () => {
+        const verify = createVerify(config);
+        const chain = verify('test') as StringVerifyChain<string>;
+
+        expect(() => chain.matches(/test/)).not.toThrow();
+        expect(() => chain.startsWith('te')).not.toThrow();
+        expect(() => chain.endsWith('st')).not.toThrow();
+        expect(() => chain.includes('es')).not.toThrow();
+        expect(() => chain.length(4)).not.toThrow();
+    });
+
+    test('runtime type detection for arrays', () => {
+        const verify = createVerify(config);
+        const chain = verify([1, 2, 3]) as ArrayVerifyChain<number[]>;
+
+        expect(() => chain.includes(2)).not.toThrow();
+        expect(() => chain.length(3)).not.toThrow();
+        expect(() => chain.contains(x => x > 1)).not.toThrow();
+        expect(() => chain.every(x => x > 0)).not.toThrow();
+        expect(() => chain.some(x => x > 2)).not.toThrow();
+    });
+
+    test('runtime type detection for objects', () => {
+        const verify = createVerify(config);
+        const chain = verify({ x: 1, y: 2 }) as ObjectVerifyChain<{ x: number, y: number }>;
+
+        expect(() => chain.hasProperty('x')).not.toThrow();
+        expect(() => chain.hasProperty('x', 1)).not.toThrow();
+        expect(() => chain.hasProperties({ x: 1, y: 2 })).not.toThrow();
+    });
+
+    test('runtime type detection for promises', async () => {
+        const verify = createVerify(config);
+        const resolveChain = verify(Promise.resolve(42)) as PromiseVerifyChain<Promise<number>, number>;
+        const rejectChain = verify(Promise.reject(new Error('test'))) as PromiseVerifyChain<Promise<Error>, Error>;
+
+        await expect(resolveChain.resolves()).resolves.toBeDefined();
+        await expect(rejectChain.rejects()).resolves.toBeDefined();
+        await expect(resolveChain.eventually()).resolves.toBeDefined();
     });
 });

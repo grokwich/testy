@@ -3,12 +3,20 @@
     "tabWidth": 4,
     "useTabs": false,
     "semi": true,
-    "singleQuote": true,
-    "trailingComma": "all",
+    "singleQuote": false,
+    "quoteProps": "as-needed",
+    "jsxSingleQuote": false,
+    "trailingComma": "none",
     "bracketSpacing": true,
+    "bracketSameLine": false,
     "arrowParens": "avoid",
     "endOfLine": "lf",
-    "proseWrap": "always",
-    "insertPragma": false,
-    "requirePragma": false
+    "overrides": [
+        {
+            "files": ["*.json", "*.yaml", "*.yml"],
+            "options": {
+                "tabWidth": 4
+            }
+        }
+    ]
 }

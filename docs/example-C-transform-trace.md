@@ -1,290 +1,136 @@
-# Example C: Transform Trace
+# Example C: Transform Trace with Lazy Evaluation
 
-## Initial State
+## Overview
 
-The transformer begins with:
-1. Raw source code to transform
-2. Empty metadata structure
-3. Empty context for tracking with() values
-
-### Input Code
-```typescript
-const settings = { maxRetries: 3 };
-
-verify(attempts <= settings.maxRetries)
-  .with("attempts", user.loginAttempts)
-  .with("remaining", settings.maxRetries - attempts)
-  .msg(`User has #{attempts} attempts (#{remaining} remaining) out of ${settings.maxRetries} allowed`)
-```
-
-### Initial Metadata Structure
-```javascript
-const metadata = {
-  source: null,          // Will be filled with main expression
-  message: null,         // Will be filled with msg template
-  tree: null,           // Will contain expression tree
-  parts: [],            // Will contain flattened nodes
-  withExpressions: {},  // Will contain with expression trees
-  contextOrder: []      // Will track with() evaluation order
-};
-```
-
-### Initial Transform Context
-```javascript
-const transformContext = {
-  withVariables: new Map(),     // Maps with names to variable names
-  uniqueIdCounter: 0,          // For generating unique IDs
-  currentContext: {},          // Tracks available with variables
-  declarations: [],            // Accumulates all declarations
-  activeWithIndex: 0           // Tracks which with() we're processing
-};
-```
+This document traces the transformation and execution of an example verification chain, showing how expressions are automatically converted to lazy functions and how they interact with the context building system.
 
 ## Original Code
 
-```typescript
-const settings = { maxRetries: 3 };
-
+```javascript
 verify(attempts <= settings.maxRetries)
-  .with("attempts", user.loginAttempts)
-  .with("remaining", settings.maxRetries - attempts)
   .msg(`User has #{attempts} attempts (#{remaining} remaining) out of ${settings.maxRetries} allowed`)
+  .with("attempts", user.profile.age)
+  .with("remaining", settings.maxRetries - attempts)
 ```
 
-## Key Features
-
-1. Two `with()` calls where the second references the first
-2. Closure access (`settings.maxRetries` used in multiple places)
-3. Cross-referencing between with() expressions
-4. Mixed templating (`#{}` for with values, `${}` for closure values)
-
-## AST Structure Before Transformation
-
-```
-CallExpression [msg]
-├── MemberExpression [.msg]
-│   ├── CallExpression [with(remaining)]
-│   │   ├── MemberExpression [.with]
-│   │   │   ├── CallExpression [with(attempts)]
-│   │   │   │   ├── MemberExpression [.with]
-│   │   │   │   │   ├── CallExpression [verify]
-│   │   │   │   │   │   ├── Identifier [verify]
-│   │   │   │   │   │   └── BinaryExpression [<=]
-│   │   │   │   │   │       ├── Identifier [attempts]
-│   │   │   │   │   │       └── MemberExpression [settings.maxRetries]
-│   │   │   │   │   │           ├── Identifier [settings]
-│   │   │   │   │   │           └── Identifier [maxRetries]
-│   │   │   │   │   └── Identifier [with]
-│   │   │   │   ├── StringLiteral ["attempts"]
-│   │   │   │   └── MemberExpression [user.loginAttempts]
-│   │   │   │       ├── Identifier [user]
-│   │   │   │       └── Identifier [loginAttempts]
-│   │   │   └── Identifier [with]
-│   │   ├── StringLiteral ["remaining"]
-│   │   └── BinaryExpression [-]
-│   │       ├── MemberExpression [settings.maxRetries]
-│   │       │   ├── Identifier [settings]
-│   │       │   └── Identifier [maxRetries]
-│   │       └── Identifier [attempts]
-│   └── Identifier [msg]
-└── TemplateLiteral ["User has #{attempts} attempts..."]
-```
-
-## Transform Process
-
-### Step 1: Chain Detection
-
-The transformer identifies a verify chain with:
-- Base call: `verify(attempts <= settings.maxRetries)`
-- First with: `.with("attempts", user.loginAttempts)`
-- Second with: `.with("remaining", settings.maxRetries - attempts)`
-- Message: `.msg(...)`
-
-### Step 2: Transform First with() Expression
-
-Transform `user.loginAttempts`:
+## Initial Environment Values
 
 ```javascript
-const withExpr1Result = {
-  declarations: [
-    // user
-    t.variableDeclaration("const", [
-      t.variableDeclarator(
-        t.identifier("_expr_with_1_obj_1"),
-        t.identifier("user")
-      )
-    ]),
-
-    // user.loginAttempts
-    t.variableDeclaration("const", [
-      t.variableDeclarator(
-        t.identifier("_expr_with_1_1"),
-        t.memberExpression(
-          t.identifier("_expr_with_1_obj_1"),
-          t.identifier("loginAttempts")
-        )
-      )
-    ])
-  ],
-  reference: t.identifier("_expr_with_1_1"),
-  meta: {
-    id: "with_1_1",
-    code: "user.loginAttempts",
-    varName: "_expr_with_1_1",
-    object: {
-      id: "with_1_obj_1",
-      code: "user",
-      varName: "_expr_with_1_obj_1"
-    }
-  }
+const settings = { maxRetries: 3 };
+const user = {
+  profile: { age: 4 }
 };
+const attempts = 4;  // Variable in current scope
 ```
 
-### Step 3: Transform Second with() Expression
+## Transformation Process
 
-Transform `settings.maxRetries - attempts` (using context from first with):
+The key aspect of Testy's transformation is that all expressions (both the main `verify()` expression and all `with()` expressions) are automatically converted to lazy functions. This ensures they're only evaluated when verification is enabled.
+
+### Step 1: Transform Main Expression
+
+The main expression `attempts <= settings.maxRetries` is transformed into a lazy function:
 
 ```javascript
-const withExpr2Result = {
-  declarations: [
-    // settings
-    t.variableDeclaration("const", [
-      t.variableDeclarator(
-        t.identifier("_expr_with_2_left_obj_1"),
-        t.identifier("settings")
-      )
-    ]),
-
-    // settings.maxRetries
-    t.variableDeclaration("const", [
-      t.variableDeclarator(
-        t.identifier("_expr_with_2_left_1"),
-        t.memberExpression(
-          t.identifier("_expr_with_2_left_obj_1"),
-          t.identifier("maxRetries")
-        )
-      )
-    ]),
-
-    // attempts (from context)
-    t.variableDeclaration("const", [
-      t.variableDeclarator(
-        t.identifier("_expr_with_2_right_1"),
-        t.identifier("_expr_with_1_1")  // References the first with() result
-      )
-    ]),
-
-    // settings.maxRetries - attempts
-    t.variableDeclaration("const", [
-      t.variableDeclarator(
-        t.identifier("_expr_with_2_1"),
-        t.binaryExpression(
-          "-",
-          t.identifier("_expr_with_2_left_1"),
-          t.identifier("_expr_with_2_right_1")
-        )
-      )
-    ])
-  ],
-  reference: t.identifier("_expr_with_2_1"),
-  meta: {
-    id: "with_2_1",
-    code: "settings.maxRetries - attempts",
-    varName: "_expr_with_2_1",
-    left: {
-      id: "with_2_left_1",
-      code: "settings.maxRetries",
-      varName: "_expr_with_2_left_1",
-      object: {
-        id: "with_2_left_obj_1",
-        code: "settings",
-        varName: "_expr_with_2_left_obj_1"
-      }
-    },
-    right: {
-      id: "with_2_right_1",
-      code: "attempts",
-      varName: "_expr_with_2_right_1",
-      isReference: true,
-      referenceTo: "with_1_1"
-    }
-  }
-};
+// Original: attempts <= settings.maxRetries
+// Transformed to a function:
+() => {
+  const _expr_left_1 = attempts;  // From original scope
+  const _expr_right_obj_1 = settings;
+  const _expr_right_1 = _expr_right_obj_1.maxRetries;
+  const _expr_bin_1 = _expr_left_1 <= _expr_right_1;
+  return _expr_bin_1;
+}
 ```
 
-### Step 4: Transform Main verify() Expression
+### Step 2: Transform With Expressions
 
-Transform `attempts <= settings.maxRetries` (using context from with calls):
+Each `with()` expression is also transformed into a lazy function:
 
 ```javascript
-const mainExprResult = {
-  declarations: [
-    // attempts (from context)
-    t.variableDeclaration("const", [
-      t.variableDeclarator(
-        t.identifier("_expr_left_1"),
-        t.identifier("_expr_with_1_1")  // References the first with() result
-      )
-    ]),
+// Original: user.profile.age
+// Transformed to a function:
+() => {
+  const _expr_with_1_obj_1 = user;
+  const _expr_with_1_obj_2 = _expr_with_1_obj_1.profile;
+  const _expr_with_1_1 = _expr_with_1_obj_2.age;
+  return _expr_with_1_1;
+}
 
-    // settings
-    t.variableDeclaration("const", [
-      t.variableDeclarator(
-        t.identifier("_expr_right_obj_1"),
-        t.identifier("settings")
-      )
-    ]),
-
-    // settings.maxRetries
-    t.variableDeclaration("const", [
-      t.variableDeclarator(
-        t.identifier("_expr_right_1"),
-        t.memberExpression(
-          t.identifier("_expr_right_obj_1"),
-          t.identifier("maxRetries")
-        )
-      )
-    ]),
-
-    // attempts <= settings.maxRetries
-    t.variableDeclaration("const", [
-      t.variableDeclarator(
-        t.identifier("_expr_bin_1"),
-        t.binaryExpression(
-          "<=",
-          t.identifier("_expr_left_1"),
-          t.identifier("_expr_right_1")
-        )
-      )
-    ])
-  ],
-  reference: t.identifier("_expr_bin_1"),
-  meta: {
-    id: "bin_1",
-    code: "attempts <= settings.maxRetries",
-    varName: "_expr_bin_1",
-    left: {
-      id: "left_1",
-      code: "attempts",
-      varName: "_expr_left_1",
-      isReference: true,
-      referenceTo: "with_1_1"
-    },
-    right: {
-      id: "right_1",
-      code: "settings.maxRetries",
-      varName: "_expr_right_1",
-      object: {
-        id: "right_obj_1",
-        code: "settings",
-        varName: "_expr_right_obj_1"
-      }
-    }
-  }
-};
+// Original: settings.maxRetries - attempts
+// Transformed to a function that uses context:
+(context) => {
+  const _expr_with_2_left_obj_1 = settings;
+  const _expr_with_2_left_1 = _expr_with_2_left_obj_1.maxRetries;
+  const _expr_with_2_right_1 = context.attempts;  // Reference from context
+  const _expr_with_2_1 = _expr_with_2_left_1 - _expr_with_2_right_1;
+  return _expr_with_2_1;
+}
 ```
 
-### Step 5: Build Complete Metadata
+### Step 3: Combined Transformation
+
+The entire chain is transformed into a single call to the runtime function:
+
+```javascript
+_testy_verify(() => {
+  // Execute first with expression (only when verification is enabled)
+  const _expr_with_1_obj_1 = user;
+  const _expr_with_1_obj_2 = _expr_with_1_obj_1.profile;
+  const _expr_with_1_1 = _expr_with_1_obj_2.age;
+
+  // Build context after first with
+  const _withContext_1 = {
+    "attempts": _expr_with_1_1
+  };
+
+  // Execute second with expression using context
+  const _expr_with_2_left_obj_1 = settings;
+  const _expr_with_2_left_1 = _expr_with_2_left_obj_1.maxRetries;
+  const _expr_with_2_right_1 = _withContext_1.attempts;  // Reference from context
+  const _expr_with_2_1 = _expr_with_2_left_1 - _expr_with_2_right_1;
+
+  // Build context after second with
+  const _withContext_2 = {
+    ..._withContext_1,
+    "remaining": _expr_with_2_1
+  };
+
+  // Execute main verify expression
+  const _expr_left_1 = attempts;  // Original scope variable
+  const _expr_right_obj_1 = settings;
+  const _expr_right_1 = _expr_right_obj_1.maxRetries;
+  const _expr_bin_1 = _expr_left_1 <= _expr_right_1;
+
+  // Build results object
+  const _results = {
+    // Main expression values
+    "part_0": _expr_left_1,                 // attempts
+    "part_1": _expr_right_obj_1,            // settings
+    "part_2": _expr_right_1,                // settings.maxRetries
+    "part_3": _expr_bin_1,                  // attempts <= settings.maxRetries
+    "result": _expr_bin_1,
+
+    // First with expression values
+    "with_attempts_0": _expr_with_1_obj_1,  // user
+    "with_attempts_1": _expr_with_1_obj_2,  // user.profile
+    "with_attempts_2": _expr_with_1_1,      // user.profile.age
+
+    // Second with expression values
+    "with_remaining_0": _expr_with_2_left_obj_1,  // settings
+    "with_remaining_1": _expr_with_2_left_1,      // settings.maxRetries
+    "with_remaining_2": _expr_with_2_right_1,     // attempts (from context)
+    "with_remaining_3": _expr_with_2_1,           // settings.maxRetries - attempts
+
+    // Final with context
+    "with": _withContext_2
+  };
+
+  return _results;
+}, metadata);
+```
+
+## Metadata Structure
 
 ```javascript
 const metadata = {
@@ -302,9 +148,8 @@ const metadata = {
       id: "left_1",
       code: "attempts",
       varName: "_expr_left_1",
-      type: "Identifier",
-      isReference: true,
-      referenceTo: "with_1_1"
+      type: "Identifier"
+      // Not a reference to with context
     },
     right: {
       id: "right_1",
@@ -323,7 +168,7 @@ const metadata = {
 
   // Flattened parts for line-by-line reporting
   parts: [
-    { code: "attempts", path: "part_0", varName: "_expr_left_1", parentId: "bin_1", isReference: true },
+    { code: "attempts", path: "part_0", varName: "_expr_left_1", parentId: "bin_1" },
     { code: "settings", path: "part_1", varName: "_expr_right_obj_1", parentId: "right_1" },
     { code: "settings.maxRetries", path: "part_2", varName: "_expr_right_1", parentId: "bin_1" },
     { code: "attempts <= settings.maxRetries", path: "part_3", varName: "_expr_bin_1", parentId: null }
@@ -332,23 +177,31 @@ const metadata = {
   // With expressions with their own trees
   withExpressions: {
     "attempts": {
-      source: "user.loginAttempts",
+      source: "user.profile.age",
       tree: {
         id: "with_1_1",
-        code: "user.loginAttempts",
+        code: "user.profile.age",
         varName: "_expr_with_1_1",
         type: "MemberExpression",
         object: {
-          id: "with_1_obj_1",
-          code: "user",
-          varName: "_expr_with_1_obj_1",
-          type: "Identifier"
+          id: "with_1_obj_2",
+          code: "user.profile",
+          varName: "_expr_with_1_obj_2",
+          type: "MemberExpression",
+          object: {
+            id: "with_1_obj_1",
+            code: "user",
+            varName: "_expr_with_1_obj_1",
+            type: "Identifier"
+          },
+          property: "profile"
         },
-        property: "loginAttempts"
+        property: "age"
       },
       parts: [
-        { code: "user", path: "with_attempts_0", varName: "_expr_with_1_obj_1", parentId: "with_1_1" },
-        { code: "user.loginAttempts", path: "with_attempts_1", varName: "_expr_with_1_1", parentId: null }
+        { code: "user", path: "with_attempts_0", varName: "_expr_with_1_obj_1", parentId: "with_1_obj_2" },
+        { code: "user.profile", path: "with_attempts_1", varName: "_expr_with_1_obj_2", parentId: "with_1_1" },
+        { code: "user.profile.age", path: "with_attempts_2", varName: "_expr_with_1_1", parentId: null }
       ]
     },
     "remaining": {
@@ -395,90 +248,197 @@ const metadata = {
 };
 ```
 
-### Step 6: Final Transformed Code
+## Execution Process
+
+### Step 1: Decide Whether to Execute
+
+The `_testy_verify` function first checks if verifications are enabled:
 
 ```javascript
-_testy_verify(() => {
-  // Transform first with expression: user.loginAttempts
-  const _expr_with_1_obj_1 = user;
-  const _expr_with_1_1 = _expr_with_1_obj_1.loginAttempts;
-
-  // Build context after first with
-  const _withContext_1 = {
-    "attempts": _expr_with_1_1
-  };
-
-  // Transform second with expression: settings.maxRetries - attempts
-  const _expr_with_2_left_obj_1 = settings;
-  const _expr_with_2_left_1 = _expr_with_2_left_obj_1.maxRetries;
-  const _expr_with_2_right_1 = _withContext_1.attempts;  // Reference from context
-  const _expr_with_2_1 = _expr_with_2_left_1 - _expr_with_2_right_1;
-
-  // Build context after second with
-  const _withContext_2 = {
-    ..._withContext_1,
-    "remaining": _expr_with_2_1
-  };
-
-  // Transform main verify expression: attempts <= settings.maxRetries
-  const _expr_left_1 = _withContext_2.attempts;  // Reference from context
-  const _expr_right_obj_1 = settings;
-  const _expr_right_1 = _expr_right_obj_1.maxRetries;
-  const _expr_bin_1 = _expr_left_1 <= _expr_right_1;
-
-  // Build results object
-  const _results = {
-    // Main expression values
-    "part_0": _expr_left_1,                 // attempts
-    "part_1": _expr_right_obj_1,            // settings
-    "part_2": _expr_right_1,                // settings.maxRetries
-    "part_3": _expr_bin_1,                  // attempts <= settings.maxRetries
-    "result": _expr_bin_1,
-
-    // First with expression values
-    "with_attempts_0": _expr_with_1_obj_1,  // user
-    "with_attempts_1": _expr_with_1_1,      // user.loginAttempts
-
-    // Second with expression values
-    "with_remaining_0": _expr_with_2_left_obj_1,  // settings
-    "with_remaining_1": _expr_with_2_left_1,      // settings.maxRetries
-    "with_remaining_2": _expr_with_2_right_1,     // attempts (from context)
-    "with_remaining_3": _expr_with_2_1,           // settings.maxRetries - attempts
-
-    // Final with context
-    "with": _withContext_2
-  };
-
-  return _results;
-}, metadata);
+function _testy_verify(fn, metadata) {
+  // If verification is disabled, nothing happens
+  if (!config.enabled) {
+    return;
+  }
+  
+  // If enabled, execute the function
+  try {
+    const results = fn();
+    
+    if (!results.result) {
+      throw new VerificationError({
+        config: { name: 'verify', enabled: true },
+        value: results.result,
+        message: formatError(results, metadata),
+        context: results.context,
+        metadata
+      });
+    }
+  } catch (error) {
+    // Handle errors...
+  }
+}
 ```
 
-## Key Transformation Features
+If verification is disabled, the function returns immediately without executing any expression.
 
-1. **Progressive Context Building**: Each with() adds to the context, making values available to subsequent expressions
-2. **Reference Tracking**: The transformation knows which identifiers are references to with() values
-3. **Cross-referencing**: Later with() expressions can access values from earlier ones
-4. **Closure Preservation**: External variables (like `settings`) are properly accessed
-5. **Dependency Graph**: Full metadata structure supports future visualization
+### Step 2: Execute With Expressions
 
-## Dependency Visualization
+When verification is enabled, the first with expression is evaluated:
 
-```
-Main Expression:
-attempts <= settings.maxRetries [_expr_bin_1]
-├── attempts [_expr_left_1] -> references with_1_1
-└── settings.maxRetries [_expr_right_1]
-    └── settings [_expr_right_obj_1]
+```javascript
+// user
+const _expr_with_1_obj_1 = user;
+// = { profile: { age: 4 } }
 
-First with("attempts"):
-user.loginAttempts [_expr_with_1_1]
-└── user [_expr_with_1_obj_1]
+// user.profile
+const _expr_with_1_obj_2 = _expr_with_1_obj_1.profile;
+// = { age: 4 }
 
-Second with("remaining"):
-settings.maxRetries - attempts [_expr_with_2_1]
-├── settings.maxRetries [_expr_with_2_left_1]
-│   └── settings [_expr_with_2_left_obj_1]
-└── attempts [_expr_with_2_right_1] -> references with_1_1
+// user.profile.age
+const _expr_with_1_1 = _expr_with_1_obj_2.age;
+// = 4
+
+// Build context after first with
+const _withContext_1 = {
+  "attempts": _expr_with_1_1
+};
+// = { attempts: 4 }
 ```
 
-The transformation maintains all the information needed for both linear error reporting and future dependency graph visualization.
+Then the second with expression:
+
+```javascript
+// settings
+const _expr_with_2_left_obj_1 = settings;
+// = { maxRetries: 3 }
+
+// settings.maxRetries
+const _expr_with_2_left_1 = _expr_with_2_left_obj_1.maxRetries;
+// = 3
+
+// attempts (from context, not from original scope)
+const _expr_with_2_right_1 = _withContext_1.attempts;
+// = 4
+
+// settings.maxRetries - attempts
+const _expr_with_2_1 = _expr_with_2_left_1 - _expr_with_2_right_1;
+// = 3 - 4
+// = -1
+
+// Build context after second with
+const _withContext_2 = {
+  ..._withContext_1,
+  "remaining": _expr_with_2_1
+};
+// = { attempts: 4, remaining: -1 }
+```
+
+### Step 3: Execute Main Expression
+
+Finally, evaluate the main expression:
+
+```javascript
+// attempts (from original scope, not from context)
+const _expr_left_1 = attempts;
+// = 4
+
+// settings
+const _expr_right_obj_1 = settings;
+// = { maxRetries: 3 }
+
+// settings.maxRetries
+const _expr_right_1 = _expr_right_obj_1.maxRetries;
+// = 3
+
+// attempts <= settings.maxRetries
+const _expr_bin_1 = _expr_left_1 <= _expr_right_1;
+// = 4 <= 3
+// = false
+```
+
+### Step 4: Build Results
+
+The results object captures all intermediate values:
+
+```javascript
+const _results = {
+  // Main expression values
+  "part_0": _expr_left_1,                 // 4 (from scope)
+  "part_1": _expr_right_obj_1,            // { maxRetries: 3 }
+  "part_2": _expr_right_1,                // 3
+  "part_3": _expr_bin_1,                  // false
+  "result": _expr_bin_1,                  // false
+
+  // First with expression values
+  "with_attempts_0": _expr_with_1_obj_1,  // { profile: { age: 4 } }
+  "with_attempts_1": _expr_with_1_obj_2,  // { age: 4 }
+  "with_attempts_2": _expr_with_1_1,      // 4
+
+  // Second with expression values
+  "with_remaining_0": _expr_with_2_left_obj_1,  // { maxRetries: 3 }
+  "with_remaining_1": _expr_with_2_left_1,      // 3
+  "with_remaining_2": _expr_with_2_right_1,     // 4 (from with context)
+  "with_remaining_3": _expr_with_2_1,           // -1
+
+  // Final with context
+  "with": _withContext_2                        // { attempts: 4, remaining: -1 }
+};
+```
+
+### Step 5: Process Result
+
+Since the result is `false`, an error is thrown:
+
+```javascript
+throw new VerificationError({
+  config: { name: 'verify', enabled: true },
+  value: false,
+  message: formatError(results, metadata)
+});
+```
+
+## Error Output
+
+```
+FAILED: Verification failed
+verify(attempts <= settings.maxRetries):
+1. attempts → 4
+2. settings → {maxRetries: 3}
+3. settings.maxRetries → 3
+4. attempts <= settings.maxRetries → false ✗
+
+with("attempts", user.profile.age):
+1. user → {profile: {age: 4}}
+2. user.profile → {age: 4}
+3. user.profile.age → 4
+
+with("remaining", settings.maxRetries - attempts):
+1. settings → {maxRetries: 3}
+2. settings.maxRetries → 3
+3. attempts → 4
+4. settings.maxRetries - attempts → -1
+
+Message: User has 4 attempts (-1 remaining) out of 3 allowed
+```
+
+## Key Lazy Evaluation Features
+
+1. **Zero-Cost Disabling**: When `config.enabled` is false, none of the expressions are ever evaluated
+2. **Single Evaluation**: Each part of the expression is evaluated exactly once in the correct order
+3. **Side Effect Safety**: Expressions with side effects won't execute when verifications are disabled
+4. **Consistent Behavior**: Both direct expressions and function expressions are treated identically
+
+## Important Scoping Notes
+
+This example demonstrates key scoping behavior:
+
+1. The `attempts` in `verify(attempts <= settings.maxRetries)` refers to the variable in the current scope
+2. The `attempts` in `.with("attempts", user.profile.age)` creates a named value in the with() context
+3. The `attempts` in `.with("remaining", settings.maxRetries - attempts)` references the with() context value
+4. The message template `#{attempts}` references the with() context value
+
+This scoping behavior ensures that:
+- Original expressions maintain their intended behavior
+- with() values are available for error reporting
+- Cross-references between with() expressions work correctly

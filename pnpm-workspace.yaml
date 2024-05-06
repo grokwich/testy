@@ -1,2 +1,12 @@
 packages:
+  # Core packages
   - 'packages/*'
+  # Exclude test files from being treated as packages
+  - '!**/*.test.ts'
+  - '!**/*.spec.ts'
+  # Exclude build outputs
+  - '!**/dist'
+  - '!**/build'
+  # Exclude test coverage and reports
+  - '!**/coverage'
+  - '!**/reports'

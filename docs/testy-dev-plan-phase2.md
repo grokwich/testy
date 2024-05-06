@@ -1,650 +1,636 @@
-# Testy Development Plan - Phase 2: Fluent API and Method Chaining
+# Testy Development Plan - Phase 2 (Revised): Complete Transformation & Chain Integration
 
 ## Overview
 
-Phase 2 focuses on implementing the fluent API with method chaining capabilities, building on the core foundation established in Phase 1.
+Phase 2 focuses on completing the transformation system and integrating it with the verification chain API. Building on the core transform functionality from Phase 1, this phase expands support to all expression types and implements a full verification chain that leverages the transformation system.
 
 ## Timeline
 
-Weeks 2-3
+Weeks 4-6
 
 ## Key Objectives
 
-1. **Chain Implementation**: Build the complete chain implementation with all core methods
-2. **Type-Specific Chains**: Implement specialized chains for different runtime types
-3. **Extension Framework**: Create the basic extension mechanism
-4. **Error Formatting**: Implement detailed error formatting and reporting
+1. **Complete Transformation System**: Expand expression transformation to handle all JavaScript expression types.
 
-## Implementation Details
+2. **Chain Integration**: Connect the verification chain API with the transformation system.
 
-### 1. Chain Implementation
+3. **Full Error Reporting**: Implement comprehensive error reporting with transformation metadata.
 
-**packages/core/src/chain.ts**:
+4. **Runtime Type Detection**: Implement runtime type detection for specialized chains.
+
+5. **Chain-Aware Transformation**: Make transformation support the full chain API.
+
+## Implementation Approach
+
+### 1. Complete Transformation System
+
+- Expand node type support for all expression types:
+  - Call expressions (`fn()`, `obj.method()`)
+  - Conditional expressions (`a ? b : c`)
+  - Logical expressions (`a && b`, `a || b`)
+  - Assignment expressions (`a = b`)
+  - Unary expressions (`!a`, `-b`)
+  - Array expressions (`[a, b, c]`)
+  - Object expressions (`{ a, b }`)
+  - Arrow functions (`() => {}`)
+  - Special operators (optional chaining, nullish coalescing)
+- Add full metadata generation
+- Support source location tracking
+- Ensure proper evaluation order for all expressions
+
 ```typescript
-import {
-  VerifyChain, VerifyConfig, ChainEvaluationResult,
-  StringVerifyChain, ArrayVerifyChain, ObjectVerifyChain, PromiseVerifyChain,
-  ValidationResult
-} from './types.js';
-import { VerificationError } from './errors.js';
+// Add support for complex expressions
+function transformCallExpression(node: CallExpressionNode): TransformResult {
+  // Transform callee (function or method)
+  const callee = transformExpression(node.callee);
+  
+  // Transform arguments
+  const args = node.arguments.map(arg => transformExpression(arg));
+  
+  // Create call declaration
+  const id = generateUniqueId();
+  const varName = `_expr_call_${id}`;
+  const callDecl = createCallDeclaration(varName, callee.reference, args.map(a => a.reference));
+  
+  return {
+    declarations: [
+      ...callee.declarations,
+      ...args.flatMap(a => a.declarations),
+      callDecl
+    ],
+    reference: createIdentifier(varName),
+    metadata: {
+      id,
+      type: 'CallExpression',
+      code: getSourceFromNode(node),
+      varName,
+      children: [callee.metadata, ...args.map(a => a.metadata)]
+    }
+  };
+}
 
-// Base chain implementation
-export class VerifyChainImpl<T> implements VerifyChain<T> {
-  protected _value: T;
-  protected _config: VerifyConfig;
-  protected _message?: string;
-  protected _context?: string;
-  protected _withExpressions: Array<{
-    name: string;
-    expression: () => any;
-    result?: any;
-    error?: Error;
-    values: Record<string, any>;
-  }> = [];
+// Add similar implementations for other complex types
+```
 
-  constructor(value: T, config: VerifyConfig) {
-    this._value = value;
+### 2. Chain Transformation Integration
+
+- Modify `verify()` function to use transformation
+- Create chain detection in transformation
+- Support `with()` calls on transformed expressions
+- Connect chain methods with transformation results
+- Preserve chain method order in transformation
+
+```typescript
+export function verify(expression: any): VerifyChain<any> {
+  // Check if verification is enabled
+  if (!config.enabled) {
+    return new NoOpChain();
+  }
+  
+  if (typeof expression === 'function') {
+    // Create wrapper that will use transformation
+    return new TransformVerifyChain(expression, config);
+  } else {
+    // Direct value - no need for transformation
+    return createChainForValue(expression, config);
+  }
+}
+
+class TransformVerifyChain<T> implements VerifyChain<T> {
+  private _expression: () => T;
+  private _config: VerifyConfig;
+  private _withExpressions: Array<{ name: string, expression: any }> = [];
+  private _message?: string;
+  
+  constructor(expression: () => T, config: VerifyConfig) {
+    this._expression = expression;
     this._config = config;
   }
-
+  
+  with(name: string, expression: any): VerifyChain<T> {
+    this._withExpressions.push({ name, expression });
+    return this;
+  }
+  
   msg(template: string): VerifyChain<T> {
     this._message = template;
     return this;
   }
-
-  with(name: string, expression: any): VerifyChain<T> {
-    // Store the expression for later evaluation
-    this._withExpressions.unshift({
-      name,
-      expression: typeof expression === 'function'
-        ? expression
-        : () => expression,
-      values: {}
-    });
-
-    // Return this with the property added
-    const chain = this as any;
-    Object.defineProperty(chain, name, {
-      get: () => {
-        // Find the expression result
-        const expr = this._withExpressions.find(e => e.name === name);
-        return expr?.result;
-      }
-    });
-
-    return chain;
-  }
-
-  context(description: string): VerifyChain<T> {
-    this._context = description;
-    return this;
-  }
-
+  
   satisfies<R>(predicate: (value: T) => R | ValidationResult): VerifyChain<T> {
-    // Evaluate the chain first
-    const evaluation = this.evaluate();
-
-    // Then evaluate the predicate
-    const result = predicate(this._value);
-    const isValid = typeof result === 'object' && 'valid' in result
-      ? result.valid
-      : Boolean(result);
-
-    if (!isValid) {
-      throw new VerificationError({
-        config: this._config,
-        value: this._value,
-        message: this._formatError(
-          typeof result === 'object' && 'message' in result
-            ? result.message
-            : this._interpolateTemplate(this._message),
-          'main',
-          evaluation
-        ),
-        context: this._context,
-        withValues: evaluation.context
-      });
-    }
-
+    // Transform the expression and with expressions
+    const transformed = transformChain(
+      this._expression,
+      this._withExpressions,
+      this._message
+    );
+    
+    // Execute the transformed code
+    _testy_verify(transformed.fn, transformed.metadata);
+    
     return this;
   }
+  
+  // Additional methods based on runtime type...
+}
+```
 
-  protected evaluate(): ChainEvaluationResult {
-    const context: Record<string, any> = {};
-    const withResults = [];
+### 3. Comprehensive Error Reporting
 
-    // Evaluate with() expressions in reverse order (last to first)
-    for (const expr of this._withExpressions) {
-      try {
-        // Expression can use previously evaluated values
-        expr.result = expr.expression.call(context);
-        context[expr.name] = expr.result;
+- Enhance error formatting with transformation metadata
+- Support detailed message templating
+- Create tree visualization of expression structure
+- Add source location tracking in errors
+- Support custom error formatters
 
-        withResults.push({
-          name: expr.name,
-          values: expr.values,
-          result: expr.result
-        });
-      } catch (error) {
-        expr.error = error as Error;
-        withResults.push({
-          name: expr.name,
-          values: expr.values,
-          error
-        });
-        throw new VerificationError({
-          config: this._config,
-          value: undefined,
-          message: this._formatError(error as Error, `with:${expr.name}`),
-          context: this._context,
-          withValues: context
-        });
-      }
-    }
-
-    // Evaluate main expression
-    const mainResult = {
-      values: {},
-      result: this._value,
-    };
-
-    return {
-      main: mainResult,
-      withResults,
-      context,
-      verifyResult: Boolean(this._value)
-    };
+```typescript
+function formatError(results: any, metadata: any): string {
+  const lines = [];
+  
+  lines.push(`FAILED: ${metadata.message || 'Verification failed'}`);
+  
+  if (metadata.location) {
+    const { file, line, column } = metadata.location;
+    lines.push(`Location: ${file}:${line}:${column}`);
   }
-
-  protected _interpolateTemplate(template?: string): string {
-    if (!template) return 'Verification failed';
-
-    const evaluation = this.evaluate();
-    return template.replace(/#\{([^}]+)\}/g, (_, key) => {
-      return String(evaluation.context[key] ?? `#\{${key}\}`);
+  
+  // Format main expression
+  lines.push(`\nverify(${metadata.source}):`);
+  formatExpressionTree(lines, metadata.rootNode, results.values);
+  
+  // Format with expressions
+  if (metadata.withExpressions) {
+    Object.entries(metadata.withExpressions).forEach(([name, withExpr]) => {
+      lines.push(`\nwith("${name}", ${withExpr.source}):`);
+      formatExpressionTree(lines, withExpr.rootNode, results.withValues[name]);
     });
   }
-
-  protected _formatError(error: Error | string, location: string, evaluation?: ChainEvaluationResult): string {
-    const lines: string[] = [];
-    const message = typeof error === 'string' ? error : error.message;
-
-    lines.push(`FAILED: ${message}`);
-    if (this._context) {
-      lines.push(`Context: ${this._context}`);
-    }
-
-    if (evaluation) {
-      // Show main expression evaluation
-      lines.push('\nverify() expression:');
-      Object.entries(evaluation.main.values).forEach(([id, value], index) => {
-        lines.push(`${index + 1}. ${id} → ${this._formatValue(value)}`);
-      });
-
-      // Show with() expression evaluations
-      evaluation.withResults.forEach(withResult => {
-        lines.push(`\nwith("${withResult.name}") expression:`);
-        Object.entries(withResult.values).forEach(([id, value], index) => {
-          lines.push(`${index + 1}. ${id} → ${this._formatValue(value)}`);
-        });
-      });
-
-      // Show final context
-      lines.push('\nContext values:');
-      Object.entries(evaluation.context).forEach(([key, value]) => {
-        lines.push(`- ${key}: ${this._formatValue(value)}`);
-      });
-    }
-
-    return lines.join('\n');
+  
+  // Format final context
+  if (results.context) {
+    lines.push('\nContext:');
+    Object.entries(results.context).forEach(([key, value]) => {
+      lines.push(`- ${key}: ${formatValue(value)}`);
+    });
   }
-
-  protected _formatValue(value: unknown): string {
-    if (value === undefined) return 'undefined';
-    if (value === null) return 'null';
-    if (typeof value === 'string') return `"${value}"`;
-    if (typeof value === 'object') {
-      try {
-        return JSON.stringify(value);
-      } catch {
-        return '[Object]';
-      }
-    }
-    return String(value);
-  }
+  
+  return lines.join('\n');
 }
 
-// String-specific chain implementation
-export class StringVerifyChainImpl<T extends string> extends VerifyChainImpl<T> implements StringVerifyChain<T> {
+function formatExpressionTree(lines: string[], node: any, values: Record<string, any>, indent = '') {
+  const value = values[node.id];
+  lines.push(`${indent}${node.code} → ${formatValue(value)}`);
+  
+  for (const child of node.children) {
+    formatExpressionTree(lines, child, values, indent + '  ');
+  }
+}
+```
+
+### 4. Runtime Type Detection with Transformation
+
+- Integrate runtime type detection with transformation
+- Create specialized chains for different value types
+- Implement type-specific verification methods
+- Support both direct and transformed verification
+
+```typescript
+function createChainForValue<T>(value: T, config: VerifyConfig): VerifyChain<T> {
+  if (typeof value === 'string') {
+    return new StringVerifyChain<string>(value, config);
+  }
+  
+  if (Array.isArray(value)) {
+    return new ArrayVerifyChain<any[]>(value, config);
+  }
+  
+  if (value instanceof Promise) {
+    return new PromiseVerifyChain<Promise<any>, any>(value, config);
+  }
+  
+  if (value !== null && typeof value === 'object') {
+    return new ObjectVerifyChain<object>(value, config);
+  }
+  
+  return new VerifyChainImpl<T>(value, config);
+}
+
+class StringVerifyChain<T extends string> extends TransformVerifyChain<T> {
   matches(pattern: RegExp): StringVerifyChain<T> {
-    if (!pattern.test(this._value)) {
-      throw new VerificationError({
-        config: this._config,
-        value: this._value,
-        message: this._formatError(
-          `Expected string to match pattern ${pattern}`,
-          'main',
-          this.evaluate()
-        ),
-        context: this._context,
-        withValues: this.evaluate().context
-      });
-    }
-    return this;
+    return this.satisfies(value => pattern.test(value));
   }
-
+  
   startsWith(prefix: string): StringVerifyChain<T> {
-    if (!this._value.startsWith(prefix)) {
-      throw new VerificationError({
-        config: this._config,
-        value: this._value,
-        message: this._formatError(
-          `Expected string to start with "${prefix}"`,
-          'main',
-          this.evaluate()
-        ),
-        context: this._context,
-        withValues: this.evaluate().context
-      });
-    }
-    return this;
+    return this.satisfies(value => value.startsWith(prefix));
   }
-
+  
   endsWith(suffix: string): StringVerifyChain<T> {
-    if (!this._value.endsWith(suffix)) {
-      throw new VerificationError({
-        config: this._config,
-        value: this._value,
-        message: this._formatError(
-          `Expected string to end with "${suffix}"`,
-          'main',
-          this.evaluate()
-        ),
-        context: this._context,
-        withValues: this.evaluate().context
-      });
-    }
-    return this;
+    return this.satisfies(value => value.endsWith(suffix));
   }
-
-  includes(substring: string): StringVerifyChain<T> {
-    if (!this._value.includes(substring)) {
-      throw new VerificationError({
-        config: this._config,
-        value: this._value,
-        message: this._formatError(
-          `Expected string to include "${substring}"`,
-          'main',
-          this.evaluate()
-        ),
-        context: this._context,
-        withValues: this.evaluate().context
-      });
-    }
-    return this;
-  }
-
-  length(len: number): StringVerifyChain<T> {
-    if (this._value.length !== len) {
-      throw new VerificationError({
-        config: this._config,
-        value: this._value,
-        message: this._formatError(
-          `Expected string to have length ${len}, got ${this._value.length}`,
-          'main',
-          this.evaluate()
-        ),
-        context: this._context,
-        withValues: this.evaluate().context
-      });
-    }
-    return this;
-  }
+  
+  // More string-specific methods...
 }
 
-// Array-specific chain implementation
-export class ArrayVerifyChainImpl<T extends any[]> extends VerifyChainImpl<T> implements ArrayVerifyChain<T> {
-  includes(item: any): ArrayVerifyChain<T> {
-    if (!this._value.includes(item)) {
-      throw new VerificationError({
-        config: this._config,
-        value: this._value,
-        message: this._formatError(
-          `Expected array to include ${this._formatValue(item)}`,
-          'main',
-          this.evaluate()
-        ),
-        context: this._context,
-        withValues: this.evaluate().context
-      });
-    }
-    return this;
-  }
+// Similar implementations for other specialized chains
+```
 
-  length(len: number): ArrayVerifyChain<T> {
-    if (this._value.length !== len) {
-      throw new VerificationError({
-        config: this._config,
-        value: this._value,
-        message: this._formatError(
-          `Expected array to have length ${len}, got ${this._value.length}`,
-          'main',
-          this.evaluate()
-        ),
-        context: this._context,
-        withValues: this.evaluate().context
-      });
-    }
-    return this;
-  }
+### 5. Chain-Aware Transformation
 
-  contains(predicate: (item: any) => boolean): ArrayVerifyChain<T> {
-    if (!this._value.some(predicate)) {
-      throw new VerificationError({
-        config: this._config,
-        value: this._value,
-        message: this._formatError(
-          'Expected array to contain matching item',
-          'main',
-          this.evaluate()
-        ),
-        context: this._context,
-        withValues: this.evaluate().context
-      });
-    }
-    return this;
-  }
+- Support transformation of entire verification chains
+- Handle method calls in the right order
+- Apply type-specific methods to transformation
+- Connect transformation context with chain methods
 
-  every(predicate: (item: any) => boolean): ArrayVerifyChain<T> {
-    if (!this._value.every(predicate)) {
-      throw new VerificationError({
-        config: this._config,
-        value: this._value,
-        message: this._formatError(
-          'Expected every item in array to match predicate',
-          'main',
-          this.evaluate()
-        ),
-        context: this._context,
-        withValues: this.evaluate().context
-      });
-    }
-    return this;
-  }
-
-  some(predicate: (item: any) => boolean): ArrayVerifyChain<T> {
-    if (!this._value.some(predicate)) {
-      throw new VerificationError({
-        config: this._config,
-        value: this._value,
-        message: this._formatError(
-          'Expected some item in array to match predicate',
-          'main',
-          this.evaluate()
-        ),
-        context: this._context,
-        withValues: this.evaluate().context
-      });
-    }
-    return this;
-  }
-}
-
-// Object-specific chain implementation
-export class ObjectVerifyChainImpl<T extends object> extends VerifyChainImpl<T> implements ObjectVerifyChain<T> {
-  hasProperty(key: string | symbol, value?: any): ObjectVerifyChain<T> {
-    const hasKey = key in this._value;
-
-    if (!hasKey) {
-      throw new VerificationError({
-        config: this._config,
-        value: this._value,
-        message: this._formatError(
-          `Expected object to have property ${String(key)}`,
-          'main',
-          this.evaluate()
-        ),
-        context: this._context,
-        withValues: this.evaluate().context
-      });
-    }
-
-    if (value !== undefined && (this._value as any)[key] !== value) {
-      throw new VerificationError({
-        config: this._config,
-        value: this._value,
-        message: this._formatError(
-          `Expected property ${String(key)} to equal ${this._formatValue(value)}`,
-          'main',
-          this.evaluate()
-        ),
-        context: this._context,
-        withValues: this.evaluate().context
-      });
-    }
-
-    return this;
-  }
-
-  hasProperties(props: Record<string, any>): ObjectVerifyChain<T> {
-    for (const [key, value] of Object.entries(props)) {
-      this.hasProperty(key, value);
-    }
-    return this;
-  }
-}
-
-// Promise-specific chain implementation
-export class PromiseVerifyChainImpl<T extends Promise<U>, U> extends VerifyChainImpl<T> implements PromiseVerifyChain<T, U> {
-  async resolves(): Promise<VerifyChain<U>> {
-    try {
-      const value = await this._value;
-      return new VerifyChainImpl<U>(value, this._config);
-    } catch (error) {
-      throw new VerificationError({
-        config: this._config,
-        value: this._value,
-        message: this._formatError(
-          `Expected promise to resolve, but it rejected with: ${error}`,
-          'main',
-          this.evaluate()
-        ),
-        context: this._context,
-        withValues: this.evaluate().context
-      });
-    }
-  }
-
-  async rejects(): Promise<VerifyChain<e>> {
-    try {
-      await this._value;
-      throw new VerificationError({
-        config: this._config,
-        value: this._value,
-        message: this._formatError(
-          'Expected promise to reject, but it resolved',
-          'main',
-          this.evaluate()
-        ),
-        context: this._context,
-        withValues: this.evaluate().context
-      });
-    } catch (error) {
-      if (error instanceof VerificationError) {
-        throw error;
-      }
-      return new VerifyChainImpl<e>(error as Error, this._config);
-    }
-  }
-
-  async eventually(timeout = 5000): Promise<VerifyChain<U>> {
-    const timeoutPromise = new Promise<never>((_, reject) => {
-      setTimeout(() => reject(new Error(`Timeout of ${timeout}ms exceeded`)), timeout);
-    });
-
-    try {
-      const value = await Promise.race([this._value, timeoutPromise]);
-      return new VerifyChainImpl<U>(value as U, this._config);
-    } catch (error) {
-      throw new VerificationError({
-        config: this._config,
-        value: this._value,
-        message: this._formatError(
-          `Promise failed: ${error}`,
-          'main',
-          this.evaluate()
-        ),
-        context: this._context,
-        withValues: this.evaluate().context
-      });
-    }
-  }
+```typescript
+function transformChain(
+  mainExpr: () => any,
+  withExprs: Array<{ name: string, expression: any }>,
+  message?: string
+): TransformedChain {
+  // Extract source code using AST parsing
+  const mainSrc = extractSourceCode(mainExpr);
+  const withSrcs = withExprs.map(w => ({
+    name: w.name,
+    source: extractSourceCode(w.expression)
+  }));
+  
+  // Transform each expression
+  const mainTransform = transformExpression(parse(mainSrc));
+  const withTransforms = withSrcs.map(w => ({
+    name: w.name,
+    transform: transformExpression(parse(w.source))
+  }));
+  
+  // Generate combined code
+  const code = generateChainCode(mainTransform, withTransforms);
+  
+  // Create metadata for error reporting
+  const metadata = {
+    source: mainSrc,
+    message,
+    rootNode: mainTransform.metadata,
+    withExpressions: Object.fromEntries(
+      withTransforms.map(w => [w.name, w.transform.metadata])
+    )
+  };
+  
+  return {
+    fn: createChainFunction(code),
+    metadata
+  };
 }
 ```
 
-### 2. Type-Specific Chains
+## Deliverables
 
-Type-specific chains are now applied at runtime based on value detection, rather than through TypeScript generics. The runtime type detection happens in the factory function created in Phase 1.
+### 1. Enhanced Package Structure
 
-### 3. Extension Methods
+```
+packages/
+├── transform/                   # Complete transformation system
+│   ├── src/
+│   │   ├── transform.ts         # Expression transformation
+│   │   ├── nodes/               # Node-specific transformers
+│   │   │   ├── literals.ts      # Literal transformations
+│   │   │   ├── expressions.ts   # Expression transformations
+│   │   │   ├── statements.ts    # Statement transformations
+│   │   │   └── special.ts       # Special operator transformations
+│   │   ├── chain.ts             # Chain transformation
+│   │   ├── verify.ts            # Runtime verification
+│   │   ├── error.ts             # Error handling and formatting
+│   │   └── context.ts           # Context building
+│   └── package.json
+├── core/                        # Core verification API
+│   ├── src/
+│   │   ├── types.ts             # Core interfaces
+│   │   ├── verify.ts            # Main verification function
+│   │   ├── chain.ts             # Base chain implementation
+│   │   ├── transform-chain.ts   # Transformation-based chain
+│   │   └── chains/              # Type-specific chains
+│   │       ├── string.ts        # String verification
+│   │       ├── array.ts         # Array verification
+│   │       ├── object.ts        # Object verification
+│   │       └── promise.ts       # Promise verification
+│   └── package.json
+└── test-utils/                  # Enhanced testing utilities
+    ├── src/
+    │   ├── transform-helper.ts  # Transformation testing
+    │   ├── chain-helper.ts      # Chain testing
+    │   └── visualization.ts     # Debug visualization
+    └── package.json
+```
 
-**packages/core/src/extensions.ts**:
+### 2. Enhanced Transformation Types
+
 ```typescript
-import { VerifyChain, VerifyExtension } from './types.js';
-
-const extensions: Map<string, VerifyExtension<any>> = new Map();
-
-export function registerExtension<T>(extension: VerifyExtension<T>): void {
-  extensions.set(extension.name, extension);
+interface TransformResult {
+  declarations: any[];
+  reference: any;
+  metadata: ExpressionMetadata;
 }
 
-export function getExtensions(): Map<string, VerifyExtension<any>> {
-  return extensions;
+interface ExpressionMetadata {
+  id: string;
+  type: string;
+  code: string;
+  varName: string;
+  location?: SourceLocation;
+  children: ExpressionMetadata[];
+  evaluationOrder: number;
+  dependencies: string[];
+  
+  // Type-specific metadata
+  operator?: string;          // For binary/logical/unary
+  property?: string;          // For member expressions
+  computed?: boolean;         // For computed properties
+  arguments?: ExpressionMetadata[]; // For call expressions
 }
 
-export function getExtensionsForValue(value: unknown): VerifyExtension<any>[] {
-  const matching: VerifyExtension<any>[] = [];
+interface TransformedChain {
+  fn: () => any;
+  metadata: ChainMetadata;
+}
 
-  for (const extension of extensions.values()) {
-    if (extension.typeGuard && extension.typeGuard(value)) {
-      matching.push(extension);
-    }
+interface ChainMetadata {
+  source: string;
+  message?: string;
+  location?: SourceLocation;
+  rootNode: ExpressionMetadata;
+  withExpressions?: Record<string, ExpressionMetadata>;
+  evaluationOrder: string[];
+}
+```
+
+### 3. Enhanced Chain API
+
+```typescript
+interface VerifyChain<T> {
+  with(name: string, expression: any): VerifyChain<T>;
+  msg(template: string): VerifyChain<T>;
+  context(description: string): VerifyChain<T>;
+  satisfies<R>(predicate: (value: T) => R | ValidationResult): VerifyChain<T>;
+}
+
+interface StringVerifyChain<T extends string> extends VerifyChain<T> {
+  matches(pattern: RegExp): StringVerifyChain<T>;
+  startsWith(prefix: string): StringVerifyChain<T>;
+  endsWith(suffix: string): StringVerifyChain<T>;
+  includes(substring: string): StringVerifyChain<T>;
+  length(len: number): StringVerifyChain<T>;
+}
+
+interface ArrayVerifyChain<T extends any[]> extends VerifyChain<T> {
+  includes(item: any): ArrayVerifyChain<T>;
+  length(len: number): ArrayVerifyChain<T>;
+  contains(predicate: (item: any) => boolean): ArrayVerifyChain<T>;
+  every(predicate: (item: any) => boolean): ArrayVerifyChain<T>;
+  some(predicate: (item: any) => boolean): ArrayVerifyChain<T>;
+}
+
+// Similar interfaces for other specialized chains
+```
+
+## Implementation Details
+
+### 1. Complete Transformation Implementation
+
+```typescript
+// Transform all supported expression types
+export function transformExpression(node: Node): TransformResult {
+  switch (node.type) {
+    case 'Literal':
+      return transformLiteral(node);
+    case 'Identifier':
+      return transformIdentifier(node);
+    case 'BinaryExpression':
+      return transformBinaryExpression(node);
+    case 'MemberExpression':
+      return transformMemberExpression(node);
+    case 'CallExpression':
+      return transformCallExpression(node);
+    case 'ConditionalExpression':
+      return transformConditionalExpression(node);
+    case 'LogicalExpression':
+      return transformLogicalExpression(node);
+    case 'AssignmentExpression':
+      return transformAssignmentExpression(node);
+    case 'UnaryExpression':
+      return transformUnaryExpression(node);
+    case 'ArrayExpression':
+      return transformArrayExpression(node);
+    case 'ObjectExpression':
+      return transformObjectExpression(node);
+    case 'ArrowFunctionExpression':
+      return transformArrowFunctionExpression(node);
+    case 'ChainExpression': // Optional chaining
+      return transformChainExpression(node);
+    default:
+      throw new Error(`Unsupported expression type: ${node.type}`);
   }
+}
 
-  return matching;
+// Handle specific cases like optional chaining
+function transformChainExpression(node: ChainExpressionNode): TransformResult {
+  const expression = transformExpression(node.expression);
+  
+  // Create wrapping conditional to handle nullish values
+  const id = generateUniqueId();
+  const varName = `_expr_opt_${id}`;
+  
+  const nullCheckDecl = createNullCheckDeclaration(
+    varName,
+    expression.reference,
+    createUndefinedLiteral()
+  );
+  
+  return {
+    declarations: [
+      ...expression.declarations,
+      nullCheckDecl
+    ],
+    reference: createIdentifier(varName),
+    metadata: {
+      id,
+      type: 'ChainExpression',
+      code: getSourceFromNode(node),
+      varName,
+      children: [expression.metadata]
+    }
+  };
 }
 ```
 
-## Key Implementation Points
-
-### 1. Method Chaining
-
-All methods return the chain instance (or appropriate chain type) to enable fluent chaining:
+### 2. Chain Integration Implementation
 
 ```typescript
-verify(value)
-  .with('context', contextValue)
-  .satisfies(predicate)
-  .msg('Verification failed: #{context}');
+export function verify(expression: any): VerifyChain<any> {
+  if (!config.enabled) {
+    return new NoOpChain();
+  }
+  
+  // Handle expressions that need transformation
+  if (typeof expression === 'function') {
+    // Use transformation-based chain
+    return new TransformVerifyChain(expression, config);
+  }
+  
+  // Direct values use runtime type detection
+  const value = expression;
+  
+  if (typeof value === 'string') {
+    return new StringVerifyChain<string>(value, config);
+  }
+  
+  if (Array.isArray(value)) {
+    return new ArrayVerifyChain<any[]>(value, config);
+  }
+  
+  if (value instanceof Promise) {
+    return new PromiseVerifyChain<Promise<any>, any>(value, config);
+  }
+  
+  if (value !== null && typeof value === 'object') {
+    return new ObjectVerifyChain<object>(value, config);
+  }
+  
+  return new VerifyChainImpl<any>(value, config);
+}
 ```
 
-### 2. Evaluation Order
-
-The chain evaluates in the following order:
-1. `with()` expressions (in reverse order)
-2. Main `verify()` expression
-3. Any verification methods (`satisfies()`, type-specific methods)
-
-### 3. Error Formatting
-
-Errors include:
-- The main error message
-- Context information
-- Step-by-step evaluation of expressions
-- Context values from `with()` expressions
-
-### 4. Type-Specific Methods
-
-Methods are available based on runtime type detection:
-- String: `matches()`, `startsWith()`, `endsWith()`, `includes()`, `length()`
-- Array: `includes()`, `length()`, `contains()`, `every()`, `some()`
-- Object: `hasProperty()`, `hasProperties()`
-- Promise: `resolves()`, `rejects()`, `eventually()`
-
-## Testing
-
-### Chain Implementation Tests
+### 3. Enhanced Error Formatting
 
 ```typescript
-describe('Chain Implementation', () => {
-  describe('Basic Chaining', () => {
-    it('chains multiple methods', () => {
-      verify('hello')
-        .startsWith('h')
-        .endsWith('o')
-        .length(5)
-        .msg('String validation failed');
+function formatError(results: any, metadata: any): string {
+  const lines = [];
+  
+  // Format error header
+  const message = metadata.message
+    ? interpolateTemplate(metadata.message, results.context)
+    : 'Verification failed';
+  
+  lines.push(`FAILED: ${message}`);
+  
+  if (metadata.location) {
+    lines.push(`Location: ${formatLocation(metadata.location)}`);
+  }
+  
+  // Format main expression
+  lines.push(`\nverify(${metadata.source}):`);
+  
+  // Get evaluation order
+  const evaluationOrder = metadata.evaluationOrder || 
+    Object.keys(results.values).sort((a, b) => {
+      const nodeA = findNodeById(metadata.rootNode, a);
+      const nodeB = findNodeById(metadata.rootNode, b);
+      return (nodeA?.evaluationOrder || 0) - (nodeB?.evaluationOrder || 0);
     });
-
-    it('evaluates with() expressions in correct order', () => {
-      const order: string[] = [];
-
-      verify(true)
-        .with('a', () => { order.push('a'); return 1; })
-        .with('b', () => { order.push('b'); return 2; })
-        .with('c', () => { order.push('c'); return 3; });
-
-      expect(order).toEqual(['c', 'b', 'a']);
-    });
+  
+  // Display in evaluation order
+  evaluationOrder.forEach((nodeId, index) => {
+    const node = findNodeById(metadata.rootNode, nodeId);
+    const value = results.values[nodeId];
+    if (node) {
+      // Mark the final result with a check or x
+      const isResult = node.id === metadata.rootNode.id;
+      const mark = isResult && !value ? ' ✗' : '';
+      lines.push(`${index + 1}. ${node.code} → ${formatValue(value)}${mark}`);
+    }
   });
-
-  describe('Error Formatting', () => {
-    it('includes context in error messages', () => {
-      try {
-        verify(false)
-          .with('user', { name: 'John' })
-          .msg('User #{user.name} verification failed');
-        fail('Should have thrown');
-      } catch (error) {
-        expect(error.message).toContain('User John verification failed');
-      }
+  
+  // Format with expressions
+  if (metadata.withExpressions) {
+    Object.entries(metadata.withExpressions).forEach(([name, withExpr]) => {
+      lines.push(`\nwith("${name}", ${withExpr.source}):`);
+      
+      // Get with expression evaluation order
+      const withEvalOrder = withExpr.evaluationOrder || 
+        Object.keys(results.withValues[name] || {}).sort();
+      
+      // Display in evaluation order
+      withEvalOrder.forEach((nodeId, index) => {
+        const node = findNodeById(withExpr.rootNode, nodeId);
+        const value = results.withValues[name]?.[nodeId];
+        if (node) {
+          lines.push(`${index + 1}. ${node.code} → ${formatValue(value)}`);
+        }
+      });
     });
+  }
+  
+  // Format context
+  if (results.context && Object.keys(results.context).length > 0) {
+    lines.push('\nContext:');
+    Object.entries(results.context).forEach(([key, value]) => {
+      lines.push(`- ${key}: ${formatValue(value)}`);
+    });
+  }
+  
+  return lines.join('\n');
+}
+
+function interpolateTemplate(template: string, context: Record<string, any>): string {
+  return template.replace(/#{([^}]+)}/g, (_, key) => {
+    return String(getPropByPath(context, key));
   });
-});
+}
+
+function getPropByPath(obj: any, path: string): any {
+  const parts = path.split('.');
+  let value = obj;
+  
+  for (const part of parts) {
+    if (value == null) return undefined;
+    value = value[part];
+  }
+  
+  return value;
+}
 ```
 
 ## Success Criteria
 
-1. **Complete Chain Implementation**
-   - All core chain methods working correctly
-   - Type-specific methods functioning with runtime detection
-   - Error formatting producing clear, detailed messages
+### 1. Complete Transformation System
+- Support for all JavaScript expression types
+- Proper handling of complex expressions
+- Special operator support (optional chaining, nullish coalescing)
+- Comprehensive metadata for error reporting
+- Source location tracking
 
-2. **Method Chaining**
-   - All methods properly return chain instances
-   - Methods can be chained in any order
-   - Type-specific methods only available for appropriate types
+### 2. Chain Integration
+- Verification chain API using transformation
+- Proper with() expression handling
+- Message templating with context values
+- Type-specific chains with appropriate methods
+- Zero-cost disable mechanism
 
-3. **Extension Framework**
-   - Extension registration mechanism working
-   - Extensions properly detected based on value type
-   - Extension methods integrated into chain
+### 3. Error Reporting
+- Detailed error messages with step-by-step evaluation
+- Expression tree visualization
+- Source location in error messages
+- Context values in error messages
+- Customizable error formatting
 
-4. **Testing**
-   - Comprehensive test coverage for all chain methods
-   - Type-specific behavior tests
-   - Error formatting validation
-   - Extension integration tests
+### 4. Runtime Type Detection
+- Appropriate chain methods based on runtime type
+- Type-specific validations using transformation
+- Support for extension mechanism
+- Promise handling with transformation
 
-## Dependencies
+### 5. Testing
+- Comprehensive test coverage for all expression types
+- Chain integration testing
+- Error reporting validation
+- Performance benchmarking
 
-This phase builds directly on Phase 1's core foundation:
-- Uses the types and interfaces defined in Phase 1
-- Extends the basic chain structure
-- Implements the runtime type detection strategy
+## Phase 2 Completion Checklist
 
-## Next Steps
-
-After Phase 2, the project will move on to:
-- Phase 3: AST Transformation and Babel Plugin
-- Phase 4: Runtime Implementation and beyond
+- [ ] Support for all expression types in transformation
+- [ ] Source location tracking in transformation
+- [ ] Comprehensive metadata generation
+- [ ] Chain API integration with transformation
+- [ ] with() expression handling in chains
+- [ ] Enhanced error formatting with templates
+- [ ] Runtime type detection with appropriate chains
+- [ ] Type-specific verification methods
+- [ ] Complete documentation
+- [ ] Test coverage for all components

@@ -1,34 +1,14 @@
-// Export core types and interfaces
+// Core types
 export {
-    VerifyChain,
-    ValidationResult,
-    TypedVerifyChain,
-    StringVerifyChain,
-    ArrayVerifyChain,
-    ObjectVerifyChain,
-    PromiseVerifyChain,
     VerifyConfig,
     VerifyFunction,
-    VerifyExtension,
-    ExtendedVerifyChain,
-    VerificationResult,
+    VerifyChain,
+    ValidationResult,
     Formatter,
-    Reporter
+    Reporter,
+    VerificationResult
 } from './types.js';
 
-// Export error classes
-export {
-    VerificationError
-} from './errors.js';
-
-// Export main functionality
-export {
-    createVerify
-} from './verify.js';
-
-// Export registry functions
-export {
-    getVerify,
-    registerVerify,
-    unregisterVerify
-} from './registry.js';
+// Core functionality
+export { createVerify } from './verify.js';
+export { getVerify, registerVerify, unregisterVerify } from './registry.js';

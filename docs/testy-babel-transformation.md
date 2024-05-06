@@ -9,6 +9,7 @@ Key features:
 - Preserves evaluation order and semantics
 - Captures intermediate values for detailed reporting
 - Maintains expression dependencies and relationships
+- Automatically converts all expressions to lazy evaluation
 
 ## Runtime vs. Babel-Transformed Mode
 
@@ -43,6 +44,87 @@ verify(userAge >= minAge)
 // 2. Any chained with() calls
 // 3. Other chained methods like msg()
 ```
+
+### Lazy Expression Transformation
+
+The Babel plugin automatically transforms all expressions passed to `verify()` and `with()` methods to be lazily evaluated, regardless of whether they were originally written as direct expressions or function expressions:
+
+```javascript
+// Original code written by developer
+verify(x > 5);
+verify(user.age >= minAge).with("userAge", user.profile.age);
+
+// Transformed by the Babel plugin
+_testy_verify(() => {
+  // Transform main expression
+  const _expr_bin_1 = x > 5;
+  
+  // Build results object
+  const _results = {
+    result: _expr_bin_1,
+    // ...other metadata
+  };
+  
+  return _results;
+}, metadata);
+
+_testy_verify(() => {
+  // Transform main expression
+  const _expr_left_1 = user.age;
+  const _expr_right_1 = minAge;
+  const _expr_bin_1 = _expr_left_1 >= _expr_right_1;
+  
+  // Transform with expression
+  const _expr_with_1_obj_1 = user;
+  const _expr_with_1_obj_2 = _expr_with_1_obj_1.profile;
+  const _expr_with_1_1 = _expr_with_1_obj_2.age;
+  
+  // Build context
+  const _withContext_1 = {
+    "userAge": _expr_with_1_1
+  };
+  
+  // Build results object
+  const _results = {
+    result: _expr_bin_1,
+    with: _withContext_1,
+    // ...other metadata
+  };
+  
+  return _results;
+}, metadata);
+```
+
+This transformation ensures:
+
+1. **Zero-Cost Disabling**: When verifications are disabled (e.g., in production), none of the expressions are ever evaluated
+2. **Single Evaluation**: Each part of the expression is evaluated exactly once in the correct order
+3. **Side Effect Safety**: Expressions with side effects won't execute when verifications are disabled
+4. **Consistent Behavior**: Both direct expressions and function expressions behave identically
+
+The transformation wraps all expressions in a function that is only called by the runtime verification function (`_testy_verify`) when verifications are enabled. This applies to both the main `verify()` expression and any `with()` expressions in the chain.
+
+For function expressions that were already lazy:
+
+```javascript
+// Original code with already-lazy function
+verify(() => expensiveComputation() > threshold);
+
+// Transformed code preserves the lazy behavior
+_testy_verify(() => {
+  const _expr_fn_1 = () => expensiveComputation() > threshold;
+  const _expr_call_1 = _expr_fn_1();  // Only called during verification
+  
+  const _results = {
+    result: _expr_call_1,
+    // ...other metadata
+  };
+  
+  return _results;
+}, metadata);
+```
+
+This approach guarantees that expressions are never evaluated when verifications are disabled, regardless of how they were originally written.
 
 ### Transform Result Structure
 
@@ -182,6 +264,11 @@ function transformVerifyChain(verifyCall, chainedCalls) {
 5. **Evaluation Order Tracking**:
    - Post-order traversal establishes execution sequence
    - Enables precise error attribution
+
+6. **Lazy Evaluation**:
+   - All expressions are wrapped in functions
+   - Functions are only executed when verifications are enabled
+   - Direct expressions and function expressions are treated consistently
 
 ## Implementation by Node Type
 
@@ -896,8 +983,6 @@ npx @cmdr-dev/testy transform 'dist/**/*.js' --keep-originals
 npx @cmdr-dev/testy transform 'dist/**/*.js' --verbose
 ```
 
-
-
 ## Benefits of Enhanced Model
 
 The tree-based transformation model provides several advantages:
@@ -907,6 +992,7 @@ The tree-based transformation model provides several advantages:
 3. **Complete Expression Graph**: Preserves all relationships for debugging
 4. **Future-Proof**: Can support new visualization formats without retransforming code
 5. **Dependency Tracking**: Makes it easy to understand expression evaluation flow
+6. **Zero-Cost Disabling**: Ensures expressions never execute when verification is disabled
 
 ### Example: Multiple Reporting Formats
 
@@ -957,6 +1043,8 @@ function traceErrorPath(metadata, errorNodeId) {
 
 4. **Tree Structure**: The complete tree is only built during transformation, not at runtime.
 
+5. **Zero-Cost Disabling**: When verifications are disabled, expressions are never evaluated.
+
 ## Error Reporting
 
 When a verification fails, the runtime function uses the comprehensive metadata to generate detailed error reports that include all expressions:
@@ -1005,11 +1093,13 @@ The enhanced transformation approach provides a comprehensive solution for Testy
 3. **Building Context**: Creates a context object from `with()` values for use in the main expression
 4. **Detailed Reporting**: Provides step-by-step evaluation traces for all expressions
 5. **Error Attribution**: Pinpoints exactly where errors occur in the expression chain
+6. **Zero-Cost Disabling**: Automatically transforms all expressions to be lazily evaluated
 
 Key benefits:
 - **Decomposition of Complex Expressions**: `with()` allows breaking down large expressions into named parts
 - **Comprehensive Debugging**: All sub-expressions are traced and reported
 - **Flexible Architecture**: Supports future extensions like additional chain methods
 - **Accurate Error Location**: Identifies which expression (main or with) caused failures
+- **Production Safety**: Ensures expressions with side effects don't execute when disabled
 
 This transformation strategy ensures that Testy provides developers with the most detailed and helpful error reporting possible, making it easier to understand and fix verification failures in complex codebases.

@@ -1,23 +1,22 @@
-import {
-    VerifyConfig, VerifyFunction, TypedVerifyChain
-} from './types.js';
-import { NoOpChain, asTypedVerifyChain } from './no-op-chain.js';
+import { VerifyConfig, VerifyFunction, VerifyChain } from './types.js';
+import { NoOpChain } from './no-op-chain.js';
 import { createChain } from './chain.js';
 
 /**
- * Creates a verify function with the given configuration.
- * The returned function can be used to create verification chains.
+ * Create a verify function with the given configuration
  */
 export function createVerify(config: VerifyConfig): VerifyFunction {
-    return function verify<T>(expression: T | (() => T)): TypedVerifyChain<T> {
+    return (expression: any): VerifyChain<any> => {
         if (!config.enabled) {
-            return asTypedVerifyChain(new NoOpChain<T>());
+            return new NoOpChain();
         }
 
-        const value = typeof expression === 'function' ? (expression as () => T)() : expression;
-        const isFalsy = value === undefined || value === null || value === false;
+        // Handle function inputs by evaluating them
+        const result = typeof expression === 'function'
+            ? expression()
+            : expression;
 
-        // Create a chain that will throw on first verification attempt if value is falsy
-        return createChain(value, config, {}, isFalsy);
+        // Create chain with evaluated result and config
+        return createChain(result, config);
     };
 }

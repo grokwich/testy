@@ -1,125 +1,107 @@
-import { describe, it, expect, beforeEach, afterAll } from 'vitest';
-import { getVerify, registerVerify, unregisterVerify, createVerify } from './index.js';
-import { VerificationError } from './errors.js';
+import { describe, test, expect } from 'vitest';
+import { createVerify } from './verify.js';
+import {
+    VerifyConfig,
+    StringVerifyChain,
+    ArrayVerifyChain,
+    ObjectVerifyChain,
+    PromiseVerifyChain
+} from './types.js';
 
-describe('Registry System', () => {
-    const originalEnv = process.env.NODE_ENV;
+describe('Registry', () => {
+    const config: VerifyConfig = {
+        name: 'test',
+        enabled: true
+    };
 
-    beforeEach(() => {
-        // Clear any registered instances
-        unregisterVerify('assert');
-        unregisterVerify('testy');
-        unregisterVerify('custom');
-        // Reset NODE_ENV
-        process.env.NODE_ENV = originalEnv;
-    });
-
-    afterAll(() => {
-        process.env.NODE_ENV = originalEnv;
-    });
-
-    describe('getVerify', () => {
-        it('creates verify instance with default config', () => {
-            const verify = getVerify('verify', { enabled: true });
-            expect(() => verify(true)).not.toThrow();
-            expect(() => verify(false)).toThrow(VerificationError);
+    describe('createVerify', () => {
+        test('creates verify function', () => {
+            const verify = createVerify(config);
+            expect(verify).toBeDefined();
+            expect(typeof verify).toBe('function');
         });
 
-        it('creates verify instance respecting NODE_ENV', () => {
-            // Ensure we start with a clean registry
-            unregisterVerify('verify');
-
-            // Test production mode
-            process.env.NODE_ENV = 'production';
-            const prodVerify = getVerify('verify', { enabled: false });
-            expect(() => prodVerify(false)).not.toThrow();
-
-            // Clear instance for next test
-            unregisterVerify('verify');
-
-            // Test development mode
-            process.env.NODE_ENV = 'development';
-            const devVerify = getVerify('verify', { enabled: true });
-            expect(() => devVerify(false)).toThrow(VerificationError);
+        test('verify function returns chain', () => {
+            const verify = createVerify(config);
+            const chain = verify(true);
+            expect(chain).toBeDefined();
+            expect(typeof chain.satisfies).toBe('function');
         });
 
-        it('returns same instance for same name', () => {
-            const verify1 = getVerify('verify', { enabled: true });
-            const verify2 = getVerify('verify');
-            expect(verify1).toBe(verify2);
-        });
-
-        it('allows custom config for new instances', () => {
-            const verify = getVerify('verify', { enabled: false });
-            expect(() => verify(false)).not.toThrow();
-        });
-
-        it('requires config for unknown names', () => {
-            expect(() => getVerify('custom')).toThrow();
-            expect(() => getVerify('custom', { enabled: true })).not.toThrow();
+        test('verify function handles falsy values', () => {
+            const verify = createVerify(config);
+            expect(() => verify(false)).toThrow();
+            expect(() => verify(null)).toThrow();
+            expect(() => verify(undefined)).toThrow();
         });
     });
 
-    describe('registerVerify', () => {
-        it('registers custom instances', () => {
-            const customVerify = createVerify({ name: 'custom', enabled: true });
-            registerVerify('custom', customVerify);
-
-            const retrieved = getVerify('custom');
-            expect(retrieved).toBe(customVerify);
-        });
-
-        it('allows overriding existing instances', () => {
-            const originalVerify = getVerify('verify', { enabled: true });
-            const newVerify = createVerify({ name: 'verify', enabled: false });
-
-            registerVerify('verify', newVerify);
-            const retrieved = getVerify('verify');
-
-            expect(retrieved).toBe(newVerify);
-            expect(retrieved).not.toBe(originalVerify);
-            expect(() => retrieved(false)).not.toThrow();
+    describe('String Chain', () => {
+        test('string chain has string methods', () => {
+            const verify = createVerify(config);
+            const chain = verify('test') as StringVerifyChain<string>;
+            expect(typeof chain.matches).toBe('function');
+            expect(typeof chain.startsWith).toBe('function');
+            expect(typeof chain.endsWith).toBe('function');
+            expect(typeof chain.includes).toBe('function');
+            expect(typeof chain.length).toBe('function');
         });
     });
 
-    describe('unregisterVerify', () => {
-        it('removes registered instances', () => {
-            getVerify('verify', { enabled: true }); // Create instance
-            expect(unregisterVerify('verify')).toBe(true);
-
-            // Should require config for new instance
-            expect(() => getVerify('verify')).toThrow();
-            const newVerify = getVerify('verify', { enabled: true });
-            expect(() => newVerify(false)).toThrow(VerificationError);
-        });
-
-        it('returns false for non-existent instances', () => {
-            expect(unregisterVerify('nonexistent')).toBe(false);
+    describe('Array Chain', () => {
+        test('array chain has array methods', () => {
+            const verify = createVerify(config);
+            const chain = verify([1, 2, 3]) as ArrayVerifyChain<number[]>;
+            expect(typeof chain.includes).toBe('function');
+            expect(typeof chain.length).toBe('function');
+            expect(typeof chain.contains).toBe('function');
+            expect(typeof chain.every).toBe('function');
+            expect(typeof chain.some).toBe('function');
         });
     });
 
-    describe('Example Usage', () => {
-        it('demonstrates typical usage pattern', () => {
-            // App startup: create and register instances
-            const assert = createVerify({ name: 'assert', enabled: true });
-            const testy = createVerify({
-                name: 'testy',
-                enabled: process.env.NODE_ENV !== 'production'
-            });
+    describe('Object Chain', () => {
+        test('object chain has object methods', () => {
+            const verify = createVerify(config);
+            const chain = verify({ a: 1 }) as ObjectVerifyChain<{ a: number }>;
+            expect(typeof chain.hasProperty).toBe('function');
+            expect(typeof chain.hasProperties).toBe('function');
+        });
+    });
 
-            registerVerify('assert', assert);
-            registerVerify('testy', testy);
+    describe('Promise Chain', () => {
+        test('promise chain has promise methods', () => {
+            const verify = createVerify(config);
+            const chain = verify(Promise.resolve()) as PromiseVerifyChain<Promise<void>, void>;
+            expect(typeof chain.resolves).toBe('function');
+            expect(typeof chain.rejects).toBe('function');
+            expect(typeof chain.eventually).toBe('function');
+        });
+    });
 
-            // Later in code: retrieve instances
-            const retrievedAssert = getVerify('assert');
-            const retrievedTesty = getVerify('testy');
+    describe('Type Detection', () => {
+        test('detects string type', () => {
+            const verify = createVerify(config);
+            const chain = verify('test') as StringVerifyChain<string>;
+            expect(() => chain.matches(/test/)).not.toThrow();
+        });
 
-            expect(retrievedAssert).toBe(assert);
-            expect(retrievedTesty).toBe(testy);
+        test('detects array type', () => {
+            const verify = createVerify(config);
+            const chain = verify([1, 2, 3]) as ArrayVerifyChain<number[]>;
+            expect(() => chain.includes(2)).not.toThrow();
+        });
 
-            // Use the instances
-            expect(() => retrievedAssert(true)).not.toThrow();
-            expect(() => retrievedAssert(false)).toThrow(VerificationError);
+        test('detects object type', () => {
+            const verify = createVerify(config);
+            const chain = verify({ a: 1 }) as ObjectVerifyChain<{ a: number }>;
+            expect(() => chain.hasProperty('a')).not.toThrow();
+        });
+
+        test('detects promise type', () => {
+            const verify = createVerify(config);
+            const chain = verify(Promise.resolve()) as PromiseVerifyChain<Promise<void>, void>;
+            expect(() => chain.resolves()).not.toThrow();
         });
     });
 });

@@ -1,21 +1,10 @@
 If you are missing, or lacking in context, then please refer to the design docs for technical guidance and clearification.
 
-1. 
-/Users/marko/cmdr/git/cmdr-dev-testy/docs/testy-architecture.md
+All the spec docs are located here...
 
-2. 
-/Users/marko/cmdr/git/cmdr-dev-testy/docs/testy-developer-guide.md
+/Users/marko/cmdr/git/cmdr-dev-testy/docs/testy-*.md
 
-3. 
-/Users/marko/cmdr/git/cmdr-dev-testy/docs/testy-extending.md
-
-4.
-/Users/marko/cmdr/git/cmdr-dev-testy/docs/testy-babel-transformation.md
-
-5.
-/Users/marko/cmdr/git/cmdr-dev-testy/docs/testy-transform-testing.md
-
-After reading these design docs, then read the Development Plan.
+After reading these design docs, then review the Development Plan again.
 
 If you not certain, please ask and confirm that step of the Plan we are working on.
 

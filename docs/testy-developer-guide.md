@@ -128,6 +128,37 @@ verify(value > 0)
 4. **Validation methods**: Type-specific methods and `satisfies()` come last
 5. **No interleaving**: Methods must appear in the specified order
 
+## Lazy Evaluation
+
+All expressions in Testy are automatically transformed to be lazily evaluated, regardless of whether they're written as direct expressions or function expressions:
+
+```typescript
+// These are functionally equivalent after transformation:
+verify(x > 5);
+verify(() => x > 5);
+```
+
+The transformation system converts all direct expressions to lazy functions during the build step. This ensures:
+
+1. **Expressions are never evaluated when verifications are disabled**
+2. **Expensive computations only run when needed**
+3. **Side effects in expressions won't execute in production**
+4. **Consistent behavior regardless of how expressions are written**
+
+This applies to both the main `verify()` expression and any `with()` expressions:
+
+```typescript
+// Original code
+testy(longRunningExpression() === true)
+  .with("value", anotherExpensiveCalculation());
+
+// After transformation (conceptually)
+testy(() => longRunningExpression() === true)
+  .with("value", () => anotherExpensiveCalculation());
+```
+
+If `testy()` is disabled (e.g., in production), neither `longRunningExpression()` nor `anotherExpensiveCalculation()` will be executed. This provides safe and efficient verification behavior.
+
 ## Instance Management and Configuration
 
 Testy provides flexible ways to create and manage verification instances:
@@ -407,7 +438,7 @@ testy(() => computeExpensiveValue() > threshold)
   .msg('Value exceeds threshold');
 ```
 
-The function is only evaluated when verifications are enabled.
+Remember that all expressions are automatically transformed to be lazily evaluated. This means that even direct expressions like `testy(computeExpensiveValue() > threshold)` won't execute the expensive computation when verifications are disabled.
 
 ## Error Reporting Format
 
@@ -459,7 +490,7 @@ Context:
 
 Several strategies to ensure optimal performance:
 
-1. **Lazy Evaluation**: Only compute expensive expressions when necessary
+1. **Lazy Evaluation**: All expressions are automatically transformed to lazy functions
 2. **Selective Instrumentation**: Apply transformations only to verification expressions
 3. **Tree Shaking**: Design for proper dead code elimination in production builds
 4. **Conditional Compilation**: Support for disabling verifications in production

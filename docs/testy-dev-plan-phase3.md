@@ -1,66 +1,42 @@
-# Testy Development Plan - Phase 3: AST Transformation and Babel Plugin
+# Testy Development Plan - Phase 3 (Revised): Babel Plugin and Extensions
 
 ## Overview
 
-Phase 3 focuses on implementing the AST transformation system that powers Testy's detailed error reporting capabilities. This includes creating the Babel plugin that transforms verification expressions to capture intermediate values.
+Phase 3 builds on the complete transformation system and chain API from Phases 1 and 2 to add automated transformation via a Babel plugin, advanced extension mechanisms, and integration with build tools. This phase focuses on making Testy easy to adopt in various environments without manual transformation.
 
 ## Timeline
 
-Weeks 4-6
+Weeks 7-9
 
 ## Key Objectives
 
-1. **Babel Plugin Development**: Create the core Babel plugin that transforms verify() calls
-2. **AST Transformation Logic**: Implement recursive expression transformation
-3. **Chain Detection**: Detect and transform verify().with().msg() chains
-4. **Metadata Generation**: Generate comprehensive metadata for error reporting
+1. **Babel Plugin**: Create a Babel plugin for automatic transformation of verify expressions.
 
-## Implementation Details
+2. **Extension Framework**: Build a comprehensive extension system for custom verification types.
 
-### 1. Babel Plugin Package Setup
+3. **Build Tool Integration**: Ensure seamless integration with various build systems.
 
-```bash
-mkdir -p packages/babel-plugin/src
-cd packages/babel-plugin
-pnpm init
-```
+4. **CLI Tool**: Implement a command-line interface for transformation and setup.
 
-**packages/babel-plugin/package.json**:
-```json
-{
-  "name": "@cmdr-dev/testy-babel-plugin",
-  "version": "0.0.1",
-  "type": "module",
-  "main": "./dist/index.js",
-  "types": "./dist/index.d.ts",
-  "scripts": {
-    "build": "tsc -b",
-    "test": "vitest",
-    "clean": "rm -rf dist"
-  },
-  "dependencies": {
-    "@babel/core": "^7.0.0",
-    "@babel/types": "^7.0.0"
-  },
-  "devDependencies": {
-    "typescript": "^5.0.0",
-    "vitest": "^0.34.0"
-  }
-}
-```
+5. **Performance Optimization**: Optimize transformation and runtime performance.
 
-### 2. Plugin Implementation
+## Implementation Approach
 
-**packages/babel-plugin/src/index.ts**:
+### 1. Babel Plugin Development
+
+- Implement a Babel plugin to detect and transform verify expressions
+- Support automatic transformation of verify chains
+- Preserve source maps for debugging
+- Handle all expression types consistently
+- Support configuration options for customization
+
 ```typescript
-import type { NodePath, PluginObj } from '@babel/core';
-import type { CallExpression } from '@babel/types';
-import { transformExpression } from './transform.js';
-import { isVerifyFunction, detectVerifyChain } from './utils.js';
+import { PluginObj, NodePath } from '@babel/core';
+import { CallExpression } from '@babel/types';
+import { transformExpression } from './transform';
+import { isVerifyFunction, detectVerifyChain } from './utils';
 
-export default function testyBabelPlugin(babel: any): PluginObj {
-  const { types: t } = babel;
-
+export default function testyBabelPlugin(): PluginObj {
   return {
     visitor: {
       CallExpression(path: NodePath<CallExpression>) {
@@ -68,11 +44,11 @@ export default function testyBabelPlugin(babel: any): PluginObj {
         if (isVerifyFunction(path.node.callee)) {
           // Detect if it's part of a chain (verify().with().msg())
           const chain = detectVerifyChain(path);
-
+          
           if (chain) {
-            transformVerifyChain(chain, t);
+            transformVerifyChain(chain);
           } else {
-            transformSingleVerify(path, t);
+            transformSingleVerify(path);
           }
         }
       }
@@ -80,571 +56,911 @@ export default function testyBabelPlugin(babel: any): PluginObj {
   };
 }
 
-function transformSingleVerify(path: NodePath<CallExpression>, t: any) {
+function transformSingleVerify(path: NodePath<CallExpression>) {
   const expr = path.node.arguments[0];
-
+  
   // Transform the expression
-  const result = transformExpression(expr, t);
-
+  const result = transformExpression(expr);
+  
   // Create function that returns results
-  const resultsFn = t.arrowFunctionExpression(
-    [],
-    t.blockStatement([
-      ...result.declarations,
-      createResultsObject(result, t),
-      t.returnStatement(t.identifier("_results"))
-    ])
+  const resultsFn = createArrowFunction(
+    result.declarations,
+    createReturnStatement(createResultsObject(result))
   );
-
+  
   // Create metadata object
-  const metadata = createMetadata(expr, result, t);
-
+  const metadata = createMetadata(expr, result);
+  
   // Replace with instrumented call
   path.replaceWith(
-    t.callExpression(
-      t.identifier("_testy_verify"),
+    createCallExpression(
+      createIdentifier('_testy_verify'),
       [resultsFn, metadata]
     )
   );
 }
 
-function transformVerifyChain(chain: ChainInfo, t: any) {
+function transformVerifyChain(chain) {
   const { verifyCall, withCalls, msgCall } = chain;
-
+  
   // Transform main verify expression
   const mainExpr = verifyCall.arguments[0];
-  const mainResult = transformExpression(mainExpr, t);
-
+  const mainResult = transformExpression(mainExpr);
+  
   // Transform with expressions
   const withResults = withCalls.map(call => ({
     name: call.arguments[0].value,
-    transform: transformExpression(call.arguments[1], t)
+    transform: transformExpression(call.arguments[1])
   }));
-
+  
   // Create combined evaluation function
   const evaluationFn = createChainEvaluationFunction(
     mainResult,
-    withResults,
-    t
+    withResults
   );
-
+  
   // Create comprehensive metadata
   const metadata = createChainMetadata(
     mainExpr,
     mainResult,
     withResults,
-    msgCall,
-    t
+    msgCall
   );
-
+  
   // Replace entire chain with instrumented call
   chain.rootPath.replaceWith(
-    t.callExpression(
-      t.identifier("_testy_verify"),
+    createCallExpression(
+      createIdentifier('_testy_verify'),
       [evaluationFn, metadata]
     )
   );
 }
 ```
 
-### 3. Transform Implementation
+### 2. Extension Framework
 
-**packages/babel-plugin/src/transform.ts**:
+- Create a flexible extension system for custom verification types
+- Implement extension registration mechanism
+- Support runtime type detection for extensions
+- Allow composition of extensions
+- Provide TypeScript type definitions for extensions
+
 ```typescript
-import type { Node } from '@babel/types';
-import { generateUniqueId, getSourceFromNode } from './utils.js';
-
-export interface TransformResult {
-  declarations: any[];
-  reference: any;
-  meta: TransformMeta;
+export interface VerifyExtension<T> {
+  name: string;
+  typeGuard: (value: unknown) => value is T;
+  methods: Record<string, (...args: any[]) => any>;
 }
 
-export interface TransformMeta {
-  id: string;
-  code: string;
-  varName: string;
-  type: string;
-  children?: TransformMeta[];
-  operator?: string;
-  property?: string;
+const extensions = new Map<string, VerifyExtension<any>>();
+
+export function registerExtension<T>(extension: VerifyExtension<T>): void {
+  extensions.set(extension.name, extension);
 }
 
-export function transformExpression(
-  node: Node,
-  t: any,
-  prefix = "_expr"
-): TransformResult {
-  switch (node.type) {
-    case 'NumericLiteral':
-    case 'StringLiteral':
-    case 'BooleanLiteral': {
-      const literalId = generateUniqueId();
-      const varName = `${prefix}_${literalId}`;
+export function getExtensionsForValue(value: unknown): Array<VerifyExtension<any>> {
+  return Array.from(extensions.values()).filter(ext => ext.typeGuard(value));
+}
 
+export function enhanceChainWithExtensions<T>(chain: VerifyChain<T>, value: T): VerifyChain<T> {
+  const matchingExtensions = getExtensionsForValue(value);
+  
+  for (const extension of matchingExtensions) {
+    for (const [methodName, method] of Object.entries(extension.methods)) {
+      if (!(methodName in chain)) {
+        Object.defineProperty(chain, methodName, {
+          value: function(...args: any[]) {
+            return method.apply(chain, [value, ...args]);
+          },
+          configurable: true,
+          enumerable: true
+        });
+      }
+    }
+  }
+  
+  return chain;
+}
+```
+
+### 3. Build Tool Integration
+
+- Create integrations for common build tools:
+  - Webpack loader
+  - Rollup plugin
+  - ESBuild plugin
+  - TypeScript compiler plugin
+- Support configuration options for each build tool
+- Ensure source map preservation
+- Handle production builds appropriately
+
+```typescript
+// Webpack loader
+export default function testyWebpackLoader(source: string): string {
+  // Get loader options
+  const options = this.getOptions();
+  
+  // Skip in production mode if configured
+  if (options.disableInProduction && process.env.NODE_ENV === 'production') {
+    return source;
+  }
+  
+  // Transform the code
+  const result = transform(source, {
+    filename: this.resourcePath,
+    sourceMaps: this.sourceMap,
+    ...options
+  });
+  
+  // Handle source maps
+  if (this.sourceMap && result.map) {
+    this.callback(null, result.code, result.map);
+    return;
+  }
+  
+  return result.code;
+}
+
+// Rollup plugin
+export function testyRollupPlugin(options = {}): Plugin {
+  return {
+    name: 'testy-transform',
+    
+    transform(code, id) {
+      // Skip in production mode if configured
+      if (options.disableInProduction && process.env.NODE_ENV === 'production') {
+        return null;
+      }
+      
+      // Skip non-JS/TS files
+      if (!id.match(/\.(js|jsx|ts|tsx)$/)) {
+        return null;
+      }
+      
+      // Transform the code
+      const result = transform(code, {
+        filename: id,
+        sourceMaps: true,
+        ...options
+      });
+      
       return {
-        declarations: [
-          t.variableDeclaration("const", [
-            t.variableDeclarator(
-              t.identifier(varName),
-              node
-            )
-          ])
-        ],
-        reference: t.identifier(varName),
-        meta: {
-          id: literalId,
-          code: getSourceFromNode(node),
-          varName,
-          type: node.type
-        }
+        code: result.code,
+        map: result.map
       };
     }
+  };
+}
+```
 
-    case 'Identifier': {
-      const identifierId = generateUniqueId();
-      const varName = `${prefix}_${identifierId}`;
+### 4. CLI Tool Implementation
 
-      return {
-        declarations: [
-          t.variableDeclaration("const", [
-            t.variableDeclarator(
-              t.identifier(varName),
-              node
-            )
-          ])
-        ],
-        reference: t.identifier(varName),
-        meta: {
-          id: identifierId,
-          code: getSourceFromNode(node),
-          varName,
-          type: 'Identifier'
+- Create a command-line interface for transformation and setup
+- Support transforming JavaScript files without a build step
+- Provide project initialization commands
+- Handle configuration management
+- Support various output formats
+
+```typescript
+import { Command } from 'commander';
+import { transform } from './transform';
+import { glob } from 'glob';
+import { readFileSync, writeFileSync, mkdirSync } from 'fs';
+import { dirname, join, relative } from 'path';
+
+const program = new Command();
+
+program
+  .name('testy')
+  .description('CLI for the Testy assertion library')
+  .version('1.0.0');
+
+program
+  .command('transform')
+  .description('Transform JavaScript files')
+  .argument('<pattern>', 'Glob pattern for files to transform')
+  .option('-o, --out-dir <dir>', 'Output directory')
+  .option('--source-maps', 'Generate source maps', true)
+  .option('--keep-original', 'Keep original files')
+  .action(async (pattern, options) => {
+    const files = await glob(pattern);
+    
+    console.log(`Found ${files.length} files to transform`);
+    
+    for (const file of files) {
+      try {
+        const source = readFileSync(file, 'utf8');
+        
+        const result = transform(source, {
+          filename: file,
+          sourceMaps: options.sourceMaps
+        });
+        
+        const outputFile = options.outDir
+          ? join(options.outDir, relative(process.cwd(), file))
+          : file;
+        
+        if (options.outDir) {
+          mkdirSync(dirname(outputFile), { recursive: true });
         }
-      };
-    }
-
-    case 'BinaryExpression': {
-      const left = transformExpression(node.left, t, `${prefix}_left`);
-      const right = transformExpression(node.right, t, `${prefix}_right`);
-
-      const binaryId = generateUniqueId();
-      const binaryVarName = `${prefix}_${binaryId}`;
-
-      const binaryDecl = t.variableDeclaration("const", [
-        t.variableDeclarator(
-          t.identifier(binaryVarName),
-          t.binaryExpression(
-            node.operator,
-            left.reference,
-            right.reference
-          )
-        )
-      ]);
-
-      return {
-        declarations: [
-          ...left.declarations,
-          ...right.declarations,
-          binaryDecl
-        ],
-        reference: t.identifier(binaryVarName),
-        meta: {
-          id: binaryId,
-          code: getSourceFromNode(node),
-          varName: binaryVarName,
-          type: 'BinaryExpression',
-          operator: node.operator,
-          children: [left.meta, right.meta]
+        
+        writeFileSync(
+          options.outDir || options.keepOriginal ? outputFile : file,
+          result.code
+        );
+        
+        if (options.sourceMaps && result.map) {
+          writeFileSync(`${outputFile}.map`, JSON.stringify(result.map));
         }
-      };
+        
+        console.log(`Transformed: ${file}`);
+      } catch (error) {
+        console.error(`Error transforming ${file}:`, error);
+      }
     }
+  });
 
-    case 'MemberExpression': {
-      const object = transformExpression(node.object, t, `${prefix}_obj`);
+program
+  .command('init')
+  .description('Initialize Testy in your project')
+  .option('--typescript', 'Setup for TypeScript')
+  .option('--babel', 'Add Babel configuration')
+  .option('--webpack', 'Add Webpack configuration')
+  .action((options) => {
+    console.log('Initializing Testy in your project');
+    
+    // Add dependencies to package.json
+    // Create configuration files
+    // Set up build scripts
+  });
 
-      const memberId = generateUniqueId();
-      const memberVarName = `${prefix}_${memberId}`;
+program.parse();
+```
 
-      const memberDecl = t.variableDeclaration("const", [
-        t.variableDeclarator(
-          t.identifier(memberVarName),
-          t.memberExpression(
-            object.reference,
-            node.property,
-            node.computed
-          )
-        )
-      ]);
+### 5. Performance Optimization
 
-      return {
-        declarations: [
-          ...object.declarations,
-          memberDecl
-        ],
-        reference: t.identifier(memberVarName),
-        meta: {
-          id: memberId,
-          code: getSourceFromNode(node),
-          varName: memberVarName,
-          type: 'MemberExpression',
-          property: node.property.name || node.property.value,
-          children: [object.meta]
-        }
-      };
+- Optimize transformation process for better performance:
+  - Caching transformed expressions
+  - Incremental transformation for watch mode
+  - Minimal runtime overhead
+  - Tree-shaking friendly exports
+- Implement smart error formatting that only runs on failure
+- Optimize extension system for runtime performance
+
+```typescript
+// Transformation cache
+const transformCache = new Map<string, TransformResult>();
+
+export function transformExpression(node: Node, options: TransformOptions = {}): TransformResult {
+  // Generate cache key
+  const cacheKey = generateCacheKey(node, options);
+  
+  // Check cache first
+  if (options.cache !== false && transformCache.has(cacheKey)) {
+    return transformCache.get(cacheKey)!;
+  }
+  
+  // Perform transformation
+  const result = doTransformExpression(node, options);
+  
+  // Cache result
+  if (options.cache !== false) {
+    transformCache.set(cacheKey, result);
+  }
+  
+  return result;
+}
+
+// Optimized error formatting that only processes on failure
+function _testy_verify(fn: () => any, metadata: any): void {
+  try {
+    const results = fn();
+    
+    if (!results.result) {
+      // Only format error on failure
+      const errorMessage = formatError(results, metadata);
+      
+      throw new VerificationError({
+        metadata,
+        values: results,
+        message: errorMessage
+      });
     }
-
-    case 'CallExpression': {
-      const callee = transformExpression(node.callee, t, `${prefix}_callee`);
-      const args = node.arguments.map((arg, index) =>
-        transformExpression(arg, t, `${prefix}_arg${index}`)
-      );
-
-      const callId = generateUniqueId();
-      const callVarName = `${prefix}_${callId}`;
-
-      const callDecl = t.variableDeclaration("const", [
-        t.variableDeclarator(
-          t.identifier(callVarName),
-          t.callExpression(
-            callee.reference,
-            args.map(a => a.reference)
-          )
-        )
-      ]);
-
-      return {
-        declarations: [
-          ...callee.declarations,
-          ...args.flatMap(a => a.declarations),
-          callDecl
-        ],
-        reference: t.identifier(callVarName),
-        meta: {
-          id: callId,
-          code: getSourceFromNode(node),
-          varName: callVarName,
-          type: 'CallExpression',
-          children: [callee.meta, ...args.map(a => a.meta)]
-        }
-      };
-    }
-
-    // Add more node types as needed...
-
-    default:
-      throw new Error(`Unsupported node type: ${node.type}`);
+  } catch (error) {
+    // Handle and enhance errors
+    throw enhanceError(error, metadata);
   }
 }
 ```
 
-### 4. Chain Detection and Utilities
+## Deliverables
 
-**packages/babel-plugin/src/utils.ts**:
+### 1. Enhanced Package Structure
+
+```
+packages/
+├── babel-plugin/               # Babel plugin for transformation
+│   ├── src/
+│   │   ├── index.ts            # Plugin entry point
+│   │   ├── utils.ts            # Utility functions
+│   │   └── metadata.ts         # Metadata generation
+│   └── package.json
+├── transform/                  # Core transformation system
+│   ├── src/
+│   │   ├── transform.ts        # Expression transformation
+│   │   ├── verify.ts           # Runtime verification
+│   │   └── error.ts            # Error handling
+│   └── package.json
+├── extensions/                 # Extension framework
+│   ├── src/
+│   │   ├── core.ts             # Extension core
+│   │   ├── registry.ts         # Extension registry
+│   │   └── builtin/            # Built-in extensions
+│   │       ├── date.ts         # Date verification
+│   │       ├── number.ts       # Number verification
+│   │       └── regex.ts        # RegExp verification
+│   └── package.json
+├── cli/                        # Command-line interface
+│   ├── src/
+│   │   ├── index.ts            # CLI entry point
+│   │   ├── commands/           # CLI commands
+│   │   │   ├── transform.ts    # Transform command
+│   │   │   └── init.ts         # Init command
+│   │   └── templates/          # Project templates
+│   └── package.json
+├── build-tools/                # Build tool integrations
+│   ├── src/
+│   │   ├── webpack.ts          # Webpack loader
+│   │   ├── rollup.ts           # Rollup plugin
+│   │   ├── esbuild.ts          # ESBuild plugin
+│   │   └── typescript.ts       # TypeScript plugin
+│   └── package.json
+└── testy/                      # Main package
+    ├── src/
+    │   └── index.ts            # Main entry point
+    └── package.json
+```
+
+### 2. Babel Plugin Interface
+
 ```typescript
-import type { Node, CallExpression } from '@babel/types';
-import type { NodePath } from '@babel/core';
-
-let idCounter = 0;
-
-export function generateUniqueId(): string {
-  return `${++idCounter}`;
+interface BabelPluginOptions {
+  // Disable in production builds
+  disableInProduction?: boolean;
+  
+  // Custom runtime function name
+  runtimeName?: string;
+  
+  // Verification names to transform
+  verifyNames?: string[];
+  
+  // Source map options
+  sourceMaps?: boolean;
+  
+  // Cache options
+  cache?: boolean;
 }
 
-export function getSourceFromNode(node: Node): string {
-  // Implementation to extract source code from node
-  // This might use the node's loc property or source map
-  return ''; // Placeholder
+// Usage in Babel config
+/*
+module.exports = {
+  plugins: [
+    ['@cmdr-dev/testy-babel-plugin', {
+      disableInProduction: true,
+      verifyNames: ['verify', 'assert', 'expect']
+    }]
+  ]
+}
+*/
+```
+
+### 3. Extension System Interface
+
+```typescript
+export interface VerifyExtension<T> {
+  // Unique extension name
+  name: string;
+  
+  // Type guard function for runtime type detection
+  typeGuard: (value: unknown) => value is T;
+  
+  // Extension methods
+  methods: Record<string, (this: VerifyChain<T>, ...args: any[]) => VerifyChain<T>>;
 }
 
-export function isVerifyFunction(node: Node): boolean {
-  if (node.type === 'Identifier') {
-    return ['verify', 'assert', 'expect', 'testy'].includes(node.name);
+// Extension registration API
+export function registerExtension<T>(extension: VerifyExtension<T>): void;
+export function unregisterExtension(name: string): void;
+export function getExtension(name: string): VerifyExtension<any> | undefined;
+export function getExtensionsForValue(value: unknown): VerifyExtension<any>[];
+
+// Type augmentation for TypeScript
+declare module '@cmdr-dev/testy' {
+  interface TypedVerifyChain<T> {
+    // Use conditional types to add extension methods
+    T extends Date ? DateVerifyChain<T> :
+    T extends RegExp ? RegExpVerifyChain<T> :
+    VerifyChain<T>;
+  }
+}
+
+// Example extension
+const dateExtension: VerifyExtension<Date> = {
+  name: 'date',
+  typeGuard: (value): value is Date => value instanceof Date,
+  methods: {
+    isBefore(this: VerifyChain<Date>, date: Date): VerifyChain<Date> {
+      return this.satisfies(value => value < date);
+    },
+    isAfter(this: VerifyChain<Date>, date: Date): VerifyChain<Date> {
+      return this.satisfies(value => value > date);
+    }
+  }
+};
+```
+
+### 4. CLI Interface
+
+```
+Usage: testy [options] [command]
+
+CLI for the Testy assertion library
+
+Options:
+  -V, --version                output the version number
+  -h, --help                   display help for command
+
+Commands:
+  transform [options] <pattern>  Transform JavaScript files
+  init [options]               Initialize Testy in your project
+  help [command]               display help for command
+
+transform options:
+  -o, --out-dir <dir>         Output directory
+  --source-maps               Generate source maps (default: true)
+  --keep-original             Keep original files
+
+init options:
+  --typescript                Setup for TypeScript
+  --babel                     Add Babel configuration
+  --webpack                   Add Webpack configuration
+```
+
+## Implementation Details
+
+### 1. Babel Plugin Implementation
+
+```typescript
+import { PluginObj, NodePath } from '@babel/core';
+import { CallExpression } from '@babel/types';
+
+export default function testyBabelPlugin(babel: any, options: BabelPluginOptions = {}): PluginObj {
+  const { types: t } = babel;
+  
+  // Default options
+  const opts = {
+    disableInProduction: true,
+    runtimeName: '_testy_verify',
+    verifyNames: ['verify', 'assert', 'expect', 'testy'],
+    sourceMaps: true,
+    cache: true,
+    ...options
+  };
+  
+  // Skip in production if configured
+  if (opts.disableInProduction && process.env.NODE_ENV === 'production') {
+    return { visitor: {} };
+  }
+  
+  return {
+    visitor: {
+      CallExpression(path: NodePath<CallExpression>) {
+        // Check if this is a verify() call
+        if (isVerifyCall(path.node, opts.verifyNames)) {
+          // Detect if it's part of a chain
+          const chain = detectVerifyChain(path);
+          
+          if (chain) {
+            transformVerifyChain(chain, t, opts);
+          } else {
+            transformSingleVerify(path, t, opts);
+          }
+        }
+      }
+    }
+  };
+}
+
+function isVerifyCall(node: CallExpression, verifyNames: string[]): boolean {
+  if (node.callee.type === 'Identifier') {
+    return verifyNames.includes(node.callee.name);
   }
   return false;
 }
 
-export interface ChainInfo {
-  verifyCall: CallExpression;
-  withCalls: CallExpression[];
-  msgCall?: CallExpression;
-  rootPath: NodePath;
-}
-
-export function detectVerifyChain(path: NodePath<CallExpression>): ChainInfo | null {
-  const chain: ChainInfo = {
-    verifyCall: path.node,
-    withCalls: [],
-    msgCall: undefined,
-    rootPath: path
-  };
-
-  let current = path.parentPath;
-  let root = path;
-
+function detectVerifyChain(path: NodePath<CallExpression>) {
+  const calls = [];
+  let current = path;
+  let parent = path.parentPath;
+  
+  // Collect the verify() call
+  calls.push({ 
+    type: 'verify', 
+    node: current.node, 
+    path: current 
+  });
+  
   // Walk up the AST to find chained calls
-  while (current && current.isCallExpression() &&
-         current.node.callee.type === 'MemberExpression') {
-    const memberExpr = current.node.callee;
-
-    if (memberExpr.property.type === 'Identifier') {
-      const methodName = memberExpr.property.name;
-
-      if (methodName === 'with') {
-        chain.withCalls.push(current.node);
-      } else if (methodName === 'msg') {
-        chain.msgCall = current.node;
-      }
-    }
-
-    root = current;
-    current = current.parentPath;
+  while (
+    parent &&
+    parent.isCallExpression() &&
+    parent.node.callee.type === 'MemberExpression' &&
+    parent.node.callee.object === current.node
+  ) {
+    const methodName = parent.node.callee.property.name;
+    
+    calls.push({
+      type: methodName,
+      node: parent.node,
+      path: parent
+    });
+    
+    current = parent;
+    parent = parent.parentPath;
   }
-
-  // Only return chain info if we found chained methods
-  if (chain.withCalls.length > 0 || chain.msgCall) {
-    chain.rootPath = root;
-    return chain;
+  
+  if (calls.length > 1) {
+    return {
+      calls,
+      rootPath: calls[calls.length - 1].path
+    };
   }
-
+  
   return null;
 }
 ```
 
-### 5. Metadata Creation
+### 2. Extension Registry Implementation
 
-**packages/babel-plugin/src/metadata.ts**:
 ```typescript
-import type { Node } from '@babel/types';
-import { TransformResult } from './transform.js';
+// Extension registry
+const extensions = new Map<string, VerifyExtension<any>>();
 
-export function createMetadata(
-  node: Node,
-  result: TransformResult,
-  t: any
-): any {
-  return t.objectExpression([
-    t.objectProperty(
-      t.identifier("source"),
-      t.stringLiteral(getSourceFromNode(node))
-    ),
-    t.objectProperty(
-      t.identifier("tree"),
-      createMetaTree(result.meta, t)
-    ),
-    t.objectProperty(
-      t.identifier("parts"),
-      createPartsArray(result.meta, t)
-    )
-  ]);
+export function registerExtension<T>(extension: VerifyExtension<T>): void {
+  if (!extension.name) {
+    throw new Error('Extension must have a name');
+  }
+  
+  if (typeof extension.typeGuard !== 'function') {
+    throw new Error('Extension must have a typeGuard function');
+  }
+  
+  if (!extension.methods || typeof extension.methods !== 'object') {
+    throw new Error('Extension must have methods object');
+  }
+  
+  extensions.set(extension.name, extension);
 }
 
-export function createChainMetadata(
-  mainExpr: Node,
-  mainResult: TransformResult,
-  withResults: Array<{ name: string; transform: TransformResult }>,
-  msgCall: CallExpression | undefined,
-  t: any
-): any {
-  return t.objectExpression([
-    t.objectProperty(
-      t.identifier("source"),
-      t.stringLiteral(getSourceFromNode(mainExpr))
-    ),
-    t.objectProperty(
-      t.identifier("message"),
-      msgCall ? msgCall.arguments[0] : t.nullLiteral()
-    ),
-    t.objectProperty(
-      t.identifier("tree"),
-      createMetaTree(mainResult.meta, t)
-    ),
-    t.objectProperty(
-      t.identifier("parts"),
-      createPartsArray(mainResult.meta, t)
-    ),
-    t.objectProperty(
-      t.identifier("withExpressions"),
-      t.objectExpression(
-        withResults.map(({ name, transform }) =>
-          t.objectProperty(
-            t.stringLiteral(name),
-            t.objectExpression([
-              t.objectProperty(
-                t.identifier("source"),
-                t.stringLiteral(getSourceFromNode(transform.meta))
-              ),
-              t.objectProperty(
-                t.identifier("tree"),
-                createMetaTree(transform.meta, t)
-              ),
-              t.objectProperty(
-                t.identifier("parts"),
-                createPartsArray(transform.meta, t)
-              )
-            ])
-          )
-        )
-      )
-    ),
-    t.objectProperty(
-      t.identifier("contextOrder"),
-      t.arrayExpression(
-        withResults.map(({ name }) => t.stringLiteral(name))
-      )
-    )
-  ]);
+export function unregisterExtension(name: string): void {
+  extensions.delete(name);
 }
 
-function createMetaTree(meta: TransformMeta, t: any): any {
-  // Convert the meta tree to an AST representation
-  return t.objectExpression([
-    t.objectProperty(t.identifier("id"), t.stringLiteral(meta.id)),
-    t.objectProperty(t.identifier("code"), t.stringLiteral(meta.code)),
-    t.objectProperty(t.identifier("varName"), t.stringLiteral(meta.varName)),
-    t.objectProperty(t.identifier("type"), t.stringLiteral(meta.type)),
-    // Add more properties as needed...
-  ]);
+export function getExtension(name: string): VerifyExtension<any> | undefined {
+  return extensions.get(name);
 }
 
-function createPartsArray(meta: TransformMeta, t: any): any {
-  // Flatten the meta tree into a parts array for linear reporting
-  const parts: any[] = [];
+export function getExtensionsForValue(value: unknown): VerifyExtension<any>[] {
+  return Array.from(extensions.values()).filter(ext => {
+    try {
+      return ext.typeGuard(value);
+    } catch (error) {
+      // Avoid breaking if typeGuard throws
+      return false;
+    }
+  });
+}
 
-  function traverse(node: TransformMeta, path: string = '') {
-    parts.push(
-      t.objectExpression([
-        t.objectProperty(t.identifier("code"), t.stringLiteral(node.code)),
-        t.objectProperty(t.identifier("path"), t.stringLiteral(path || 'result')),
-        t.objectProperty(t.identifier("varName"), t.stringLiteral(node.varName))
-      ])
-    );
-
-    if (node.children) {
-      node.children.forEach((child, index) => {
-        traverse(child, `${path}${path ? '.' : ''}${index}`);
-      });
+export function enhanceChainWithExtensions<T>(chain: VerifyChain<T>, value: T): VerifyChain<T> {
+  const matchingExtensions = getExtensionsForValue(value);
+  
+  for (const extension of matchingExtensions) {
+    for (const [methodName, method] of Object.entries(extension.methods)) {
+      if (!(methodName in chain)) {
+        Object.defineProperty(chain, methodName, {
+          value: function(...args: any[]) {
+            return method.apply(chain, args);
+          },
+          configurable: true,
+          enumerable: true
+        });
+      }
     }
   }
+  
+  return chain;
+}
 
-  traverse(meta);
-  return t.arrayExpression(parts);
+// Extension helper for TypeScript integration
+export function createVerifyExtension<T>(options: {
+  name: string;
+  typeGuard: (value: unknown) => value is T;
+  methods: Record<string, (this: VerifyChain<T>, ...args: any[]) => VerifyChain<T>>;
+}): VerifyExtension<T> {
+  return {
+    name: options.name,
+    typeGuard: options.typeGuard,
+    methods: options.methods
+  };
 }
 ```
 
-## Key Implementation Points
-
-### 1. Chain Detection
-
-The plugin detects verify chains by:
-1. Identifying verify() calls
-2. Walking up the AST to find chained method calls
-3. Collecting with() and msg() calls in order
-4. Transforming the entire chain as a unit
-
-### 2. Expression Transformation
-
-Each expression is transformed to:
-1. Create unique variable assignments for each sub-expression
-2. Preserve evaluation order and dependencies
-3. Generate metadata for error reporting
-4. Maintain semantic equivalence
-
-### 3. Metadata Structure
-
-The metadata includes:
-- Source code for each expression
-- Tree structure showing dependencies
-- Flattened parts array for linear reporting
-- Context order for with() expressions
-
-### 4. Error Prevention
-
-The transformation ensures:
-- Non-idempotent operations are evaluated only once
-- Side effects are preserved
-- Exception handling is maintained
-- Source maps are updated correctly
-
-## Testing
-
-### Transform Tests
+### 3. Build Tool Integration Implementation
 
 ```typescript
-describe('AST Transformation', () => {
-  it('transforms simple expressions', () => {
-    const source = 'verify(x > 5)';
-    const result = transform(source);
+// Webpack loader
+import { getOptions } from 'loader-utils';
+import { transform } from '@cmdr-dev/testy-transform';
 
-    expect(result).toContain('_testy_verify');
-    expect(result).toContain('const _expr_');
+export default function testyWebpackLoader(source: string): string {
+  // Get loader options
+  const options = getOptions(this) || {};
+  
+  // Skip in production mode if configured
+  if (options.disableInProduction && process.env.NODE_ENV === 'production') {
+    return source;
+  }
+  
+  // Transform the code
+  const result = transform(source, {
+    filename: this.resourcePath,
+    sourceMaps: this.sourceMap,
+    ...options
   });
+  
+  // Handle source maps
+  if (this.sourceMap && result.map) {
+    this.callback(null, result.code, result.map);
+    return '';
+  }
+  
+  return result.code;
+}
 
-  it('transforms verify chains', () => {
-    const source = `
-      verify(value > threshold)
-        .with('value', user.score)
-        .with('threshold', 10)
-        .msg('Score too low');
-    `;
+// ESBuild plugin
+import { Plugin } from 'esbuild';
+import { transform } from '@cmdr-dev/testy-transform';
 
-    const result = transform(source);
+export function testyEsbuildPlugin(options = {}): Plugin {
+  return {
+    name: 'testy-transform',
+    setup(build) {
+      build.onLoad({ filter: /\.(js|jsx|ts|tsx)$/ }, async (args) => {
+        // Skip in production mode if configured
+        if (options.disableInProduction && process.env.NODE_ENV === 'production') {
+          return null;
+        }
+        
+        // Transform the code
+        const result = transform(args.path, {
+          filename: args.path,
+          sourceMaps: true,
+          ...options
+        });
+        
+        return {
+          contents: result.code,
+          loader: args.path.endsWith('.ts') || args.path.endsWith('.tsx') ? 'ts' : 'js',
+          sourcefile: args.path,
+          sourcemap: result.map
+        };
+      });
+    }
+  };
+}
+```
 
-    expect(result).toContain('withExpressions');
-    expect(result).toContain('contextOrder');
-  });
+### 4. CLI Implementation Details
 
-  it('preserves evaluation order', () => {
-    const source = 'verify(++counter > 5)';
-    const result = transform(source);
+```typescript
+import { Command } from 'commander';
+import { transform } from '@cmdr-dev/testy-transform';
+import { glob } from 'glob';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'fs';
+import { dirname, join, relative } from 'path';
 
-    // Should evaluate ++counter exactly once
-    expect(countOccurrences(result, '++counter')).toBe(1);
-  });
-});
+// Transform command implementation
+async function runTransform(pattern: string, options: any) {
+  try {
+    const files = await glob(pattern);
+    
+    if (files.length === 0) {
+      console.log('No files found matching pattern');
+      return;
+    }
+    
+    console.log(`Found ${files.length} files to transform`);
+    
+    for (const file of files) {
+      try {
+        const source = readFileSync(file, 'utf8');
+        
+        const result = transform(source, {
+          filename: file,
+          sourceMaps: options.sourceMaps
+        });
+        
+        const outputFile = options.outDir
+          ? join(options.outDir, relative(process.cwd(), file))
+          : file;
+        
+        if (options.outDir) {
+          mkdirSync(dirname(outputFile), { recursive: true });
+        }
+        
+        writeFileSync(
+          options.outDir || options.keepOriginal ? outputFile : file,
+          result.code
+        );
+        
+        if (options.sourceMaps && result.map) {
+          writeFileSync(`${outputFile}.map`, JSON.stringify(result.map));
+        }
+        
+        console.log(`✓ Transformed: ${file}`);
+      } catch (error) {
+        console.error(`✗ Error transforming ${file}:`, error);
+      }
+    }
+  } catch (error) {
+    console.error('Error running transform:', error);
+  }
+}
+
+// Init command implementation
+function runInit(options: any) {
+  // Check if package.json exists
+  if (!existsSync('package.json')) {
+    console.error('package.json not found. Please run npm init first.');
+    return;
+  }
+  
+  // Read package.json
+  const packageJson = JSON.parse(readFileSync('package.json', 'utf8'));
+  
+  // Add testy to dependencies
+  packageJson.devDependencies = packageJson.devDependencies || {};
+  packageJson.devDependencies['@cmdr-dev/testy'] = '^1.0.0';
+  
+  // Add babel plugin if requested
+  if (options.babel) {
+    packageJson.devDependencies['@babel/core'] = '^7.0.0';
+    packageJson.devDependencies['@cmdr-dev/testy-babel-plugin'] = '^1.0.0';
+    
+    // Create babel.config.js
+    const babelConfig = `module.exports = {
+  plugins: [
+    ['@cmdr-dev/testy-babel-plugin', {
+      disableInProduction: true
+    }]
+  ]
+};`;
+    
+    writeFileSync('babel.config.js', babelConfig);
+    console.log('✓ Created babel.config.js');
+  }
+  
+  // Add webpack config if requested
+  if (options.webpack) {
+    packageJson.devDependencies['webpack'] = '^5.0.0';
+    packageJson.devDependencies['@cmdr-dev/testy-webpack-loader'] = '^1.0.0';
+    
+    // Create webpack.config.js
+    const webpackConfig = `module.exports = {
+  module: {
+    rules: [
+      {
+        test: /\\.(js|jsx|ts|tsx)$/,
+        exclude: /node_modules/,
+        use: [
+          {
+            loader: '@cmdr-dev/testy-webpack-loader',
+            options: {
+              disableInProduction: true
+            }
+          }
+        ]
+      }
+    ]
+  }
+};`;
+    
+    writeFileSync('webpack.config.js', webpackConfig);
+    console.log('✓ Created webpack.config.js');
+  }
+  
+  // Add typescript config if requested
+  if (options.typescript) {
+    packageJson.devDependencies['typescript'] = '^4.0.0';
+    packageJson.devDependencies['@types/cmdr-dev__testy'] = '^1.0.0';
+    
+    // Create tsconfig.json if it doesn't exist
+    if (!existsSync('tsconfig.json')) {
+      const tsConfig = {
+        compilerOptions: {
+          target: 'ES2020',
+          module: 'ESNext',
+          moduleResolution: 'node',
+          strict: true,
+          esModuleInterop: true,
+          skipLibCheck: true,
+          outDir: 'dist'
+        },
+        include: ['src/**/*']
+      };
+      
+      writeFileSync('tsconfig.json', JSON.stringify(tsConfig, null, 2));
+      console.log('✓ Created tsconfig.json');
+    }
+  }
+  
+  // Save updated package.json
+  writeFileSync('package.json', JSON.stringify(packageJson, null, 2));
+  console.log('✓ Updated package.json');
+  
+  console.log('\nInitialization complete!');
+  console.log('\nNext steps:');
+  console.log('1. Run npm install');
+  console.log('2. Start using Testy in your code');
+}
 ```
 
 ## Success Criteria
 
-1. **Complete AST Transformation**
-   - All JavaScript expression types handled
-   - Verify chains properly detected and transformed
-   - Metadata structure comprehensive and correct
+### 1. Babel Plugin
+- Successfully transforms all verify expressions
+- Handles verify chains correctly
+- Preserves source maps for debugging
+- Configurable with various options
+- Works with different Babel versions
 
-2. **Semantic Preservation**
-   - Transformed code behaves identically to original
-   - Side effects and evaluation order preserved
-   - Non-idempotent operations evaluated exactly once
+### 2. Extension System
+- Flexible framework for custom verification types
+- Runtime type detection for extensions
+- Type-safe extension methods
+- TypeScript integration for extensions
+- Built-in extensions for common types
 
-3. **Error Reporting Support**
-   - Metadata enables detailed error reports
-   - Source locations accurately preserved
-   - Expression dependencies clearly represented
+### 3. Build Tool Integration
+- Works with Webpack, Rollup, ESBuild
+- Supports TypeScript, Babel, ESM
+- Preserves source maps
+- Configurable with build tool options
+- Production mode optimization
 
-4. **Performance**
-   - Transformation completes quickly
-   - Generated code is efficient
-   - Minimal runtime overhead
+### 4. CLI Tool
+- Easy-to-use command-line interface
+- Transforms files without build tools
+- Project initialization
+- Configuration management
+- Clear error reporting
 
-## Dependencies
+### 5. Performance
+- Fast transformation times
+- Minimal runtime overhead
+- Production build optimization
+- Caching for improved performance
+- Memory-efficient error reporting
 
-This phase builds on:
-- Phase 1's core types and interfaces
-- Phase 2's chain implementation
-- Requires understanding of Babel's AST structure
+## Phase 3 Completion Checklist
 
-## Integration Points
-
-The Babel plugin integrates with:
-- Build tools (webpack, rollup, etc.)
-- TypeScript compilation pipeline
-- Source map generation
-- Runtime verification function (Phase 4)
-
-## Next Steps
-
-After Phase 3, the project will need:
-- Runtime implementation to consume transformed code
-- CLI tools for non-Babel environments
-- Integration with various build systems
-- Performance optimization and testing
+- [ ] Babel plugin for automatic transformation
+- [ ] Extension system for custom verifications
+- [ ] TypeScript type definitions for extensions
+- [ ] Build tool integrations
+- [ ] CLI tool for transformation and setup
+- [ ] Performance optimizations
+- [ ] Documentation for all components
+- [ ] Test coverage for new components
+- [ ] Examples for various environments
+- [ ] Migration guide for manual to automated transformation

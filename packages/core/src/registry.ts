@@ -1,99 +1,65 @@
-import { VerifyConfig, VerifyFunction } from './types.js';
+import { VerifyFunction, VerifyConfig } from './types.js';
 import { createVerify } from './verify.js';
 
-// Registry for storing named instances
-const instanceRegistry = new Map<string, VerifyFunction>();
+/**
+ * Registry of named verify instances
+ */
+const registry = new Map<string, VerifyFunction>();
 
-// Default configurations
-const defaultAssertConfig: VerifyConfig = {
-    name: 'assert',
-    enabled: true,
-    formatter: undefined,
-    reporter: undefined
-};
-
-// Helper to check if we're in production
-const isProduction = () => process.env.NODE_ENV === 'production';
-
-// Default testy config is determined at instance creation time
-function getDefaultTestyConfig(): VerifyConfig {
-    return {
-        name: 'testy',
-        enabled: !isProduction(),
-        formatter: undefined,
-        reporter: undefined
-    };
+/**
+ * Get a verify instance by name. If the instance doesn't exist and a config is provided,
+ * creates a new instance with that config.
+ *
+ * @example
+ * ```typescript
+ * // Get or create an instance
+ * const assert = getVerify('assert', { name: 'assert', enabled: true });
+ *
+ * // Get an existing instance
+ * const verify = getVerify('test-verify');
+ * ```
+ */
+export function getVerify(name: string, config?: VerifyConfig): VerifyFunction {
+    if (!registry.has(name)) {
+        if (!config) {
+            throw new Error(`No verify instance found with name: ${name}`);
+        }
+        registerVerify(name, createVerify(config));
+    }
+    return registry.get(name)!;
 }
 
 /**
- * Helper to merge configs ensuring all required properties are present
+ * Register a verify instance with a given name.
+ *
+ * @example
+ * ```typescript
+ * // Register a custom instance
+ * registerVerify('debug', createVerify({
+ *   name: 'debug',
+ *   enabled: process.env.DEBUG === 'true'
+ * }));
+ * ```
  */
-function mergeConfig(base: VerifyConfig, override?: Partial<VerifyConfig>): VerifyConfig {
-    if (!override) {
-        return base;
+export function registerVerify(name: string, verify: VerifyFunction): void {
+    if (registry.has(name)) {
+        throw new Error(`Verify instance already registered with name: ${name}`);
     }
-
-    return {
-        ...base,
-        ...override,
-        // Ensure required properties are present
-        name: override.name || base.name,
-        enabled: override.enabled ?? base.enabled
-    };
+    registry.set(name, verify);
 }
 
 /**
- * Get an existing verify instance or create a new one with default or provided config
+ * Unregister a verify instance by name.
+ *
+ * @example
+ * ```typescript
+ * // Unregister when no longer needed
+ * unregisterVerify('debug');
+ * ```
  */
-export function getVerify(name: string, config?: Partial<VerifyConfig>): VerifyFunction {
-    // Return existing instance if available and no new config provided
-    if (instanceRegistry.has(name) && !config) {
-        return instanceRegistry.get(name)!;
+export function unregisterVerify(name: string): void {
+    if (!registry.has(name)) {
+        throw new Error(`No verify instance found with name: ${name}`);
     }
-
-    // Create with default config for known names
-    if (name === 'assert') {
-        const instance = createVerify(mergeConfig(defaultAssertConfig, config));
-        instanceRegistry.set(name, instance);
-        return instance;
-    }
-
-    if (name === 'testy') {
-        const instance = createVerify(mergeConfig(getDefaultTestyConfig(), config));
-        instanceRegistry.set(name, instance);
-        return instance;
-    }
-
-    // For unknown names, require full config
-    if (!config) {
-        throw new Error(`No registered verify instance named "${name}" and no config provided`);
-    }
-
-    // For custom names, ensure required properties
-    const fullConfig: VerifyConfig = {
-        name,
-        enabled: true,
-        formatter: undefined,
-        reporter: undefined,
-        ...config
-    };
-
-    const instance = createVerify(fullConfig);
-    instanceRegistry.set(name, instance);
-    return instance;
-}
-
-/**
- * Register a verify instance with a name
- */
-export function registerVerify(name: string, instance: VerifyFunction): VerifyFunction {
-    instanceRegistry.set(name, instance);
-    return instance;
-}
-
-/**
- * Unregister a verify instance
- */
-export function unregisterVerify(name: string): boolean {
-    return instanceRegistry.delete(name);
+    registry.delete(name);
 }

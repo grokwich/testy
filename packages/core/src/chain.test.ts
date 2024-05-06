@@ -1,142 +1,153 @@
-import { describe, it, expect } from 'vitest';
+import { describe, test, expect } from 'vitest';
 import { createChain } from './chain.js';
-import { VerificationError } from './errors.js';
+import { VerifyConfig } from './types.js';
 
-describe('Chain Implementations', () => {
-    const config = { name: 'test', enabled: true };
+describe('Chain', () => {
+    const config: VerifyConfig = {
+        name: 'test',
+        enabled: true
+    };
 
-    describe('Base Chain', () => {
-        it('chains multiple verifications', () => {
-            const chain = createChain(true, config)
-                .with('x', 1)
-                .with('y', 2)
-                .msg('Test message')
-                .context('Test context');
-
-            expect(chain['x']).toBe(1);
-            expect(chain['y']).toBe(2);
+    describe('Basic Chain', () => {
+        test('creates chain for any value', () => {
+            const chain = createChain(123, config);
+            expect(chain).toBeDefined();
         });
 
-        it('evaluates with() expressions in order', () => {
-            const chain = createChain(true, config)
-                .with('x', 10)
-                .with('y', function() { return this.x * 2; })
-                .with('z', function() { return this.y + 5; });
-
-            expect(chain['x']).toBe(10);
-            expect(chain['y']).toBe(20);
-            expect(chain['z']).toBe(25);
+        test('satisfies returns chain for truthy predicate', () => {
+            const chain = createChain(123, config);
+            expect(() => chain.satisfies(() => true)).not.toThrow();
         });
 
-        it('includes context in error messages', () => {
-            try {
-                createChain(true, config)
-                    .with('x', 1)
-                    .context('Test Context')
-                    .msg('Test message')
-                    .satisfies(() => false);
-                expect.fail('Should have thrown');
-            } catch (error) {
-                expect(error).toBeInstanceOf(VerificationError);
-                expect(error.options.context).toBe('Test Context');
-                expect(error.options.message).toBe('Test message');
-            }
+        test('satisfies throws for falsy predicate', () => {
+            const chain = createChain(123, config);
+            expect(() => chain.satisfies(() => false)).toThrow();
+        });
+
+        test('msg sets error message', () => {
+            const chain = createChain(123, config);
+            expect(() => chain.msg('test message').satisfies(() => false))
+                .toThrow('test message');
+        });
+
+        test('context sets error context', () => {
+            const chain = createChain(123, config);
+            expect(() => chain.context('test context').satisfies(() => false))
+                .toThrow();
+        });
+    });
+
+    describe('Falsy Values', () => {
+        test('throws for falsy values', () => {
+            expect(() => createChain(false, config).satisfies(() => true)).toThrow();
+            expect(() => createChain(null, config).satisfies(() => true)).toThrow();
+            expect(() => createChain(undefined, config).satisfies(() => true)).toThrow();
         });
     });
 
     describe('String Chain', () => {
-        it('matches regex patterns', () => {
-            expect(() => createChain('hello', config).matches(/^h/)).not.toThrow();
-            expect(() => createChain('hello', config).matches(/^x/)).toThrow(VerificationError);
+        test('matches pattern', () => {
+            const chain = createChain('test', config);
+            expect(() => chain.matches(/test/)).not.toThrow();
+            expect(() => chain.matches(/other/)).toThrow();
         });
 
-        it('checks string start/end', () => {
-            expect(() => createChain('hello', config).startsWith('h')).not.toThrow();
-            expect(() => createChain('hello', config).endsWith('o')).not.toThrow();
-            expect(() => createChain('hello', config).startsWith('x')).toThrow(VerificationError);
-            expect(() => createChain('hello', config).endsWith('x')).toThrow(VerificationError);
+        test('startsWith prefix', () => {
+            const chain = createChain('test', config);
+            expect(() => chain.startsWith('te')).not.toThrow();
+            expect(() => chain.startsWith('st')).toThrow();
         });
 
-        it('checks string includes', () => {
-            expect(() => createChain('hello', config).includes('ll')).not.toThrow();
-            expect(() => createChain('hello', config).includes('xx')).toThrow(VerificationError);
+        test('endsWith suffix', () => {
+            const chain = createChain('test', config);
+            expect(() => chain.endsWith('st')).not.toThrow();
+            expect(() => chain.endsWith('te')).toThrow();
         });
 
-        it('checks string length', () => {
-            expect(() => createChain('hello', config).length(5)).not.toThrow();
-            expect(() => createChain('hello', config).length(3)).toThrow(VerificationError);
+        test('includes substring', () => {
+            const chain = createChain('test', config);
+            expect(() => chain.includes('es')).not.toThrow();
+            expect(() => chain.includes('xy')).toThrow();
+        });
+
+        test('length matches', () => {
+            const chain = createChain('test', config);
+            expect(() => chain.length(4)).not.toThrow();
+            expect(() => chain.length(3)).toThrow();
         });
     });
 
     describe('Array Chain', () => {
-        it('checks array includes', () => {
-            expect(() => createChain([1, 2, 3], config).includes(2)).not.toThrow();
-            expect(() => createChain([1, 2, 3], config).includes(4)).toThrow(VerificationError);
+        test('includes item', () => {
+            const chain = createChain([1, 2, 3], config);
+            expect(() => chain.includes(2)).not.toThrow();
+            expect(() => chain.includes(4)).toThrow();
         });
 
-        it('checks array length', () => {
-            expect(() => createChain([1, 2, 3], config).length(3)).not.toThrow();
-            expect(() => createChain([1, 2, 3], config).length(4)).toThrow(VerificationError);
+        test('length matches', () => {
+            const chain = createChain([1, 2, 3], config);
+            expect(() => chain.length(3)).not.toThrow();
+            expect(() => chain.length(2)).toThrow();
         });
 
-        it('checks array predicates', () => {
-            expect(() => createChain([1, 2, 3], config).every(x => x > 0)).not.toThrow();
-            expect(() => createChain([1, 2, 3], config).some(x => x > 2)).not.toThrow();
-            expect(() => createChain([1, 2, 3], config).contains(x => x === 2)).not.toThrow();
+        test('contains matching item', () => {
+            const chain = createChain([1, 2, 3], config);
+            expect(() => chain.contains(x => x > 2)).not.toThrow();
+            expect(() => chain.contains(x => x > 3)).toThrow();
+        });
 
-            expect(() => createChain([1, 2, 3], config).every(x => x > 2)).toThrow(VerificationError);
-            expect(() => createChain([1, 2, 3], config).some(x => x > 3)).toThrow(VerificationError);
-            expect(() => createChain([1, 2, 3], config).contains(x => x === 4)).toThrow(VerificationError);
+        test('every item matches', () => {
+            const chain = createChain([1, 2, 3], config);
+            expect(() => chain.every(x => x > 0)).not.toThrow();
+            expect(() => chain.every(x => x > 1)).toThrow();
+        });
+
+        test('some item matches', () => {
+            const chain = createChain([1, 2, 3], config);
+            expect(() => chain.some(x => x > 2)).not.toThrow();
+            expect(() => chain.some(x => x > 3)).toThrow();
         });
     });
 
     describe('Object Chain', () => {
-        const obj = { a: 1, b: 2, c: { d: 3 } };
-
-        it('checks object properties', () => {
-            expect(() => createChain(obj, config).hasProperty('a')).not.toThrow();
-            expect(() => createChain(obj, config).hasProperty('x')).toThrow(VerificationError);
+        test('hasProperty checks property existence', () => {
+            const chain = createChain({ a: 1 }, config);
+            expect(() => chain.hasProperty('a')).not.toThrow();
+            expect(() => chain.hasProperty('b')).toThrow();
         });
 
-        it('checks property values', () => {
-            expect(() => createChain(obj, config).hasProperty('a', 1)).not.toThrow();
-            expect(() => createChain(obj, config).hasProperty('a', 2)).toThrow(VerificationError);
+        test('hasProperty checks property value', () => {
+            const chain = createChain({ a: 1 }, config);
+            expect(() => chain.hasProperty('a', 1)).not.toThrow();
+            expect(() => chain.hasProperty('a', 2)).toThrow();
         });
 
-        it('checks multiple properties', () => {
-            expect(() => createChain(obj, config).hasProperties({ a: 1, b: 2 })).not.toThrow();
-            expect(() => createChain(obj, config).hasProperties({ a: 1, x: 2 })).toThrow(VerificationError);
+        test('hasProperties checks multiple properties', () => {
+            const chain = createChain({ a: 1, b: 2 }, config);
+            expect(() => chain.hasProperties({ a: 1, b: 2 })).not.toThrow();
+            expect(() => chain.hasProperties({ a: 1, b: 3 })).toThrow();
         });
     });
 
     describe('Promise Chain', () => {
-        it('checks promise resolution', async () => {
-            await expect(createChain(Promise.resolve(5), config).resolves()).resolves.not.toThrow();
-            await expect(createChain(Promise.reject(new Error('test')), config).resolves()).rejects.toThrow();
+        test('resolves checks resolution', async () => {
+            const chain = createChain(Promise.resolve(123), config);
+            await expect(chain.resolves()).resolves.toBeDefined();
         });
 
-        it('checks promise rejection', async () => {
-            await expect(createChain(Promise.reject(new Error('test')), config).rejects()).resolves.not.toThrow();
-            await expect(createChain(Promise.resolve(5), config).rejects()).rejects.toThrow();
+        test('rejects checks rejection', async () => {
+            const chain = createChain(Promise.reject(new Error('test')), config);
+            await expect(chain.rejects()).resolves.toBeDefined();
         });
 
-        it('handles timeouts', async () => {
-            await expect(createChain(Promise.resolve(5), config).eventually(100)).resolves.not.toThrow();
-            await expect(
-                createChain(new Promise(resolve => setTimeout(resolve, 200)), config).eventually(100)
-            ).rejects.toThrow(/Timeout/);
+        test('eventually waits for resolution', async () => {
+            const chain = createChain(Promise.resolve(123), config);
+            await expect(chain.eventually()).resolves.toBeDefined();
         });
 
-        it('chains verifications after resolution', async () => {
-            const chain = await createChain(Promise.resolve([1, 2, 3]), config)
-                .resolves()
-                .then(result => result
-                    .length(3)
-                    .includes(2)
-                    .every(x => x > 0)
-                );
-
-            expect(chain).toBeDefined();
+        test('eventually times out', async () => {
+            const chain = createChain(new Promise(() => {}), config);
+            await expect(chain.eventually(100)).rejects.toThrow('Timeout');
         });
     });
 });

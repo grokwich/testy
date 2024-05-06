@@ -1,16 +1,25 @@
 {
-  "name": "@cmdr-dev/testy-monorepo",
-  "private": true,
-  "type": "module",
-  "scripts": {
-    "build": "turbo run build",
-    "test": "turbo run test",
-    "lint": "turbo run lint",
-    "clean": "turbo run clean"
-  },
-  "devDependencies": {
-    "turbo": "latest",
-    "typescript": "^5.0.0",
-    "@types/node": "^20.0.0"
-  }
+    "name": "@cmdr-dev/testy",
+    "version": "0.0.1",
+    "private": true,
+    "type": "module",
+    "workspaces": [
+        "packages/*"
+    ],
+    "scripts": {
+        "build": "turbo run build",
+        "test": "turbo run test",
+        "test:coverage": "turbo run test:coverage",
+        "clean": "turbo run clean",
+        "lint": "turbo run lint"
+    },
+    "devDependencies": {
+        "turbo": "^1.12.0",
+        "typescript": "^5.0.0"
+    },
+    "engines": {
+        "node": ">=18.12.0",
+        "pnpm": ">=9.0.0"
+    },
+    "packageManager": "pnpm@9.1.2"
 }

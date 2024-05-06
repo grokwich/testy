@@ -1,5 +1,5 @@
 import {
-    VerifyChain, ValidationResult, TypedVerifyChain,
+    VerifyChain, ValidationResult,
     StringVerifyChain, ArrayVerifyChain, ObjectVerifyChain, PromiseVerifyChain,
     VerifyConfig
 } from './types.js';
@@ -13,71 +13,46 @@ export class BaseVerifyChain<T> implements VerifyChain<T> {
         protected readonly value: T,
         protected readonly config: VerifyConfig,
         protected readonly _message?: string,
-        protected readonly _contextDesc?: string,
-        withValues: Record<string, any> = {},
-        protected readonly _isFalsy: boolean = false
-    ) {
-        this._withValues = { ...withValues };
-    }
+        protected readonly _contextDesc?: string
+    ) {}
 
-    protected throwFalsyError(): never {
-        throw new VerificationError({
-            config: this.config,
-            value: this.value,
-            message: this._message || 'Verification failed: value is falsy',
-            context: this._contextDesc,
-            withValues: this._withValues
-        });
-    }
-
-    with<K extends string, V>(name: K, expression: V | (() => V)): this & Record<K, V> {
+    with(name: string, expression: any): this {
         const value = typeof expression === 'function'
-            ? (expression as Function).call(this._withValues)
+            ? (expression as Function).call(undefined, this._withValues)
             : expression;
 
         const newWithValues = { ...this._withValues, [name]: value };
 
         // Create a new instance with updated withValues
-        const newInstance = new (this.constructor as any)(
+        return new (this.constructor as any)(
             this.value,
             this.config,
             this._message,
-            this._contextDesc,
-            newWithValues,
-            this._isFalsy
-        ) as this;
-
-        return newInstance as this & Record<K, V>;
+            this._contextDesc
+        );
     }
 
     msg(template: string): this {
+        // Create a new instance with the message
         return new (this.constructor as any)(
             this.value,
             this.config,
             template,
-            this._contextDesc,
-            this._withValues,
-            this._isFalsy
+            this._contextDesc
         );
     }
 
     context(description: string): this {
+        // Create a new instance with the context
         return new (this.constructor as any)(
             this.value,
             this.config,
             this._message,
-            description,
-            this._withValues,
-            this._isFalsy
+            description
         );
     }
 
     satisfies<R>(predicate: (value: T) => R | ValidationResult): this {
-        // If value is falsy, throw with current context
-        if (this._isFalsy) {
-            this.throwFalsyError();
-        }
-
         const result = predicate(this.value);
         const isValid = result && typeof result === 'object' && 'valid' in result
             ? result.valid
@@ -96,14 +71,6 @@ export class BaseVerifyChain<T> implements VerifyChain<T> {
         }
 
         return this;
-    }
-
-    getWithValues(): Record<string, any> {
-        return this._withValues;
-    }
-
-    protected getContext(): string | undefined {
-        return this._contextDesc;
     }
 }
 
@@ -211,82 +178,79 @@ export class ObjectVerifyChainImpl<T extends object> extends BaseVerifyChain<T> 
 
 // Promise chain implementation
 export class PromiseVerifyChainImpl<T extends Promise<U>, U> extends BaseVerifyChain<T> implements PromiseVerifyChain<T, U> {
-    async resolves(): Promise<TypedVerifyChain<U>> {
+    async resolves(): Promise<VerifyChain<U>> {
         try {
             const value = await this.value;
-            return createChain(value, this.config, this._withValues);
+            return createChain(value, this.config);
         } catch (error) {
             throw new VerificationError({
                 config: this.config,
                 value: this.value,
                 message: `Expected promise to resolve, but it rejected with: ${error}`,
-                context: this.getContext(),
-                withValues: this.getWithValues()
+                context: this._contextDesc,
+                withValues: this._withValues
             });
         }
     }
 
-    async rejects(): Promise<TypedVerifyChain<Error>> {
+    async rejects(): Promise<VerifyChain<Error>> {
         try {
             await this.value;
             throw new VerificationError({
                 config: this.config,
                 value: this.value,
                 message: 'Expected promise to reject, but it resolved',
-                context: this.getContext(),
-                withValues: this.getWithValues()
+                context: this._contextDesc,
+                withValues: this._withValues
             });
         } catch (error) {
             if (error instanceof VerificationError) throw error;
-            return createChain(error as Error, this.config, this._withValues);
+            return createChain(error as Error, this.config);
         }
     }
 
-    async eventually(timeout = 5000): Promise<TypedVerifyChain<U>> {
+    async eventually(timeout = 5000): Promise<VerifyChain<U>> {
         const timeoutPromise = new Promise<never>((_, reject) => {
             setTimeout(() => reject(new Error(`Timeout of ${timeout}ms exceeded`)), timeout);
         });
 
         try {
             const value = await Promise.race([this.value, timeoutPromise]);
-            return createChain(value as U, this.config, this._withValues);
+            return createChain(value as U, this.config);
         } catch (error) {
             throw new VerificationError({
                 config: this.config,
                 value: this.value,
                 message: `Promise failed: ${error}`,
-                context: this.getContext(),
-                withValues: this.getWithValues()
+                context: this._contextDesc,
+                withValues: this._withValues
             });
         }
     }
 }
 
-// Concrete base chain for primitive types
-export class PrimitiveVerifyChain<T> extends BaseVerifyChain<T> {}
-
-// Factory function to create appropriate chain type
+// Factory function to create appropriate chain type based on runtime value
 export function createChain<T>(
     value: T,
     config: VerifyConfig,
-    withValues: Record<string, any> = {},
-    isFalsy: boolean = false
-): TypedVerifyChain<T> {
+    message?: string,
+    contextDesc?: string
+): VerifyChain<T> {
     if (typeof value === 'string') {
-        return new StringVerifyChainImpl(value, config, undefined, undefined, withValues, isFalsy) as unknown as TypedVerifyChain<T>;
+        return new StringVerifyChainImpl(value, config, message, contextDesc) as unknown as VerifyChain<T>;
     }
 
     if (Array.isArray(value)) {
-        return new ArrayVerifyChainImpl(value, config, undefined, undefined, withValues, isFalsy) as unknown as TypedVerifyChain<T>;
+        return new ArrayVerifyChainImpl(value, config, message, contextDesc) as unknown as VerifyChain<T>;
     }
 
     if (value instanceof Promise) {
-        return new PromiseVerifyChainImpl(value, config, undefined, undefined, withValues, isFalsy) as unknown as TypedVerifyChain<T>;
+        return new PromiseVerifyChainImpl(value, config, message, contextDesc) as unknown as VerifyChain<T>;
     }
 
     if (value !== null && typeof value === 'object') {
-        return new ObjectVerifyChainImpl(value, config, undefined, undefined, withValues, isFalsy) as unknown as TypedVerifyChain<T>;
+        return new ObjectVerifyChainImpl(value, config, message, contextDesc) as unknown as VerifyChain<T>;
     }
 
-    return new PrimitiveVerifyChain(value, config, undefined, undefined, withValues, isFalsy) as unknown as TypedVerifyChain<T>;
+    return new BaseVerifyChain(value, config, message, contextDesc);
 }

@@ -178,11 +178,57 @@ interface VerifyConfig {
 ```
 
 **Named Instances:**
+The verify instances should be created by the consuming app, in a shared module that's exported.
+
 ```typescript
-const assert = createVerify({ name: 'assert', enabled: true });
+// by convention assert is enabled in all environments, including PROD.
+export const assert = createVerify({ name: 'assert', enabled: true });
+
+// by convention testy() is an instance used for white-box test verifications in live code.
+// since their work may be more substantial, we normally would not enable this in PROD.
+export const testy = createVerify({ name: 'testy', enabled: env.name === 'development' });
+
+// this is an example of an instance that could be created for a test framework (inside the scope of a test).
 const expect = createVerify({ name: 'expect', enabled: true });
-const testy = createVerify({ name: 'testy', enabled: process.env.NODE_ENV !== 'production' });
 ```
+
+### Lazy Evaluation Architecture
+
+A key architectural feature of Testy is that all expressions are lazily evaluated, regardless of how they are provided. The `verify()` function and the transformation system work together to ensure this:
+
+```typescript
+// Base Function with lazy evaluation support:
+function verify(expression: any): VerifyChain<any>;
+```
+
+The verification system handles both patterns transparently:
+
+1. **Direct expressions**: `verify(x > 5)`
+2. **Function expressions**: `verify(() => x > 5)`
+
+In both cases, the expression is only evaluated when necessary:
+
+- During transformation, direct expressions are automatically converted to function expressions
+- The resulting function is only called when verifications are enabled
+- If verifications are disabled (e.g., in production), the transformed function is never called
+
+This architecture enables important features:
+
+- **Zero-Cost Disabling**: When disabled, verification expressions have virtually no runtime impact
+- **Safe Production Usage**: Side effects in expressions are never triggered in production
+- **Performance Optimization**: Expensive computations only run when needed
+- **Developer Flexibility**: Developers can use either style based on their preference
+
+The same lazy evaluation applies to all `with()` expressions:
+
+```typescript
+// Both styles work and are lazily evaluated
+verify(x > minValue)
+  .with("x", getValue())
+  .with("minValue", () => computeThreshold());
+```
+
+This consistent approach ensures all expressions follow the same evaluation rules regardless of where they appear in the verification chain.
 
 ### With Expression Usage
 
@@ -200,6 +246,7 @@ Key features:
 - Creates a context object with named values
 - Context is used for main expression evaluation
 - All expressions appear in error reports with step-by-step breakdown
+- All expressions are automatically transformed to be lazily evaluated
 
 ### TypeScript Typing Strategy
 
@@ -331,6 +378,7 @@ Testy provides a modern assertion library with several key advantages:
 3. **Runtime Type Safety**: Appropriate methods available based on runtime value type
 4. **Flexible Usage**: Works in test frameworks and production code
 5. **Extensible Design**: Easy to add custom matchers for domain-specific needs
+6. **Zero-Cost Disabling**: Automatic lazy evaluation ensures expressions never execute when disabled
 
 The monorepo structure with a single published package simplifies both development and usage, while the recursive AST transformation approach handles both `verify()` and `with()` expressions correctly. This architecture ensures comprehensive error reporting with step-by-step evaluation of all expressions.
 
