@@ -442,6 +442,47 @@ Remember that all expressions are automatically transformed to be lazily evaluat
 
 ## Error Reporting Format
 
+### Color Configuration
+
+Testy uses chalk for colored error output. The color scheme can be customized:
+
+```typescript
+import { createVerify } from '@cmdr-dev/testy';
+import chalk from 'chalk';
+
+// Configure custom colors
+const colors = {
+    error: chalk.red,      // Error messages
+    warning: chalk.yellow, // Warning indicators
+    success: chalk.green,  // Success indicators
+    header: chalk.bold.blue, // verify/with headers
+    code: chalk.cyan,      // Code snippets
+    value: chalk.magenta,  // Evaluated values
+    arrow: chalk.gray      // Flow arrows
+};
+
+// Create verify instance with custom colors
+const verify = createVerify({
+    name: 'verify',
+    enabled: true,
+    formatter: {
+        colors
+    }
+});
+```
+
+You can also disable colors entirely for CI environments or logging:
+
+```typescript
+// Disable colors
+chalk.level = 0;
+
+// Or based on environment
+chalk.level = process.env.CI ? 0 : 2;
+```
+
+### Standard Format
+
 Standard format for all verification errors:
 
 ```

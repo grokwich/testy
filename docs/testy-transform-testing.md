@@ -1284,6 +1284,70 @@ packages/babel-plugin-test/src/cases/
 - [ ] Set up automated nightly test runs
 - [ ] Create test case contribution guidelines
 
+## Error Formatting
+
+The error formatting system provides detailed, color-coded output to help developers understand verification failures:
+
+### Color Scheme
+
+```typescript
+const colors = {
+    error: chalk.red,      // Error messages
+    warning: chalk.yellow, // Warning indicators
+    success: chalk.green,  // Success indicators
+    header: chalk.bold.blue, // verify/with headers
+    code: chalk.cyan,      // Code snippets
+    value: chalk.magenta,  // Evaluated values
+    arrow: chalk.gray      // Flow arrows
+};
+```
+
+### Message Templating
+
+Error messages support variable interpolation using `#{variable}` syntax:
+
+```typescript
+verify(attempts <= settings.maxRetries)
+  .msg("User has #{attempts} attempts (#{remaining} remaining) out of #{maxRetries} allowed")
+  .with("attempts", user.profile.attempts)
+  .with("remaining", settings.maxRetries - attempts)
+  .with("maxRetries", settings.maxRetries);
+
+// When attempts = 4, maxRetries = 3:
+FAILED: "User has 4 attempts (-1 remaining) out of 3 allowed"
+
+verify(attempts <= settings.maxRetries)
+1. attempts → 4
+2. settings → { maxRetries: 3 }
+3. settings.maxRetries → 3
+4. attempts <= settings.maxRetries → false  ⚠️
+
+with("attempts", user.profile.attempts)
+1. user → { profile: { attempts: 4 } }
+2. user.profile → { attempts: 4 }
+3. user.profile.attempts → 4
+
+with("remaining", settings.maxRetries - attempts)
+1. settings → { maxRetries: 3 }
+2. settings.maxRetries → 3
+3. attempts → 4
+4. settings.maxRetries - attempts → -1
+
+with("maxRetries", settings.maxRetries)
+1. settings → { maxRetries: 3 }
+2. settings.maxRetries → 3
+```
+
+### Visual Hierarchy
+
+The error output is organized with clear visual hierarchy:
+1. Error message with interpolated values (red)
+2. Main verify expression (bold blue)
+3. Evaluation steps with code (cyan) and values (magenta)
+4. Warning indicators for false conditions (yellow)
+5. With expressions in order of evaluation (bold blue)
+6. Each with expression's evaluation steps
+
 ## Success Criteria
 
 1. **Coverage Metrics**:

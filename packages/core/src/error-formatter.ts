@@ -1,4 +1,16 @@
 import { VerifyConfig } from './types.js';
+import chalk from 'chalk';
+
+// Color scheme
+const colors = {
+    error: chalk.red,
+    warning: chalk.yellow,
+    success: chalk.green,
+    header: chalk.bold.blue,
+    code: chalk.cyan,
+    value: chalk.magenta,
+    arrow: chalk.gray
+};
 
 interface EvaluationStep {
     type: string;
@@ -24,22 +36,24 @@ interface VerificationResult {
 /**
  * Formats a value for display in error messages
  */
-function formatValue(value: any): string {
+function formatValue(value: any, isResult = false): string {
+    const format = (val: string) => isResult ? colors.value(val) : val;
+
     if (value === undefined) {
-        return '(not evaluated)';
+        return format('(not evaluated)');
     }
     if (typeof value === 'string') {
-        return `"${value}"`;
+        return format(`"${value}"`);
     }
     if (Array.isArray(value)) {
-        return `[${value.map(v => formatValue(v)).join(', ')}]`;
+        return format(`[${value.map(v => formatValue(v)).join(', ')}]`);
     }
     if (value && typeof value === 'object') {
         const entries = Object.entries(value);
-        if (entries.length === 0) return '{}';
-        return `{ ${entries.map(([k, v]) => `${k}: ${formatValue(v)}`).join(', ')} }`;
+        if (entries.length === 0) return format('{}');
+        return format(`{ ${entries.map(([k, v]) => `${k}: ${formatValue(v)}`).join(', ')} }`);
     }
-    return String(value);
+    return format(String(value));
 }
 
 /**
@@ -47,9 +61,22 @@ function formatValue(value: any): string {
  */
 function formatSteps(steps: EvaluationStep[]): string[] {
     return steps.map((step, i) => {
-        const value = formatValue(step.value);
-        const warning = step.value === false ? '  ⚠️' : '';
-        return `${i + 1}. ${step.code} → ${value}${warning}`;
+        const value = formatValue(step.value, true);
+        const warning = step.value === false ? colors.warning('  ⚠️') : '';
+        return `${i + 1}. ${colors.code(step.code)} ${colors.arrow('→')} ${value}${warning}`;
+    });
+}
+
+/**
+ * Interpolate template variables in a message string
+ */
+function interpolateMessage(message: string, context: Record<string, any>): string {
+    // Replace #{variable} with context values
+    return message.replace(/#{(\w+)}/g, (_, name) => {
+        if (!(name in context)) {
+            return `#{${name}}`;  // Keep original if not found
+        }
+        return formatValue(context[name]);
     });
 }
 
@@ -64,21 +91,30 @@ export function formatError(
 ): string {
     const lines: string[] = [];
 
+    // Build context from with results
+    const context: Record<string, any> = {};
+    if (result.withResults) {
+        Object.entries(result.withResults).forEach(([name, withResult]) => {
+            context[name] = withResult.result;
+        });
+    }
+
     // Add failure message if provided
     if (message) {
-        lines.push(`FAILED: "${message}"`);
+        const interpolated = interpolateMessage(message, context);
+        lines.push(colors.error(`FAILED: "${interpolated}"`));
         lines.push('');
     }
 
     // Add main expression evaluation
-    lines.push(`${verifyName}(${config.expression})`);
+    lines.push(colors.header(`${verifyName}(${config.expression})`));
     lines.push(...formatSteps(result.steps));
     lines.push('');
 
     // Add with expressions if present
     if (result.withResults) {
         Object.entries(result.withResults).forEach(([name, withResult]) => {
-            lines.push(`with("${name}", ${withResult.steps[0].code})`);
+            lines.push(colors.header(`with("${name}", ${withResult.steps[0].code})`));
             lines.push(...formatSteps(withResult.steps));
             lines.push('');
         });
