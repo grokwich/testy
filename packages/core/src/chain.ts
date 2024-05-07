@@ -1,11 +1,13 @@
+import { VerificationError } from './errors';
 import {
-    VerifyChain,
-    ValidationResult,
-    VerifyConfig,
-    StringVerifyChain,
     ArrayVerifyChain,
+    Constructor,
     ObjectVerifyChain,
-    PromiseVerifyChain
+    PromiseVerifyChain,
+    StringVerifyChain,
+    ValidationResult,
+    VerifyChain,
+    VerifyConfig
 } from './types.js';
 
 /**
@@ -20,8 +22,16 @@ export class BaseVerifyChain<T> implements VerifyChain<T> {
         protected config: VerifyConfig
     ) {}
 
+    protected _evaluationSteps: string[] = [];
+
     with<V>(name: string, value: V): VerifyChain<T> {
         this._context[name] = value;
+        if (typeof value === 'function') {
+            const result = value();
+            this._evaluationSteps.push(`with("${name}", ${value.toString()}) → ${result}`);
+        } else {
+            this._evaluationSteps.push(`${name} → ${value}`);
+        }
         return this;
     }
 
@@ -30,10 +40,58 @@ export class BaseVerifyChain<T> implements VerifyChain<T> {
         return this;
     }
 
-    satisfies(predicate: (value: T) => boolean | ValidationResult): VerifyChain<T> {
-        predicate(this.value); // Execute predicate but ignore result in base implementation
+    protected _satisfies(result: ValidationResult): VerifyChain<T> {
+        if (!result.valid) {
+            const errorMessage = this._message || result.message;
+            const interpolatedMessage = errorMessage && this._context
+                ? errorMessage.replace(/#{(\w+)}/g, (_, name) => {
+                    const value = this._context[name];
+                    return value !== undefined ? String(value) : `#{${name}}`;
+                })
+                : errorMessage;
+
+            // Add current evaluation step
+            if (this.config.expression) {
+                this._evaluationSteps.push(`${this.config.expression} → ${String(this.value)}`);
+            }
+
+            // Add with expression evaluation steps
+            if (this._context) {
+                Object.entries(this._context).forEach(([name, value]) => {
+                    if (typeof value === 'function') {
+                        const result = value();
+                        this._evaluationSteps.push(`with("${name}", ${value.toString()}) → ${result}`);
+                    } else {
+                        this._evaluationSteps.push(`${name} → ${value}`);
+                    }
+                });
+            }
+
+            throw new VerificationError({
+                config: this.config,
+                value: this.value,
+                message: interpolatedMessage,
+                withValues: this._context,
+                evaluationSteps: this._evaluationSteps.join('\n')
+            });
+        }
         return this;
     }
+
+    throws(errorType?: Constructor<Error>): boolean {
+        try {
+            if (typeof this.value === 'function') {
+                this.value();
+            }
+            return false;
+        } catch (error) {
+            if (errorType) {
+                return error instanceof errorType;
+            }
+            return error instanceof Error;
+        }
+    }
+
 
     context(): Record<string, unknown> {
         return { ...this._context };
@@ -54,29 +112,12 @@ export class StringVerifyChainImpl extends BaseVerifyChain<string> implements St
         return this;
     }
 
-    satisfies(predicate: (value: string) => boolean | ValidationResult): StringVerifyChain {
-        super.satisfies(predicate);
-        return this;
+    context(): Record<string, unknown> {
+        return super.context();
     }
 
-    matches(pattern: RegExp): StringVerifyChain {
-        return this.satisfies(value => pattern.test(value));
-    }
-
-    startsWith(prefix: string): StringVerifyChain {
-        return this.satisfies(value => value.startsWith(prefix));
-    }
-
-    endsWith(suffix: string): StringVerifyChain {
-        return this.satisfies(value => value.endsWith(suffix));
-    }
-
-    includes(substring: string): StringVerifyChain {
-        return this.satisfies(value => value.includes(substring));
-    }
-
-    length(length: number): StringVerifyChain {
-        return this.satisfies(value => value.length === length);
+    throws(errorType?: Constructor<Error>): boolean {
+        return super.throws(errorType);
     }
 }
 
@@ -94,29 +135,12 @@ export class ArrayVerifyChainImpl<T> extends BaseVerifyChain<T[]> implements Arr
         return this;
     }
 
-    satisfies(predicate: (value: T[]) => boolean | ValidationResult): ArrayVerifyChain<T> {
-        super.satisfies(predicate);
-        return this;
+    context(): Record<string, unknown> {
+        return super.context();
     }
 
-    includes(item: T): ArrayVerifyChain<T> {
-        return this.satisfies(value => value.includes(item));
-    }
-
-    length(length: number): ArrayVerifyChain<T> {
-        return this.satisfies(value => value.length === length);
-    }
-
-    contains(predicate: (item: T) => boolean): ArrayVerifyChain<T> {
-        return this.satisfies(value => value.some(predicate));
-    }
-
-    every(predicate: (item: T) => boolean): ArrayVerifyChain<T> {
-        return this.satisfies(value => value.every(predicate));
-    }
-
-    some(predicate: (item: T) => boolean): ArrayVerifyChain<T> {
-        return this.satisfies(value => value.some(predicate));
+    throws(errorType?: Constructor<Error>): boolean {
+        return super.throws(errorType);
     }
 }
 
@@ -134,17 +158,12 @@ export class ObjectVerifyChainImpl<T extends object> extends BaseVerifyChain<T> 
         return this;
     }
 
-    satisfies(predicate: (value: T) => boolean | ValidationResult): ObjectVerifyChain<T> {
-        super.satisfies(predicate);
-        return this;
+    context(): Record<string, unknown> {
+        return super.context();
     }
 
-    hasProperty<K extends keyof T>(key: K): ObjectVerifyChain<T> {
-        return this.satisfies(value => key in value);
-    }
-
-    hasProperties<K extends keyof T>(keys: K[]): ObjectVerifyChain<T> {
-        return this.satisfies(value => keys.every(key => key in value));
+    throws(errorType?: Constructor<Error>): boolean {
+        return super.throws(errorType);
     }
 }
 
@@ -162,9 +181,12 @@ export class PromiseVerifyChainImpl<T> extends BaseVerifyChain<Promise<T>> imple
         return this;
     }
 
-    satisfies(predicate: (value: Promise<T>) => boolean | ValidationResult): PromiseVerifyChain<T> {
-        super.satisfies(predicate);
-        return this;
+    context(): Record<string, unknown> {
+        return super.context();
+    }
+
+    throws(errorType?: Constructor<Error>): boolean {
+        return super.throws(errorType);
     }
 
     async resolves(): Promise<VerifyChain<T>> {

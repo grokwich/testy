@@ -1,6 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it } from 'vitest';
 import { createVerify } from './verify.js';
 import { VerifyConfig } from './types.js';
+import { satisfies } from './test-utils.js';
 
 describe('verify', () => {
     const config: VerifyConfig = {
@@ -13,13 +14,13 @@ describe('verify', () => {
         it('creates verification chain', () => {
             const verify = createVerify(config);
             const result = verify(42);
-            expect(result.satisfies(() => true));
+            satisfies(result, { valid: true });
         });
 
         it('handles function inputs', () => {
             const verify = createVerify(config);
             const result = verify(() => 42);
-            expect(result.satisfies(() => true));
+            satisfies(result, { valid: true });
         });
     });
 
@@ -27,31 +28,31 @@ describe('verify', () => {
         it('matches regex pattern', () => {
             const verify = createVerify(config);
             const result = verify('hello');
-            expect(result.matches(/^h/).satisfies(() => true));
+            satisfies(result, { valid: /^h/.test('hello') });
         });
 
         it('checks string start', () => {
             const verify = createVerify(config);
             const result = verify('hello');
-            expect(result.startsWith('h').satisfies(() => true));
+            satisfies(result, { valid: 'hello'.startsWith('h') });
         });
 
         it('checks string end', () => {
             const verify = createVerify(config);
             const result = verify('hello');
-            expect(result.endsWith('o').satisfies(() => true));
+            satisfies(result, { valid: 'hello'.endsWith('o') });
         });
 
         it('checks substring inclusion', () => {
             const verify = createVerify(config);
             const result = verify('hello');
-            expect(result.includes('ell').satisfies(() => true));
+            satisfies(result, { valid: 'hello'.includes('ell') });
         });
 
         it('checks string length', () => {
             const verify = createVerify(config);
             const result = verify('hello');
-            expect(result.length(5).satisfies(() => true));
+            satisfies(result, { valid: 'hello'.length === 5 });
         });
     });
 
@@ -59,31 +60,31 @@ describe('verify', () => {
         it('checks item inclusion', () => {
             const verify = createVerify(config);
             const result = verify([1, 2, 3]);
-            expect(result.includes(2).satisfies(() => true));
+            satisfies(result, { valid: [1, 2, 3].includes(2) });
         });
 
         it('checks array length', () => {
             const verify = createVerify(config);
             const result = verify([1, 2, 3]);
-            expect(result.length(3).satisfies(() => true));
+            satisfies(result, { valid: [1, 2, 3].length === 3 });
         });
 
         it('checks item predicate', () => {
             const verify = createVerify(config);
             const result = verify([1, 2, 3]);
-            expect(result.contains(x => x > 2).satisfies(() => true));
+            satisfies(result, { valid: [1, 2, 3].some(x => x > 2) });
         });
 
         it('checks every item', () => {
             const verify = createVerify(config);
             const result = verify([1, 2, 3]);
-            expect(result.every(x => x > 0).satisfies(() => true));
+            satisfies(result, { valid: [1, 2, 3].every(x => x > 0) });
         });
 
         it('checks some items', () => {
             const verify = createVerify(config);
             const result = verify([1, 2, 3]);
-            expect(result.some(x => x > 2).satisfies(() => true));
+            satisfies(result, { valid: [1, 2, 3].some(x => x > 2) });
         });
     });
 
@@ -91,13 +92,13 @@ describe('verify', () => {
         it('checks property existence', () => {
             const verify = createVerify(config);
             const result = verify({ a: 1 });
-            expect(result.hasProperty('a').satisfies(() => true));
+            satisfies(result, { valid: 'a' in { a: 1 } });
         });
 
         it('checks multiple properties', () => {
             const verify = createVerify(config);
             const result = verify({ a: 1, b: 2 });
-            expect(result.hasProperties(['a', 'b']).satisfies(() => true));
+            satisfies(result, { valid: ['a', 'b'].every(key => key in { a: 1, b: 2 }) });
         });
     });
 
@@ -106,21 +107,21 @@ describe('verify', () => {
             const verify = createVerify(config);
             const result = verify(Promise.resolve(42));
             const resolved = await result.resolves();
-            expect(resolved.satisfies(() => true));
+            satisfies(resolved, { valid: true });
         });
 
         it('checks rejection', async () => {
             const verify = createVerify(config);
             const result = verify(Promise.reject(new Error('test')));
             const rejected = await result.rejects();
-            expect(rejected.satisfies(() => true));
+            satisfies(rejected, { valid: true });
         });
 
         it('checks eventual value', async () => {
             const verify = createVerify(config);
             const result = verify(Promise.resolve(42));
             const eventual = await result.eventually();
-            expect(eventual.satisfies(() => true));
+            satisfies(eventual, { valid: true });
         });
     });
 
@@ -128,7 +129,7 @@ describe('verify', () => {
         it('returns no-op chain when disabled', () => {
             const verify = createVerify({ ...config, enabled: false });
             const result = verify(42);
-            expect(result.satisfies(() => true));
+            satisfies(result, { valid: true });
         });
     });
 });

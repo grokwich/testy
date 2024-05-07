@@ -6,7 +6,7 @@ Testy provides several ways to extend its functionality with custom matchers and
 
 ## Extension Architecture
 
-Extensions in Testy can add new methods to verification chains based on the type of value being verified. All extensions must maintain compatibility with the core chain methods like `with()`, `msg()`, and `satisfies()`.
+Extensions in Testy can add new methods to verification chains based on the type of value being verified. All extensions must maintain compatibility with the core chain methods like `with()` and `msg()`.
 
 ### Core Extension Interface
 
@@ -55,51 +55,51 @@ const dateVerifyExtension: VerifyExtension<Date> = {
   typeGuard: (value): value is Date => value instanceof Date,
   methods: {
     isBefore(this: VerifyChain<Date>, date: Date): VerifyChain<Date> {
-      return this.satisfies(
-        (value) => value < date,
-        `Expected date ${value} to be before ${date}`
-      );
+      return this._satisfies({
+        valid: value < date,
+        message: `Expected date ${value} to be before ${date}`
+      });
     },
     
     isAfter(this: VerifyChain<Date>, date: Date): VerifyChain<Date> {
-      return this.satisfies(
-        (value) => value > date,
-        `Expected date ${value} to be after ${date}`
-      );
+      return this._satisfies({
+        valid: value > date,
+        message: `Expected date ${value} to be after ${date}`
+      });
     },
     
     isBetween(this: VerifyChain<Date>, start: Date, end: Date): VerifyChain<Date> {
-      return this.satisfies(
-        (value) => value >= start && value <= end,
-        `Expected date ${value} to be between ${start} and ${end}`
-      );
+      return this._satisfies({
+        valid: value >= start && value <= end,
+        message: `Expected date ${value} to be between ${start} and ${end}`
+      });
     },
     
     isToday(this: VerifyChain<Date>): VerifyChain<Date> {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       
-      return this.satisfies(
-        (value) => {
+      return this._satisfies({
+        valid: (() => {
           const valueDate = new Date(value);
           valueDate.setHours(0, 0, 0, 0);
           return valueDate.getTime() === today.getTime();
-        },
-        `Expected date to be today`
-      );
+        })(),
+        message: `Expected date to be today`
+      });
     },
     
     isSameDay(this: VerifyChain<Date>, other: Date): VerifyChain<Date> {
-      return this.satisfies(
-        (value) => {
+      return this._satisfies({
+        valid: (() => {
           const v1 = new Date(value);
           const v2 = new Date(other);
           v1.setHours(0, 0, 0, 0);
           v2.setHours(0, 0, 0, 0);
           return v1.getTime() === v2.getTime();
-        },
-        `Expected dates to be on the same day`
-      );
+        })(),
+        message: `Expected dates to be on the same day`
+      });
     }
   }
 };
@@ -157,42 +157,42 @@ const userVerifyExtension: VerifyExtension<User> = {
   typeGuard: (value): value is User => value instanceof User,
   methods: {
     hasValidEmail(this: VerifyChain<User>): VerifyChain<User> {
-      return this.satisfies(
-        (user) => /^[^@]+@[^@]+\.[^@]+$/.test(user.email),
-        `Expected user to have valid email`
-      );
+      return this._satisfies({
+        valid: /^[^@]+@[^@]+\.[^@]+$/.test(user.email),
+        message: `Expected user to have valid email`
+      });
     },
     
     hasRole(this: VerifyChain<User>, role: string | string[]): VerifyChain<User> {
       const roles = Array.isArray(role) ? role : [role];
-      return this.satisfies(
-        (user) => roles.includes(user.role),
-        `Expected user to have role ${roles.join(' or ')}`
-      );
+      return this._satisfies({
+        valid: roles.includes(user.role),
+        message: `Expected user to have role ${roles.join(' or ')}`
+      });
     },
     
     hasPermission(this: VerifyChain<User>, permission: string): VerifyChain<User> {
-      return this.satisfies(
-        (user) => user.hasPermission(permission),
-        `User lacks permission: ${permission}`
-      );
+      return this._satisfies({
+        valid: user.hasPermission(permission),
+        message: `User lacks permission: ${permission}`
+      });
     },
     
     hasAllPermissions(this: VerifyChain<User>, permissions: string[]): VerifyChain<User> {
-      return this.satisfies(
-        (user) => permissions.every(p => user.hasPermission(p)),
-        `User lacks some permissions: ${permissions.join(', ')}`
-      );
+      return this._satisfies({
+        valid: permissions.every(p => user.hasPermission(p)),
+        message: `User lacks some permissions: ${permissions.join(', ')}`
+      });
     },
     
     isActive(this: VerifyChain<User>, cutoffDays = 30): VerifyChain<User> {
       const cutoff = new Date();
       cutoff.setDate(cutoff.getDate() - cutoffDays);
       
-      return this.satisfies(
-        (user) => user.lastLogin !== undefined && user.lastLogin > cutoff,
-        `User hasn't logged in within the last ${cutoffDays} days`
-      );
+      return this._satisfies({
+        valid: user.lastLogin !== undefined && user.lastLogin > cutoff,
+        message: `User hasn't logged in within the last ${cutoffDays} days`
+      });
     }
   }
 };
@@ -373,34 +373,34 @@ const httpResponseExtension: VerifyExtension<Response> = {
     value instanceof Response || (value && typeof value.status === 'number'),
   methods: {
     hasStatus(this: VerifyChain<Response>, status: number): VerifyChain<Response> {
-      return this.satisfies(
-        (res) => res.status === status,
-        `Expected response status to be ${status}`
-      );
+      return this._satisfies({
+        valid: res.status === status,
+        message: `Expected response status to be ${status}`
+      });
     },
     
     hasContentType(this: VerifyChain<Response>, contentType: string): VerifyChain<Response> {
-      return this.satisfies(
-        (res) => {
+      return this._satisfies({
+        valid: (() => {
           const actualType = res.headers.get('content-type') || '';
           return actualType.includes(contentType);
-        },
-        `Expected content-type to include ${contentType}`
-      );
+        })(),
+        message: `Expected content-type to include ${contentType}`
+      });
     },
     
     hasHeader(this: VerifyChain<Response>, name: string, value?: string): VerifyChain<Response> {
       if (value === undefined) {
-        return this.satisfies(
-          (res) => res.headers.has(name),
-          `Expected response to have header ${name}`
-        );
+        return this._satisfies({
+          valid: res.headers.has(name),
+          message: `Expected response to have header ${name}`
+        });
       }
       
-      return this.satisfies(
-        (res) => res.headers.get(name) === value,
-        `Expected header ${name} to be ${value}`
-      );
+      return this._satisfies({
+        valid: res.headers.get(name) === value,
+        message: `Expected header ${name} to be ${value}`
+      });
     },
     
     isJson(this: VerifyChain<Response>): VerifyChain<Response> {
@@ -415,14 +415,21 @@ const httpResponseExtension: VerifyExtension<Response> = {
       this: VerifyChain<Response>,
       validator?: (body: B) => boolean
     ): Promise<VerifyChain<Response>> {
-      return this.satisfies(async (res) => {
+      const result = await (async () => {
         try {
           const body = await res.json();
-          return validator ? validator(body) : true;
+          return {
+            valid: validator ? validator(body) : true,
+            message: "Response should have valid JSON body"
+          };
         } catch {
-          return false;
+          return {
+            valid: false,
+            message: "Response should have valid JSON body"
+          };
         }
-      }, "Response should have valid JSON body");
+      })();
+      return this._satisfies(result);
     }
   }
 };
@@ -480,38 +487,38 @@ const collectionExtension: VerifyExtension<any[]> = {
   typeGuard: (value): value is any[] => Array.isArray(value),
   methods: {
     isEmpty(this: VerifyChain<any[]>): VerifyChain<any[]> {
-      return this.satisfies(
-        arr => arr.length === 0,
-        `Expected array to be empty`
-      );
+      return this._satisfies({
+        valid: arr.length === 0,
+        message: `Expected array to be empty`
+      });
     },
     
     isNotEmpty(this: VerifyChain<any[]>): VerifyChain<any[]> {
-      return this.satisfies(
-        arr => arr.length > 0,
-        `Expected array to not be empty`
-      );
+      return this._satisfies({
+        valid: arr.length > 0,
+        message: `Expected array to not be empty`
+      });
     },
     
     hasLength(this: VerifyChain<any[]>, length: number): VerifyChain<any[]> {
-      return this.satisfies(
-        arr => arr.length === length,
-        `Expected array to have length ${length}`
-      );
+      return this._satisfies({
+        valid: arr.length === length,
+        message: `Expected array to have length ${length}`
+      });
     },
     
     containsAll(this: VerifyChain<any[]>, ...items: any[]): VerifyChain<any[]> {
-      return this.satisfies(
-        arr => items.every(item => arr.includes(item)),
-        `Expected array to contain all items: ${items.join(', ')}`
-      );
+      return this._satisfies({
+        valid: items.every(item => arr.includes(item)),
+        message: `Expected array to contain all items: ${items.join(', ')}`
+      });
     },
     
     allMatch(this: VerifyChain<any[]>, predicate: (item: any) => boolean): VerifyChain<any[]> {
-      return this.satisfies(
-        arr => arr.every(predicate),
-        `Expected all items to match predicate`
-      );
+      return this._satisfies({
+        valid: arr.every(predicate),
+        message: `Expected all items to match predicate`
+      });
     }
   }
 };

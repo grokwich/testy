@@ -149,21 +149,25 @@ function verify(expression: any): VerifyChain<any>;
 **Verification Chain Interface:**
 ```typescript
 interface VerifyChain<T> {
-  // Expression decomposition
+  // Core chain methods
   with(name: string, expression: any): VerifyChain<T>;
-
-  // Message customization
   msg(template: string): VerifyChain<T>;
+  satisfies(predicate: (value: T) => boolean | ValidationResult): VerifyChain<T>;
+  
+  // Utility methods (available at any point)
+  context(): Record<string, unknown>;  // Get current verification context
+  throws(errorType?: Constructor<Error>): boolean;  // Test for expected failures
 
-  // Context setting
-  context(description: string): VerifyChain<T>;
 
-  // Custom validation
-  satisfies<R>(predicate: (value: T) => R | {valid: boolean, message?: string}): VerifyChain<T>;
-
-  // Advanced features
-  eventually(timeout?: number): VerifyChain<T>;
+  //
+  // Future additional (advanced) features...
+  timeout(ms: number): VerifyChain<T>;
+  retry(options: RetryOptions): VerifyChain<T>;
+  skip(condition: boolean, reason?: string): VerifyChain<T>;
+  
+  inspect(): VerifyChain<T>;
   debug(): VerifyChain<T>;
+
 }
 ```
 
@@ -262,50 +266,59 @@ Key features:
 
 ### TypeScript Typing Strategy
 
-With the decision to use `any` as the input type, Testy employs runtime type detection to provide appropriate methods:
+With the decision to use `any` as the input type, Testy employs runtime type detection with minimal type-specific interfaces:
 
 ```typescript
-// Base verification chain - simplified approach
+// Base verification chain
 interface VerifyChain<T> {
-  // Core expression decomposition
+  // Core chain methods
   with(name: string, expression: any): VerifyChain<T>;
-
-  // Core methods
   msg(template: string): VerifyChain<T>;
-  context(description: string): VerifyChain<T>;
-  satisfies<R>(predicate: (value: T) => R | ValidationResult): VerifyChain<T>;
+  
+  // Utility methods (available at any point)
+  context(): Record<string, unknown>;
+  throws(errorType?: Constructor<Error>): boolean;
+  
+  // Future advanced features
+  timeout(ms: number): VerifyChain<T>;
+  retry(options: RetryOptions): VerifyChain<T>;
+  skip(condition: boolean, reason?: string): VerifyChain<T>;
+  inspect(): VerifyChain<T>;
+  debug(): VerifyChain<T>;
 }
 
-// Type-specific chains applied at runtime
-interface StringVerifyChain<T extends string> extends VerifyChain<T> {
-  // String-specific methods
-  matches(pattern: RegExp): StringVerifyChain<T>;
-  startsWith(prefix: string): StringVerifyChain<T>;
-  endsWith(suffix: string): StringVerifyChain<T>;
-  includes(substring: string): StringVerifyChain<T>;
-  length(len: number): StringVerifyChain<T>;
+// Type-specific chains (minimal interfaces for type safety)
+interface StringVerifyChain extends VerifyChain<string> {
+  with<V>(name: string, value: V): StringVerifyChain;
+  msg(template: string): StringVerifyChain;
+  context(): Record<string, unknown>;
+  throws(errorType?: Constructor<Error>): boolean;
 }
 
-interface ArrayVerifyChain<T extends any[]> extends VerifyChain<T> {
-  // Array-specific methods
-  includes(item: any): ArrayVerifyChain<T>;
-  length(len: number): ArrayVerifyChain<T>;
-  contains(predicate: (item: any) => boolean): ArrayVerifyChain<T>;
-  every(predicate: (item: any) => boolean): ArrayVerifyChain<T>;
-  some(predicate: (item: any) => boolean): ArrayVerifyChain<T>;
+interface ArrayVerifyChain<T> extends VerifyChain<T[]> {
+  with<V>(name: string, value: V): ArrayVerifyChain<T>;
+  msg(template: string): ArrayVerifyChain<T>;
+  context(): Record<string, unknown>;
+  throws(errorType?: Constructor<Error>): boolean;
 }
 
 interface ObjectVerifyChain<T extends object> extends VerifyChain<T> {
-  // Object-specific methods
-  hasProperty(key: string | symbol, value?: any): ObjectVerifyChain<T>;
-  hasProperties(props: Record<string, any>): ObjectVerifyChain<T>;
+  with<V>(name: string, value: V): ObjectVerifyChain<T>;
+  msg(template: string): ObjectVerifyChain<T>;
+  context(): Record<string, unknown>;
+  throws(errorType?: Constructor<Error>): boolean;
 }
 
-interface PromiseVerifyChain<T extends Promise<U>, U> extends VerifyChain<T> {
-  // Promise-specific methods
-  resolves(): Promise<VerifyChain<U>>;
+interface PromiseVerifyChain<T> extends VerifyChain<Promise<T>> {
+  with<V>(name: string, value: V): PromiseVerifyChain<T>;
+  msg(template: string): PromiseVerifyChain<T>;
+  context(): Record<string, unknown>;
+  throws(errorType?: Constructor<Error>): boolean;
+  
+  // Promise-specific methods (maintained as they provide unique functionality)
+  resolves(): Promise<VerifyChain<T>>;
   rejects(): Promise<VerifyChain<Error>>;
-  eventually(timeout?: number): Promise<VerifyChain<U>>;
+  eventually(timeout?: number): Promise<VerifyChain<T>>;
 }
 
 // Runtime type detection approach

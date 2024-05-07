@@ -90,6 +90,28 @@ export function formatError(
     lines.push(...formatSteps(result.steps));
     lines.push('');
 
+    // Add evaluation steps if provided
+    if (result.evaluationSteps) {
+        lines.push(colors.header('Evaluation Steps:'));
+        lines.push(colors.code(result.evaluationSteps));
+        lines.push('');
+    }
+
+    // Add with expressions if present
+    if (result.withResults) {
+        Object.entries(result.withResults).forEach(([name, withResult]) => {
+            lines.push(colors.header(`with("${name}", ${withResult.steps[0].code})`));
+            lines.push(...formatSteps(withResult.steps));
+            lines.push('');
+        });
+    }
+
+    // Add debug info
+    lines.push(colors.header('Debug Info:'));
+    lines.push(colors.code(`Value: ${formatValue(result.result)}`));
+    lines.push(colors.code(`Context: ${formatValue(context)}`));
+    lines.push('');
+
     // Add with expressions if present
     if (result.withResults) {
         Object.entries(result.withResults).forEach(([name, withResult]) => {

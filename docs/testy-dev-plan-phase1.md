@@ -108,13 +108,17 @@ function transformWithExpressions(
 interface VerifyChain<T> {
   with(name: string, expression: any): VerifyChain<T>;
   msg(template: string): VerifyChain<T>;
-  satisfies<R>(predicate: (value: T) => R | ValidationResult): VerifyChain<T>;
+  
+  // Utility methods (available at any point)
+  context(): Record<string, unknown>;
+  throws(errorType?: Constructor<Error>): boolean;
 }
 
 class NoOpChain implements VerifyChain<any> {
   with() { return this; }
   msg() { return this; }
-  satisfies() { return this; }
+  context() { return {}; }
+  throws() { return false; }
 }
 ```
 
@@ -205,12 +209,10 @@ interface ExpressionNode {
 interface VerifyChain<T> {
   with(name: string, expression: any): VerifyChain<T>;
   msg(template: string): VerifyChain<T>;
-  satisfies<R>(predicate: (value: T) => R | ValidationResult): VerifyChain<T>;
-}
-
-interface ValidationResult {
-  valid: boolean;
-  message?: string;
+  
+  // Utility methods (available at any point)
+  context(): Record<string, unknown>;
+  throws(errorType?: Constructor<Error>): boolean;
 }
 
 interface VerificationError {

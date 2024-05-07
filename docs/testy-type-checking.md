@@ -69,39 +69,90 @@ interface VerifyChain<T> {
   // Core chain methods
   with(name: string, expression: any): VerifyChain<T>;
   msg(template: string): VerifyChain<T>;
-  satisfies<R>(predicate: (value: T) => R | ValidationResult): VerifyChain<T>;
+  
+  // Utility methods (available at any point)
+  context(): Record<string, unknown>;
+  throws(errorType?: Constructor<Error>): boolean;
+  
+  // Future advanced features
+  timeout(ms: number): VerifyChain<T>;
+  retry(options: RetryOptions): VerifyChain<T>;
+  skip(condition: boolean, reason?: string): VerifyChain<T>;
+  inspect(): VerifyChain<T>;
+  debug(): VerifyChain<T>;
 }
 ```
 
 ### Type-Specific Chains
 
+While Testy maintains type-specific chain interfaces for future extensibility, the core interfaces are intentionally minimal:
+
 ```typescript
-interface StringVerifyChain<T extends string> extends VerifyChain<T> {
-  matches(pattern: RegExp): StringVerifyChain<T>;
-  startsWith(prefix: string): StringVerifyChain<T>;
-  endsWith(suffix: string): StringVerifyChain<T>;
-  includes(substring: string): StringVerifyChain<T>;
-  length(len: number): StringVerifyChain<T>;
+interface StringVerifyChain extends VerifyChain<string> {
+    // Core chain methods
+    with<V>(name: string, value: V): StringVerifyChain;
+    msg(template: string): StringVerifyChain;
+    
+    // Utility methods
+    context(): Record<string, unknown>;
+    throws(errorType?: Constructor<Error>): boolean;
 }
 
-interface ArrayVerifyChain<T extends any[]> extends VerifyChain<T> {
-  includes(item: any): ArrayVerifyChain<T>;
-  length(len: number): ArrayVerifyChain<T>;
-  contains(predicate: (item: any) => boolean): ArrayVerifyChain<T>;
-  every(predicate: (item: any) => boolean): ArrayVerifyChain<T>;
-  some(predicate: (item: any) => boolean): ArrayVerifyChain<T>;
+interface ArrayVerifyChain<T> extends VerifyChain<T[]> {
+    // Core chain methods
+    with<V>(name: string, value: V): ArrayVerifyChain<T>;
+    msg(template: string): ArrayVerifyChain<T>;
+    
+    // Utility methods
+    context(): Record<string, unknown>;
+    throws(errorType?: Constructor<Error>): boolean;
 }
 
 interface ObjectVerifyChain<T extends object> extends VerifyChain<T> {
-  hasProperty(key: string | symbol, value?: any): ObjectVerifyChain<T>;
-  hasProperties(props: Record<string, any>): ObjectVerifyChain<T>;
+    // Core chain methods
+    with<V>(name: string, value: V): ObjectVerifyChain<T>;
+    msg(template: string): ObjectVerifyChain<T>;
+    
+    // Utility methods
+    context(): Record<string, unknown>;
+    throws(errorType?: Constructor<Error>): boolean;
 }
 
-interface PromiseVerifyChain<T extends Promise<U>, U> extends VerifyChain<T> {
-  resolves(): Promise<VerifyChain<U>>;
-  rejects(): Promise<VerifyChain<Error>>;
-  eventually(timeout?: number): Promise<VerifyChain<U>>;
-}
+interface PromiseVerifyChain<T> extends VerifyChain<Promise<T>> {
+    // Core chain methods
+    with<V>(name: string, value: V): PromiseVerifyChain<T>;
+    msg(template: string): PromiseVerifyChain<T>;
+    
+    // Promise-specific methods (maintained as they provide unique functionality)
+    resolves(): Promise<VerifyChain<T>>;
+    rejects(): Promise<VerifyChain<Error>>;
+    eventually(timeout?: number): Promise<VerifyChain<T>>;
+    
+    // Utility methods
+    context(): Record<string, unknown>;
+    throws(errorType?: Constructor<Error>): boolean;
+    }
+```
+
+The design favors direct expressions in `verify()` over specialized chain methods:
+
+```typescript
+// Instead of specialized chain methods:
+verify(email).matches(/^[^@]+@[^@]+$/);
+
+// Prefer direct expressions with full tracing:
+verify(/^[^@]+@[^@]+$/.test(email))
+  .msg('Invalid email format')
+  .with('email', email);
+
+// Instead of array methods:
+verify(users).includes(user);
+
+// Prefer native array methods:
+verify(users.includes(user))
+  .msg('User not found')
+  .with('users', users)
+  .with('user', user);
 ```
 
 ## Runtime Type Inference

@@ -7,6 +7,7 @@ import {
     PromiseVerifyChain,
     ObjectVerifyChain
 } from './types.js';
+import { VerificationError } from './errors.js';
 import { createNoOpChain } from './no-op-chain.js';
 import { createChain } from './chain.js';
 
@@ -24,25 +25,64 @@ export function createVerify(config: VerifyConfig): VerifyFunction {
             return createNoOpChain(expression) as any;
         }
 
-        // Handle function inputs by evaluating them
-        const value = typeof expression === 'function'
-            ? expression()
-            : expression;
+        // Create chain with initial value
+        const chain = createChain(expression, config);
 
-        // Create chain with evaluated result and config
-        const chain = createChain(value, config);
+        // Add implicit satisfies check for boolean expressions
+        if (typeof expression === 'function') {
+            try {
+                const result = expression();
+                if (typeof result !== 'boolean') {
+                    throw new VerificationError({
+                        config,
+                        value: expression,
+                        message: 'Function must return a boolean value',
+                        evaluationSteps: `${expression.toString()} → ${result}`
+                    });
+                }
+                chain.satisfies(() => ({
+                    valid: result,
+                    message: result ? undefined : `Expression returned false: ${expression.toString()}`
+                }));
+            } catch (error) {
+                if (error instanceof VerificationError) {
+                    throw error;
+                }
+                throw new VerificationError({
+                    config,
+                    value: expression,
+                    message: error instanceof Error ? error.message : String(error),
+                    evaluationSteps: `${expression.toString()} → threw error`
+                });
+            }
+        } else if (typeof expression === 'boolean') {
+            chain.satisfies(() => ({
+                valid: expression,
+                message: expression ? undefined : `Expected ${expression} to be true`
+            }));
+        } else if (typeof expression === 'object' && expression !== null) {
+            // For objects, arrays, etc. - no implicit check
+            return chain;
+        } else {
+            // For other values, treat as truthy/falsy
+            const value = Boolean(expression);
+            chain.satisfies(() => ({
+                valid: value,
+                message: value ? undefined : `Expected ${expression} to be truthy`
+            }));
+        }
 
-        // Return appropriate chain type based on value type
-        if (typeof value === 'string') {
+        // Return appropriate chain type based on expression type
+        if (typeof expression === 'string') {
             return chain as StringVerifyChain;
         }
-        if (Array.isArray(value)) {
+        if (Array.isArray(expression)) {
             return chain as ArrayVerifyChain<unknown>;
         }
-        if (value instanceof Promise) {
+        if (expression instanceof Promise) {
             return chain as PromiseVerifyChain<unknown>;
         }
-        if (value && typeof value === 'object') {
+        if (expression && typeof expression === 'object') {
             return chain as ObjectVerifyChain<object>;
         }
         return chain as VerifyChain<unknown>;

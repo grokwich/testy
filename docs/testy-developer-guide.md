@@ -64,14 +64,16 @@ For webpack or other bundler-based projects, the Babel plugin is recommended ins
 Testy follows a specific grammar for verification chains to ensure consistency and enable proper tooling support:
 
 ```
-verify_chain = verify() -> msg()? -> with()* -> (type_method | satisfies())*
+verify_chain = verify() -> msg()? -> with()* -> type_method*
+utility_methods = context() | throws() | advanced_features  // Available at any point
 ```
 
 This means:
 1. `verify()` must be the first call in any chain
 2. `msg()` is optional but must immediately follow `verify()` if present
 3. `with()` calls come after `msg()` (or directly after `verify()` if no `msg()`)
-4. Type-specific methods or `satisfies()` come at the end
+4. Type-specific methods come at the end
+5. Utility methods can be called at any point
 
 ### Valid Chain Examples
 
@@ -98,7 +100,6 @@ verify(userAge >= minAge)
   .msg('Age verification failed')
   .with('userAge', user.profile.age)
   .with('minAge', config.minAge)
-  .satisfies(isValid => isValid)
 ```
 
 ### Invalid Chain Examples
@@ -286,12 +287,14 @@ const testy = createVerify({ name: 'testy', enabled: process.env.NODE_ENV !== 'p
 assert(condition).msg('This must always be true');
 
 // For test frameworks
-expect(result).satisfies(validateResult);
+verify(validateResult(result))
+  .msg('Validation failed')
+  .with('result', result);
 
 // Detailed embedded tests, disabled in production
-testy(() => complexValidation())
-  .with('details', getValidationDetails())
-  .msg('Validation failed with details: #{details}');
+verify(complexValidation())
+  .msg('Validation failed with details: #{details}')
+  .with('details', getValidationDetails());
 ```
 
 ### Fluent API with Chaining
@@ -299,50 +302,66 @@ testy(() => complexValidation())
 ```typescript
 import { verify } from '@cmdr-dev/testy';
 
-verify(response.status)
-  .context('API Authentication')
-  .satisfies(status => status >= 200 && status < 300)
-  .msg(`API returned error status ${response.status}`);
+verify(response.status >= 200 && response.status < 300)
+  .msg('API returned error status #{status}')
+  .with('status', response.status);
 
 verify(user.canAccess(resource))
+  .msg('User #{user.name} lacks permission to access #{resource.name}')
   .with('user', user)
   .with('resource', resource)
-  .with('permissions', user.permissions)
-  .msg(`User #{user.name} lacks permission to access #{resource.name}`);
+  .with('permissions', user.permissions);
 ```
 
-### Type-Specific Verifications
+### Expression-Based Verification
 
-The API detects types at runtime and provides appropriate methods:
+The core power of Testy comes from its ability to transform and trace complex expressions, providing detailed evaluation steps when assertions fail. The canonical pattern is to put complete expressions inside `verify()`:
 
 ```typescript
-// String verification (detected at runtime)
-verify(email).matches(/^[^@]+@[^@]+\.[^@]+$/);
+// Direct expression verification
+verify(email.match(/^[^@]+@[^@]+\.[^@]+$/) !== null)
+  .msg('Invalid email format')
+  .with('email', email);
 
-// Array verification (detected at runtime)
-verify(users).includes(expectedUser);
+// Array verification using native methods
+verify(users.includes(expectedUser))
+  .msg('Expected users to include #{expected}')
+  .with('expected', expectedUser);
 
-// Object verification (detected at runtime)
-verify(response).hasProperty('data');
+// Object property verification
+verify('data' in response && response.data !== null)
+  .msg('Response missing data');
 
-// Exception verification
+// Exception verification using throws()
 verify(() => riskyFunction()).throws(ValidationError);
 ```
 
-### Custom Validation with Satisfies
+### Expression Decomposition Pattern
+
+Testy enables clean, readable verification through expression decomposition using `with()`:
 
 ```typescript
-// Simple predicate
-verify(userAge).satisfies(age => age >= 18);
+// Instead of repetitive or complex expressions
+verify(users.findById(uid).age >= 18 && users.findById(uid).profile.verified === true)
+  .msg('User does not meet requirements');
 
-// Complex validation with custom messaging
-verify(user).satisfies(user => {
-  if (!user.email) return { valid: false, message: "Email is required" };
-  if (!user.name) return { valid: false, message: "Name is required" };
-  return { valid: true };
-});
+// Use with() to decompose for clarity and DRY code
+verify(user.age >= 18 && user.profile.verified === true)
+  .msg('User does not meet requirements')
+  .with('user', users.findById(uid));
+```
 
-// Using with external validation libraries
+This pattern offers:
+- Full expression tracing for both main condition and decomposed parts
+- DRY code by evaluating complex expressions only once
+- Cleaner, more readable assertion conditions
+- Rich error messages that can reference decomposed parts
+
+### Integration with External Libraries
+
+When integrating with external validation libraries, you can wrap their results in a verify expression:
+
+```typescript
 import { z } from 'zod';
 
 const userSchema = z.object({
@@ -350,14 +369,71 @@ const userSchema = z.object({
   email: z.string().email()
 });
 
-verify(user).satisfies(u => {
-  const result = userSchema.safeParse(u);
-  return {
-    valid: result.success,
-    message: result.success ? undefined : result.error.message
-  };
-});
+// Using verify with Zod
+verify(userSchema.safeParse(user).success)
+  .msg('Invalid user data: #{error}')
+  .with('error', () => userSchema.safeParse(user).error?.message)
+  .with('user', user);
 ```
+
+### Testing Verification Failures
+
+The `throws()` method provides a clean way to test for expected failures:
+
+```typescript
+// Test that a verification fails as expected
+verify(() => validateEmail("invalid"))
+  .throws()  // Returns true if verification throws
+  .msg('Expected email validation to fail');
+
+// Test for specific error types
+verify(() => riskyOperation())
+  .throws(ValidationError)  // Checks error is instance of ValidationError
+  .msg('Expected ValidationError');
+```
+
+### Advanced Features
+
+Testy provides several advanced features for complex verification scenarios:
+
+```typescript
+// Timeout and retry behavior
+verify(asyncOperation())
+  .timeout(5000)  // Set 5 second timeout
+  .retry({        // Configure retry behavior
+    attempts: 3,
+    delay: 500,   // 500ms between attempts
+    backoff: 2    // Double delay after each attempt
+  })
+  .msg('Operation timed out');
+
+// Conditional verification
+verify(featureEnabled)
+  .skip(process.env.NODE_ENV === 'test', 'Skip in test env')
+  .msg('Feature flag check failed');
+
+// Debugging and inspection
+verify(complexOperation())
+  .debug()    // Enable detailed logging
+  .inspect()  // Show current verification state
+  .with('input', complexInput)
+  .msg('Operation failed with input #{input}');
+
+// Combined usage
+verify(flakeyApiCall())
+  .timeout(1000)
+  .retry({ attempts: 3, delay: 100 })
+  .skip(isOffline, 'Skip when offline')
+  .debug()
+  .msg('API call failed after #{attempts} attempts');
+```
+
+The advanced features provide:
+- **Timeout Control**: Set maximum execution time
+- **Retry Logic**: Configure retry attempts and backoff
+- **Conditional Execution**: Skip verifications based on conditions
+- **Debug Support**: Detailed logging and state inspection
+- **Flexible Composition**: All features can be combined as needed
 
 ## Message Templating
 

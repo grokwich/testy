@@ -20,10 +20,12 @@ export class NoOpChain<T> implements VerifyChain<T> {
     }
 
     satisfies(_predicate: (value: T) => boolean | ValidationResult): VerifyChain<T> {
+        // Skip evaluation for disabled verifications
         return this;
     }
 
     context(): Record<string, unknown> {
+        // Return empty context for disabled verifications
         return {};
     }
 }
@@ -41,31 +43,33 @@ export class NoOpStringChain implements StringVerifyChain {
     }
 
     satisfies(_predicate: (value: string) => boolean | ValidationResult): StringVerifyChain {
+        // Skip evaluation for disabled verifications
         return this;
     }
 
     context(): Record<string, unknown> {
+        // Return empty context for disabled verifications
         return {};
     }
 
     matches(_pattern: RegExp): StringVerifyChain {
-        return this;
+        return this as StringVerifyChain;
     }
 
     startsWith(_prefix: string): StringVerifyChain {
-        return this;
+        return this as StringVerifyChain;
     }
 
     endsWith(_suffix: string): StringVerifyChain {
-        return this;
+        return this as StringVerifyChain;
     }
 
     includes(_substring: string): StringVerifyChain {
-        return this;
+        return this as StringVerifyChain;
     }
 
     length(_length: number): StringVerifyChain {
-        return this;
+        return this as StringVerifyChain;
     }
 }
 
@@ -82,31 +86,33 @@ export class NoOpArrayChain<T> implements ArrayVerifyChain<T> {
     }
 
     satisfies(_predicate: (value: T[]) => boolean | ValidationResult): ArrayVerifyChain<T> {
+        // Skip evaluation for disabled verifications
         return this;
     }
 
     context(): Record<string, unknown> {
+        // Return empty context for disabled verifications
         return {};
     }
 
     includes(_item: T): ArrayVerifyChain<T> {
-        return this;
+        return this as ArrayVerifyChain<T>;
     }
 
     length(_length: number): ArrayVerifyChain<T> {
-        return this;
+        return this as ArrayVerifyChain<T>;
     }
 
     contains(_predicate: (item: T) => boolean): ArrayVerifyChain<T> {
-        return this;
+        return this as ArrayVerifyChain<T>;
     }
 
     every(_predicate: (item: T) => boolean): ArrayVerifyChain<T> {
-        return this;
+        return this as ArrayVerifyChain<T>;
     }
 
     some(_predicate: (item: T) => boolean): ArrayVerifyChain<T> {
-        return this;
+        return this as ArrayVerifyChain<T>;
     }
 }
 
@@ -123,19 +129,21 @@ export class NoOpObjectChain<T extends object> implements ObjectVerifyChain<T> {
     }
 
     satisfies(_predicate: (value: T) => boolean | ValidationResult): ObjectVerifyChain<T> {
+        // Skip evaluation for disabled verifications
         return this;
     }
 
     context(): Record<string, unknown> {
+        // Return empty context for disabled verifications
         return {};
     }
 
     hasProperty<K extends keyof T>(_key: K): ObjectVerifyChain<T> {
-        return this;
+        return this as ObjectVerifyChain<T>;
     }
 
     hasProperties<K extends keyof T>(_keys: K[]): ObjectVerifyChain<T> {
-        return this;
+        return this as ObjectVerifyChain<T>;
     }
 }
 
@@ -152,23 +160,25 @@ export class NoOpPromiseChain<T> implements PromiseVerifyChain<T> {
     }
 
     satisfies(_predicate: (value: Promise<T>) => boolean | ValidationResult): PromiseVerifyChain<T> {
+        // Skip evaluation for disabled verifications
         return this;
     }
 
     context(): Record<string, unknown> {
+        // Return empty context for disabled verifications
         return {};
     }
 
     async resolves(): Promise<VerifyChain<T>> {
-        return new NoOpChain<T>();
+        return this as unknown as VerifyChain<T>;
     }
 
     async rejects(): Promise<VerifyChain<Error>> {
-        return new NoOpChain<Error>();
+        return this as unknown as VerifyChain<Error>;
     }
 
     async eventually(): Promise<VerifyChain<T>> {
-        return new NoOpChain<T>();
+        return this as unknown as VerifyChain<T>;
     }
 }
 

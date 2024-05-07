@@ -1,4 +1,9 @@
 /**
+ * Constructor type for error types
+ */
+export type Constructor<T> = { new(...args: any[]): T };
+
+/**
  * Configuration for verify function
  */
 export interface VerifyConfig {
@@ -22,63 +27,53 @@ export interface VerifyChain<T> {
     // Add message template
     msg(template: string): VerifyChain<T>;
 
-    // Add type-specific validation
-    satisfies(predicate: (value: T) => boolean | ValidationResult): VerifyChain<T>;
-
     // Get current context
     context(): Record<string, unknown>;
+
+    // Test for expected errors
+    throws(errorType?: Constructor<Error>): boolean;
 }
 
 /**
  * String-specific verification methods
  */
-export interface StringVerifyChain {
+export interface StringVerifyChain extends VerifyChain<string> {
     with<V>(name: string, value: V): StringVerifyChain;
     msg(template: string): StringVerifyChain;
-    satisfies(predicate: (value: string) => boolean | ValidationResult): StringVerifyChain;
     context(): Record<string, unknown>;
-    matches(pattern: RegExp): StringVerifyChain;
-    startsWith(prefix: string): StringVerifyChain;
-    endsWith(suffix: string): StringVerifyChain;
-    includes(substring: string): StringVerifyChain;
-    length(length: number): StringVerifyChain;
+    throws(errorType?: Constructor<Error>): boolean;
 }
 
 /**
  * Array-specific verification methods
  */
-export interface ArrayVerifyChain<T> {
+export interface ArrayVerifyChain<T> extends VerifyChain<T[]> {
     with<V>(name: string, value: V): ArrayVerifyChain<T>;
     msg(template: string): ArrayVerifyChain<T>;
-    satisfies(predicate: (value: T[]) => boolean | ValidationResult): ArrayVerifyChain<T>;
     context(): Record<string, unknown>;
-    includes(item: T): ArrayVerifyChain<T>;
-    length(length: number): ArrayVerifyChain<T>;
-    contains(predicate: (item: T) => boolean): ArrayVerifyChain<T>;
-    every(predicate: (item: T) => boolean): ArrayVerifyChain<T>;
-    some(predicate: (item: T) => boolean): ArrayVerifyChain<T>;
+    throws(errorType?: Constructor<Error>): boolean;
 }
 
 /**
  * Object-specific verification methods
  */
-export interface ObjectVerifyChain<T extends object> {
+export interface ObjectVerifyChain<T extends object> extends VerifyChain<T> {
     with<V>(name: string, value: V): ObjectVerifyChain<T>;
     msg(template: string): ObjectVerifyChain<T>;
-    satisfies(predicate: (value: T) => boolean | ValidationResult): ObjectVerifyChain<T>;
     context(): Record<string, unknown>;
-    hasProperty<K extends keyof T>(key: K): ObjectVerifyChain<T>;
-    hasProperties<K extends keyof T>(keys: K[]): ObjectVerifyChain<T>;
+    throws(errorType?: Constructor<Error>): boolean;
 }
 
 /**
  * Promise-specific verification methods
  */
-export interface PromiseVerifyChain<T> {
+export interface PromiseVerifyChain<T> extends VerifyChain<Promise<T>> {
     with<V>(name: string, value: V): PromiseVerifyChain<T>;
     msg(template: string): PromiseVerifyChain<T>;
-    satisfies(predicate: (value: Promise<T>) => boolean | ValidationResult): PromiseVerifyChain<T>;
     context(): Record<string, unknown>;
+    throws(errorType?: Constructor<Error>): boolean;
+
+    // Promise-specific methods
     resolves(): Promise<VerifyChain<T>>;
     rejects(): Promise<VerifyChain<Error>>;
     eventually(): Promise<VerifyChain<T>>;
@@ -133,6 +128,7 @@ export interface VerificationResult {
         result: any;
         steps: EvaluationStep[];
     }>;
+    evaluationSteps?: string;
 }
 
 /**

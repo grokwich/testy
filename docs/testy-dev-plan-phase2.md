@@ -117,7 +117,7 @@ class TransformVerifyChain<T> implements VerifyChain<T> {
     return this;
   }
   
-  satisfies<R>(predicate: (value: T) => R | ValidationResult): VerifyChain<T> {
+  protected _satisfies(result: ValidationResult): VerifyChain<T> {
     // Transform the expression and with expressions
     const transformed = transformChain(
       this._expression,
@@ -217,15 +217,24 @@ function createChainForValue<T>(value: T, config: VerifyConfig): VerifyChain<T> 
 
 class StringVerifyChain<T extends string> extends TransformVerifyChain<T> {
   matches(pattern: RegExp): StringVerifyChain<T> {
-    return this.satisfies(value => pattern.test(value));
+    return this._satisfies({
+      valid: pattern.test(value),
+      message: `Expected string to match pattern ${pattern}`
+    });
   }
   
   startsWith(prefix: string): StringVerifyChain<T> {
-    return this.satisfies(value => value.startsWith(prefix));
+    return this._satisfies({
+      valid: value.startsWith(prefix),
+      message: `Expected string to start with "${prefix}"`
+    });
   }
   
   endsWith(suffix: string): StringVerifyChain<T> {
-    return this.satisfies(value => value.endsWith(suffix));
+    return this._satisfies({
+      valid: value.endsWith(suffix),
+      message: `Expected string to end with "${suffix}"`
+    });
   }
   
   // More string-specific methods...
@@ -368,7 +377,10 @@ interface VerifyChain<T> {
   with(name: string, expression: any): VerifyChain<T>;
   msg(template: string): VerifyChain<T>;
   context(description: string): VerifyChain<T>;
-  satisfies<R>(predicate: (value: T) => R | ValidationResult): VerifyChain<T>;
+  
+  // Utility methods (available at any point)
+  context(): Record<string, unknown>;
+  throws(errorType?: Constructor<Error>): boolean;
 }
 
 interface StringVerifyChain<T extends string> extends VerifyChain<T> {

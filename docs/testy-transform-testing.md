@@ -23,14 +23,14 @@ This document outlines the comprehensive testing strategy for Testy's expression
 Testy enforces strict grammar rules for verification chains:
 
 ```
-verify_chain = verify() -> msg()? -> with()* -> (type_method | satisfies())*
+verify_chain = verify() -> msg()? -> with()* -> type_method*
 ```
 
 This means:
 1. `verify()` must be the first call in any chain
 2. `msg()` is optional but must immediately follow `verify()` if present
 3. `with()` calls come after `msg()` (or directly after `verify()` if no `msg()`)
-4. Type-specific methods or `satisfies()` come at the end
+4. Type-specific methods come at the end
 5. No interleaving of method types allowed
 
 ### Evaluation Order and Variable Resolution

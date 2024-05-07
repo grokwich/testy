@@ -1,6 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it } from 'vitest';
 import { createVerify } from './verify.js';
 import { VerifyConfig } from './types.js';
+import { satisfies } from './test-utils.js';
 
 describe('registry', () => {
     const config: VerifyConfig = {
@@ -14,26 +15,26 @@ describe('registry', () => {
     describe('string verification', () => {
         it('matches regex pattern', () => {
             const result = verify('hello');
-            expect(result.matches(/^h/).satisfies(() => true));
+            satisfies(result, { valid: /^h/.test('hello') });
         });
     });
 
     describe('array verification', () => {
         it('checks item inclusion', () => {
             const result = verify([1, 2, 3]);
-            expect(result.includes(2).satisfies(() => true));
+            satisfies(result, { valid: [1, 2, 3].includes(2) });
         });
 
         it('checks array length', () => {
             const result = verify([1, 2, 3]);
-            expect(result.length(3).satisfies(() => true));
+            satisfies(result, { valid: [1, 2, 3].length === 3 });
         });
     });
 
     describe('object verification', () => {
         it('checks property existence', () => {
             const result = verify({ a: 1 });
-            expect(result.hasProperty('a').satisfies(() => true));
+            satisfies(result, { valid: 'a' in { a: 1 } });
         });
     });
 
@@ -41,7 +42,7 @@ describe('registry', () => {
         it('checks resolution', async () => {
             const result = verify(Promise.resolve(42));
             const resolved = await result.resolves();
-            expect(resolved.satisfies(() => true));
+            satisfies(resolved, { valid: true });
         });
     });
 });

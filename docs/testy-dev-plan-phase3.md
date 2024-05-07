@@ -490,10 +490,16 @@ const dateExtension: VerifyExtension<Date> = {
   typeGuard: (value): value is Date => value instanceof Date,
   methods: {
     isBefore(this: VerifyChain<Date>, date: Date): VerifyChain<Date> {
-      return this.satisfies(value => value < date);
+      return this._satisfies({
+        valid: value < date,
+        message: `Expected date to be before ${date}`
+      });
     },
     isAfter(this: VerifyChain<Date>, date: Date): VerifyChain<Date> {
-      return this.satisfies(value => value > date);
+      return this._satisfies({
+        valid: value > date,
+        message: `Expected date to be after ${date}`
+      });
     }
   }
 };

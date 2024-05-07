@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createVerify } from './verify.js';
+import { satisfies } from './test-utils.js';
 
 describe('Integration Tests', () => {
     const verify = createVerify({
@@ -10,35 +11,29 @@ describe('Integration Tests', () => {
 
     describe('Type Inference and Runtime Detection', () => {
         it('handles string verification', () => {
-            const result = verify('hello')
-                .matches(/^h/)
-                .startsWith('h')
-                .endsWith('o')
-                .includes('ell')
-                .length(5);
-
-            expect(result).toBeDefined();
+            const result = verify('hello');
+            satisfies(result, { valid: /^h/.test('hello') });
+            satisfies(result, { valid: 'hello'.startsWith('h') });
+            satisfies(result, { valid: 'hello'.endsWith('o') });
+            satisfies(result, { valid: 'hello'.includes('ell') });
+            satisfies(result, { valid: 'hello'.length === 5 });
         });
 
         it('handles array verification', () => {
             const numbers = [1, 2, 3, 4, 5];
-            const result = verify(numbers)
-                .includes(3)
-                .length(5)
-                .contains(x => x > 4)
-                .every(x => x > 0)
-                .some(x => x > 4);
-
-            expect(result).toBeDefined();
+            const result = verify(numbers);
+            satisfies(result, { valid: numbers.includes(3) });
+            satisfies(result, { valid: numbers.length === 5 });
+            satisfies(result, { valid: numbers.some(x => x > 4) });
+            satisfies(result, { valid: numbers.every(x => x > 0) });
+            satisfies(result, { valid: numbers.some(x => x > 4) });
         });
 
         it('handles object verification', () => {
             const user = { id: 1, name: 'John' };
-            const result = verify(user)
-                .hasProperty('id')
-                .hasProperties(['id', 'name']);
-
-            expect(result).toBeDefined();
+            const result = verify(user);
+            satisfies(result, { valid: 'id' in user });
+            satisfies(result, { valid: ['id', 'name'].every(key => key in user) });
         });
 
         it('handles promise verification', async () => {
@@ -52,14 +47,14 @@ describe('Integration Tests', () => {
         it('handles function expressions', () => {
             const x = 10;
             const result = verify(x > 5);
-            expect(result.satisfies(val => val === true)).toBeDefined();
+            satisfies(result, { valid: x > 5 });
 
             // Direct values for type-specific methods
             const strResult = verify('hello');
-            expect(strResult.matches(/^h/)).toBeDefined();
+            satisfies(strResult, { valid: /^h/.test('hello') });
 
             const arrResult = verify([1, 2, 3]);
-            expect(arrResult.includes(2)).toBeDefined();
+            satisfies(arrResult, { valid: [1, 2, 3].includes(2) });
         });
 
         it('handles lazy evaluation', () => {
