@@ -1,146 +1,87 @@
 /**
- * Constructor type for error types
+ * Core types for the Testy verification system.
+ * This is a minimal implementation for the POC.
  */
-export type Constructor<T> = { new(...args: any[]): T };
 
 /**
- * Configuration for verify function
+ * Input structure for the verification system.
+ * Contains all information needed for verification.
  */
-export interface VerifyConfig {
-    // Whether verification is enabled
-    enabled: boolean;
+export interface VerifyInput {
+    chain: {
+        expression: {
+            code: string;
+            location: { line: number; column: number; };
+        };
+        message?: {
+            template: string;
+            location?: { line: number; column: number; };
+        };
+        withValues: Array<{
+            name: string;
+            code: string;
+            location: { line: number; column: number; };
+        }>;
+    };
 
-    // Original expression string
-    expression: string;
+    evaluators: {
+        main: (context: Record<string, any>) => any;
+        withExpressions: Array<{
+            name: string;
+            evaluate: (context: Record<string, any>) => any;
+        }>;
+    };
 
-    // Function name used for verify
-    verifyName: string;
+    ast: {
+        code: string;
+        nodes: Record<string, ExpressionNode>;
+        rootNode: string;
+        evalOrder: string[];
+    };
 }
 
 /**
- * Chain for building verifications
+ * Node in the expression AST.
+ * Minimal structure with just code and dependencies.
  */
-export interface VerifyChain<T> {
-    // Add named value to context
-    with<V>(name: string, value: V): VerifyChain<T>;
-
-    // Add message template
-    msg(template: string): VerifyChain<T>;
-
-    // Get current context
-    context(): Record<string, unknown>;
-
-    // Test for expected errors
-    throws(errorType?: Constructor<Error>): boolean;
-}
-
-/**
- * String-specific verification methods
- */
-export interface StringVerifyChain extends VerifyChain<string> {
-    with<V>(name: string, value: V): StringVerifyChain;
-    msg(template: string): StringVerifyChain;
-    context(): Record<string, unknown>;
-    throws(errorType?: Constructor<Error>): boolean;
-}
-
-/**
- * Array-specific verification methods
- */
-export interface ArrayVerifyChain<T> extends VerifyChain<T[]> {
-    with<V>(name: string, value: V): ArrayVerifyChain<T>;
-    msg(template: string): ArrayVerifyChain<T>;
-    context(): Record<string, unknown>;
-    throws(errorType?: Constructor<Error>): boolean;
-}
-
-/**
- * Object-specific verification methods
- */
-export interface ObjectVerifyChain<T extends object> extends VerifyChain<T> {
-    with<V>(name: string, value: V): ObjectVerifyChain<T>;
-    msg(template: string): ObjectVerifyChain<T>;
-    context(): Record<string, unknown>;
-    throws(errorType?: Constructor<Error>): boolean;
-}
-
-/**
- * Promise-specific verification methods
- */
-export interface PromiseVerifyChain<T> extends VerifyChain<Promise<T>> {
-    with<V>(name: string, value: V): PromiseVerifyChain<T>;
-    msg(template: string): PromiseVerifyChain<T>;
-    context(): Record<string, unknown>;
-    throws(errorType?: Constructor<Error>): boolean;
-
-    // Promise-specific methods
-    resolves(): Promise<VerifyChain<T>>;
-    rejects(): Promise<VerifyChain<Error>>;
-    eventually(): Promise<VerifyChain<T>>;
-}
-
-/**
- * Function that creates a verification chain
- */
-export type VerifyFunction = {
-    <T extends string>(expression: T): StringVerifyChain;
-    <T extends any[]>(expression: T): ArrayVerifyChain<T[number]>;
-    <T extends Promise<any>>(expression: T): PromiseVerifyChain<T extends Promise<infer P> ? P : never>;
-    <T extends object>(expression: T): ObjectVerifyChain<T>;
-    <T>(expression: T): VerifyChain<T>;
-}
-
-/**
- * Result of a validation
- */
-export interface ValidationResult {
-    valid: boolean;
-    message?: string;
-}
-
-/**
- * Error thrown when verification fails
- */
-export interface VerificationErrorOptions {
-    config: VerifyConfig;
-    value: unknown;
-    message?: string;
-    context?: string;
-    withValues?: Record<string, unknown>;
-}
-
-/**
- * Step in the evaluation process
- */
-export interface EvaluationStep {
-    type: string;
+export interface ExpressionNode {
     code: string;
-    value: any;
+    dependencies: string[];
 }
 
 /**
- * Result of a verification
+ * Test case structure for verifying the pipeline.
  */
-export interface VerificationResult {
-    result: any;
-    steps: EvaluationStep[];
-    withResults: Record<string, {
-        result: any;
-        steps: EvaluationStep[];
+export interface VerifyTestCase {
+    name: string;
+    chainCode: string;
+
+    expectChain?: {
+        withStepsCount?: number;
+        hasMessage?: boolean;
+        messageContains?: string;
+        validate?: (chain: VerifyInput['chain']) => void;
+    };
+
+    expectTransform?: {
+        validate: (input: VerifyInput) => void;
+    };
+
+    expectEvaluation?: Array<{
+        name: string;
+        fixture?: Record<string, any>;
+        passes?: boolean;
+        throws?: boolean | string | RegExp;
+        validate?: (result: true | Error) => void;
     }>;
-    evaluationSteps?: string;
 }
 
 /**
- * Error message formatter
+ * Error thrown when verification fails.
  */
-export interface Formatter {
-    format(error: VerificationErrorOptions): string;
-}
-
-/**
- * Error reporter
- */
-export interface Reporter {
-    report(error: VerificationErrorOptions): void;
+export class VerificationError extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = 'VerificationError';
+    }
 }

@@ -1,16 +1,15 @@
 {
-  "extends": "../../tsconfig.base.json",
-  "compilerOptions": {
-    "outDir": "./dist",
-    "rootDir": "./src",
-    "lib": ["es2020"],
-    "module": "NodeNext",
-    "moduleResolution": "NodeNext",
-    "target": "es2020"
-  },
-  "include": ["src/**/*"],
-  "exclude": ["node_modules", "dist"],
-  "references": [
-    { "path": "../shared" }
-  ]
+    "extends": "../../tsconfig.base.json",
+    "compilerOptions": {
+        "outDir": "./dist",
+        "rootDir": "./src",
+        "composite": true,
+        "declaration": true,
+        "declarationMap": true
+    },
+    "references": [
+        { "path": "../core" }
+    ],
+    "include": ["src/**/*"],
+    "exclude": ["node_modules", "dist"]
 }

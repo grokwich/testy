@@ -64,16 +64,15 @@ For webpack or other bundler-based projects, the Babel plugin is recommended ins
 Testy follows a specific grammar for verification chains to ensure consistency and enable proper tooling support:
 
 ```
-verify_chain = verify() -> msg()? -> with()* -> type_method*
-utility_methods = context() | throws() | advanced_features  // Available at any point
+verify_chain = verify() -> msg()? -> with()*
+utility_methods = context() | throws()  // Available at any point
 ```
 
 This means:
 1. `verify()` must be the first call in any chain
 2. `msg()` is optional but must immediately follow `verify()` if present
 3. `with()` calls come after `msg()` (or directly after `verify()` if no `msg()`)
-4. Type-specific methods come at the end
-5. Utility methods can be called at any point
+4. Utility methods can be called at any point
 
 ### Valid Chain Examples
 
@@ -90,10 +89,9 @@ verify(userAge >= minAge)
   .with('userAge', user.age)
   .with('minAge', 18)
 
-// With type-specific methods
-verify(email)
+// With direct expressions
+verify(email.match(/^[^@]+@[^@]+$/) !== null)
   .with('email', user.email)
-  .matches(/^[^@]+@[^@]+$/)
 
 // Full chain with all components
 verify(userAge >= minAge)
@@ -110,11 +108,6 @@ verify(value > 0)
   .with('value', computeValue())
   .msg('Invalid')  // msg() must come before with()
 
-// ❌ INVALID: with() after type methods
-verify(text)
-  .matches(/pattern/)
-  .with('text', userInput)  // with() must come before type methods
-
 // ❌ INVALID: multiple msg() calls
 verify(value > 0)
   .msg('First message')
@@ -126,8 +119,7 @@ verify(value > 0)
 1. **Single verify()**: Each chain must start with exactly one `verify()` call
 2. **Optional msg()**: At most one `msg()` call, must immediately follow `verify()`
 3. **Multiple with()**: Zero or more `with()` calls after `msg()` (or directly after `verify()`)
-4. **Validation methods**: Type-specific methods and `satisfies()` come last
-5. **No interleaving**: Methods must appear in the specified order
+4. **No interleaving**: Methods must appear in the specified order
 
 ## Lazy Evaluation
 
@@ -468,11 +460,11 @@ verify(asyncFunction()).eventually();
 // Promise-specific chain methods
 verify(fetchUserData())
   .resolves()
-  .then(result => verify(result).hasProperty('email'));
+  .then(result => verify('email' in result));
 
 verify(invalidOperation())
   .rejects()
-  .then(error => verify(error).hasProperty('code', 'INVALID_OP'));
+  .then(error => verify('code' in error && error.code === 'INVALID_OP'));
 ```
 
 ## Production Usage Patterns
@@ -498,10 +490,12 @@ const assert = createVerify({
 
 function validateUser(user) {
   // Only runs in dev/test
-  testy(user.profile).hasProperty('preferences');
+  testy('preferences' in user.profile)
+    .msg('User profile must have preferences');
 
   // Always runs - critical invariant
-  assert(user.id).msg('User ID is required');
+  verify(user.id !== undefined)
+    .msg('User ID is required');
 }
 ```
 
@@ -633,34 +627,32 @@ Testy provides both runtime type detection and compile-time type inference:
 
 1. **Compile-Time Type Inference**: The `verify()` function infers the appropriate chain type based on the input:
    ```typescript
-   // String verification - TypeScript infers StringVerifyChain
-   verify("hello").matches(/pattern/);
+   // String verification
+   verify("hello".match(/pattern/) !== null);
 
-   // Array verification - TypeScript infers ArrayVerifyChain<number>
-   verify([1, 2, 3]).includes(2);
+   // Array verification
+   verify([1, 2, 3].includes(2));
 
-   // Promise verification - TypeScript infers PromiseVerifyChain<string>
+   // Promise verification
    verify(Promise.resolve("result")).resolves();
 
-   // Object verification - TypeScript infers ObjectVerifyChain<User>
-   verify(user).hasProperty("name");
+   // Object verification
+   verify('name' in user);
    ```
 
-2. **Runtime Type Detection**: Methods are available based on the actual runtime value type:
+2. **Runtime Type Detection**: Use native JavaScript methods for type-specific operations:
    ```typescript
    function validateInput(value: unknown) {
        if (typeof value === 'string') {
-           verify(value).matches(/pattern/);  // StringVerifyChain methods available
+           verify(value.match(/pattern/) !== null);  // Use native string methods
        } else if (Array.isArray(value)) {
-           verify(value).includes(item);      // ArrayVerifyChain methods available
+           verify(value.includes(item));  // Use native array methods
        }
    }
    ```
 
-3. **Type-Safe Chains**: Each chain type provides its own set of type-specific methods:
-   - `StringVerifyChain`: `matches()`, `startsWith()`, `endsWith()`, `includes()`, `length()`
-   - `ArrayVerifyChain<T>`: `includes()`, `length()`, `contains()`, `every()`, `some()`
-   - `ObjectVerifyChain<T>`: `hasProperty()`, `hasProperties()`
+3. **Type-Safe Chains**: Each chain type provides its own set of methods:
+   - `VerifyChain<T>`: `with()`, `msg()`, `context()`, `throws()`
    - `PromiseVerifyChain<T>`: `resolves()`, `rejects()`, `eventually()`
 
 4. **Generic Type Support**: Type parameters are preserved throughout the chain:
@@ -670,8 +662,8 @@ Testy provides both runtime type detection and compile-time type inference:
        name: string;
    }
 
-   // TypeScript knows this is ArrayVerifyChain<User>
-   verify(users).every(user => user.name.length > 0);
+   // TypeScript knows this is VerifyChain<User[]>
+   verify(users.every(user => user.name.length > 0));
    ```
 
 5. **Function Expression Types**: Type inference works with both direct values and functions:
@@ -687,12 +679,10 @@ If migrating from a previous version that used TypeScript generics:
 
 ```typescript
 // Old code
-verify<string>(userInput)
-  .matches(/pattern/);
+verify<string>(userInput).matches(/pattern/);
 
 // New code
-verify(userInput)  // No generic type parameter
-  .matches(/pattern/);  // Works if userInput is a string at runtime
+verify(userInput.match(/pattern/) !== null);  // Use native string methods
 ```
 
 ## Troubleshooting

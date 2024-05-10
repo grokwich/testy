@@ -1,122 +1,207 @@
-import { declare } from '@babel/helper-plugin-utils';
 import { NodePath } from '@babel/traverse';
-import {
-    arrowFunctionExpression,
-    blockStatement,
-    CallExpression,
-    callExpression,
-    Expression,
-    identifier,
-    isArrowFunctionExpression,
-    isFunctionExpression,
-    numericLiteral,
-    returnStatement,
-    unaryExpression
-} from '@babel/types';
-import { ChainParseError } from './chain-parser.js';
-import { handleError, transformVerifyChain } from './transformation.js';
-import { TesyBabelPluginOptions } from './types.js';
+import * as t from '@babel/types';
+import { transformSync } from '@babel/core';
+import type { VerifyInput } from '@cmdr-dev/testy-core';
 
-const DEFAULT_OPTIONS: Required<TesyBabelPluginOptions> = {
-    disableInProduction: true,
-    runtimeName: '_testy_verify',
-    verifyNames: ['verify', 'assert', 'expect', 'testy'],
-    sourceMaps: true,
-    cache: true
-};
+/**
+ * Transform chain code into VerifyInput structure.
+ */
+export function transformChainCode(code: string): VerifyInput {
+    let capturedInput: VerifyInput | undefined;
 
-function logPluginState(title: string, opts: Required<TesyBabelPluginOptions>) {
-    console.log('\n[Plugin State]', title);
-    console.log('- NODE_ENV:', process.env.NODE_ENV);
-    console.log('- Options:', {
-        disableInProduction: opts.disableInProduction,
-        runtimeName: opts.runtimeName,
-        verifyNames: opts.verifyNames
+    const result = transformSync(code, {
+        plugins: [babelPlugin],
+        parserOpts: {
+            sourceType: 'module'
+        }
     });
+
+    if (!result?.code) {
+        throw new Error('Failed to transform code');
+    }
+
+    // Execute the transformed code to get the VerifyInput
+    const fn = new Function('_testy_verify', `
+        const verify = (...args) => {
+            ${result.code}
+        };
+        verify();
+    `);
+
+    fn((input: VerifyInput) => {
+        capturedInput = input;
+    });
+
+    if (!capturedInput) {
+        throw new Error('Failed to capture VerifyInput');
+    }
+
+    return capturedInput;
 }
 
-export default declare<TesyBabelPluginOptions>((api: any, options: TesyBabelPluginOptions = {}) => {
-    api.assertVersion(7);
+/**
+ * Check if a node is a verify() call
+ */
+function isVerifyCall(path: NodePath<t.CallExpression>): boolean {
+    const callee = path.node.callee;
+    return callee.type === 'Identifier' && callee.name === 'verify';
+}
 
-    const opts: Required<TesyBabelPluginOptions> = {
-        ...DEFAULT_OPTIONS,
-        ...options,
-        verifyNames: options.verifyNames || DEFAULT_OPTIONS.verifyNames,
-        runtimeName: options.runtimeName || DEFAULT_OPTIONS.runtimeName
+/**
+ * Build AST nodes for an expression
+ */
+function buildNodes(expression: t.Expression, nodeId: number, path: NodePath): Record<string, any> {
+    const nodes: Record<string, any> = {};
+
+    switch (expression.type) {
+        case 'BinaryExpression':
+            // Add nodes for left and right operands
+            const leftNodes = buildNodes(expression.left as t.Expression, nodeId, path);
+            const rightNodes = buildNodes(expression.right as t.Expression, nodeId + Object.keys(leftNodes).length, path);
+            const currentId = `n${nodeId + Object.keys(leftNodes).length + Object.keys(rightNodes).length}`;
+
+            return {
+                ...leftNodes,
+                ...rightNodes,
+                [currentId]: {
+                    code: path.toString(),
+                    dependencies: [
+                        Object.keys(leftNodes)[Object.keys(leftNodes).length - 1],
+                        Object.keys(rightNodes)[Object.keys(rightNodes).length - 1]
+                    ]
+                }
+            };
+
+        case 'MemberExpression':
+            const objNodes = buildNodes(expression.object as t.Expression, nodeId, path);
+            const currentMemberId = `n${nodeId + Object.keys(objNodes).length}`;
+
+            return {
+                ...objNodes,
+                [currentMemberId]: {
+                    code: path.toString(),
+                    dependencies: [Object.keys(objNodes)[Object.keys(objNodes).length - 1]]
+                }
+            };
+
+        case 'Identifier':
+            return {
+                [`n${nodeId}`]: {
+                    code: expression.name,
+                    dependencies: []
+                }
+            };
+
+        case 'NumericLiteral':
+            return {
+                [`n${nodeId}`]: {
+                    code: String(expression.value),
+                    dependencies: []
+                }
+            };
+
+        default:
+            throw new Error(`Unsupported expression type: ${expression.type}`);
+    }
+}
+
+/**
+ * Build evaluator function for an expression
+ */
+function buildEvaluator(expression: t.Expression): string {
+    switch (expression.type) {
+        case 'BinaryExpression':
+            const left = buildEvaluator(expression.left as t.Expression);
+            const right = buildEvaluator(expression.right as t.Expression);
+            return `(${left} ${expression.operator} ${right})`;
+
+        case 'MemberExpression':
+            const object = buildEvaluator(expression.object as t.Expression);
+            const property = expression.property.type === 'Identifier' ? expression.property.name : '';
+            return `${object}?.${property}`;
+
+        case 'Identifier':
+            return `(context.${expression.name} !== undefined ? context.${expression.name} : ${expression.name})`;
+
+        case 'NumericLiteral':
+            return String(expression.value);
+
+        default:
+            throw new Error(`Unsupported expression type: ${expression.type}`);
+    }
+}
+
+/**
+ * Build VerifyInput from a verify() call
+ */
+function buildVerifyInput(path: NodePath<t.CallExpression>): VerifyInput {
+    const verifyExpression = path.node.arguments[0] as t.Expression;
+    const nodes = buildNodes(verifyExpression, 1, path);
+    const evalCode = buildEvaluator(verifyExpression);
+
+    // Get chain steps
+    const chainSteps = {
+        expression: {
+            code: path.toString(),
+            location: {
+                line: path.node.loc?.start.line ?? 0,
+                column: path.node.loc?.start.column ?? 0
+            }
+        },
+        withValues: []
     };
 
-    logPluginState('Plugin Initialization', opts);
+    // Build evaluators
+    const evaluators = {
+        main: new Function('context', `return ${evalCode};`) as (context: Record<string, any>) => any,
+        withExpressions: []
+    };
+
+    // Build AST
+    const ast = {
+        code: path.toString(),
+        nodes,
+        rootNode: Object.keys(nodes)[Object.keys(nodes).length - 1],
+        evalOrder: Object.keys(nodes)
+    };
 
     return {
-        name: 'testy-transform',
+        chain: chainSteps,
+        evaluators,
+        ast
+    };
+}
+
+/**
+ * Build _testy_verify() call
+ */
+function buildTestyVerifyCall(verifyInput: VerifyInput) {
+    const verifyInputObj = t.objectExpression([
+        t.objectProperty(t.identifier('chain'), t.valueToNode(verifyInput.chain)),
+        t.objectProperty(t.identifier('evaluators'), t.valueToNode(verifyInput.evaluators)),
+        t.objectProperty(t.identifier('ast'), t.valueToNode(verifyInput.ast))
+    ]);
+
+    return t.callExpression(
+        t.identifier('_testy_verify'),
+        [verifyInputObj]
+    );
+}
+
+/**
+ * Babel plugin
+ */
+const babelPlugin = function() {
+    return {
         visitor: {
-            CallExpression(path: NodePath<CallExpression>) {
-                try {
-                    // Return early if not a verify call
-                    const callee = path.get('callee');
-                    if (!callee.isIdentifier() || !opts.verifyNames.includes(callee.node.name)) {
-                        return;
-                    }
-
-                    // Remove verify calls in production if configured
-                    if (opts.disableInProduction && process.env.NODE_ENV === 'production') {
-                        console.log('[Production Mode] Found verify call:', path.toString());
-                        console.log('- Removing verify call entirely');
-
-                        // Replace with void 0 (undefined)
-                        path.replaceWith(
-                            unaryExpression('void', numericLiteral(0))
-                        );
-                        path.skip();
-                        return;
-                    }
-
-                    // Transform the verify chain
-                    console.log('\n[Transform] Processing verify call:', path.toString());
-                    console.log('- Verify name:', callee.node.name);
-                    console.log('- Runtime name:', opts.runtimeName);
-
-                    // Check if the expression is already a function
-                    const expression = path.node.arguments[0] as Expression;
-                    const isAlreadyLazy = isArrowFunctionExpression(expression) || isFunctionExpression(expression);
-                    console.log('- Expression is', isAlreadyLazy ? 'already lazy' : 'not lazy');
-
-                    if (!isAlreadyLazy) {
-                        // Transform to lazy function
-                        const lazyFn = arrowFunctionExpression(
-                            [],
-                            blockStatement([returnStatement(expression)])
-                        );
-                        path.node.arguments[0] = lazyFn;
-                        console.log('- Transformed to lazy function');
-                    }
-
-                    // Transform the verify chain
-                    console.log('- Transforming verify chain');
-                    const transformed = transformVerifyChain(path, opts);
-                    if (!transformed) {
-                        console.log('- Chain transformation failed');
-                        return;
-                    }
-
-                    // Replace with runtime call
-                    const runtimeCall = callExpression(
-                        identifier(opts.runtimeName),
-                        [transformed.evaluationFn, transformed.metadata]
-                    );
-                    console.log('- Final transformation:', runtimeCall.toString());
-
-                    // In development mode, transform the verify call
-                    path.replaceWith(runtimeCall);
-                } catch (error: unknown) {
-                    if (error instanceof ChainParseError) {
-                        console.log('\n[Error] Chain parse error:', error.message);
-                        throw error.path.buildCodeFrameError(error.message);
-                    }
-                    console.log('\n[Error] Transformation error:', error);
-                    handleError(path, error);
+            CallExpression(path: NodePath<t.CallExpression>) {
+                if (isVerifyCall(path)) {
+                    const verifyInput = buildVerifyInput(path);
+                    path.replaceWith(buildTestyVerifyCall(verifyInput));
                 }
             }
         }
     };
-});
+};
+
+export default babelPlugin;

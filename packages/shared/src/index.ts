@@ -1,1 +1,2 @@
-export * from './types.js';
+// Re-export types from core
+export * from '@cmdr-dev/testy-core';
