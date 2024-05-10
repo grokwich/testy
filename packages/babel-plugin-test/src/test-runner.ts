@@ -46,7 +46,7 @@ export function runVerifyTest(testCase: VerifyTestCase) {
 
         // Phase 3: Evaluation
         if (testCase.expectEvaluation) {
-            testCase.expectEvaluation.forEach(evalCase => {
+            testCase.expectEvaluation.forEach((evalCase: { name: string; fixture?: Record<string, any>; passes?: boolean; throws?: boolean | string | RegExp; validate?: (result: true | Error) => void }) => {
                 it(`should evaluate correctly: ${evalCase.name}`, () => {
                     const input = { ...verifyInput, context: evalCase.fixture };
 

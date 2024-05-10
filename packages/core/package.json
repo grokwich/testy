@@ -14,10 +14,6 @@
         "build": "tsc",
         "test": "vitest",
         "test:coverage": "vitest run --coverage",
-        "clean": "rm -rf dist coverage reports"
-    },
-    "dependencies": {
-        "@babel/traverse": "^7.22.0",
-        "@babel/types": "^7.22.0"
+        "clean": "rm -rf dist coverage reports && rm -f tsconfig.tsbuildinfo"
     }
 }

@@ -1,5 +1,5 @@
 import { describe, expect } from 'vitest';
-import { VerifyTestCase } from '@cmdr-dev/testy-core';
+import { VerifyTestCase, VerifyInput } from '@cmdr-dev/testy-core';
 import { runVerifyTest } from './test-runner';
 
 describe('POC Verification', () => {
@@ -21,7 +21,7 @@ describe('POC Verification', () => {
 
         // Phase 2: Transform Structure
         expectTransform: {
-            validate: (input) => {
+            validate: (input: VerifyInput) => {
                 expect(input.ast.nodes["n5"].code).toBe('user.age >= minAge');
                 expect(input.ast.nodes["n5"].dependencies).toEqual(["n3", "n4"]);
             }
@@ -36,6 +36,14 @@ describe('POC Verification', () => {
                     config: { minAge: 18 }
                 },
                 passes: true
+            },
+            {
+                name: 'fails with underage user',
+                fixture: {
+                    user: { profile: { age: 16 } },
+                    config: { minAge: 18 }
+                },
+                throws: 'User age 16 must be at least 18'
             }
         ]
     };

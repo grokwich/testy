@@ -8,7 +8,8 @@
         "declarationMap": true
     },
     "references": [
-        { "path": "../core" }
+        { "path": "../core" },
+        { "path": "../shared" }
     ],
     "include": ["src/**/*"],
     "exclude": ["node_modules", "dist"]
