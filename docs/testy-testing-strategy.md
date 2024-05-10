@@ -1,313 +1,374 @@
 # Testy: Testing Strategy
 
-## Overview
-
-This document outlines the testing strategy for Testy, focusing on a progressive, pipeline-based approach that mirrors the verification process. The strategy enables comprehensive testing while maintaining DRY principles and clear test organization.
-
-## Core Testing Principles
-
-1. **Pipeline-Based Testing**: Tests follow the natural verification pipeline:
-   - Chain Building
-   - Expression Transformation
-   - Runtime Evaluation
-
-2. **Progressive Validation**: Each test can validate one or more phases of the pipeline, with each phase building on the previous.
-
-3. **Single Source of Truth**: Each test case starts with the actual verify chain code that developers would write.
-
-## Test Case Structure
-
-The test case structure enables testing any combination of verification phases:
-
-```typescript
-interface VerifyTestCase {
-  name: string;
-  chainCode: string;  // Original verify chain code
-  
-  // Test chain building phase (optional)
-  expectChain?: {
-    withStepsCount?: number;
-    hasMessage?: boolean;
-    messageContains?: string;
-    validate?: (chain: VerifyInput['chain']) => void;
-  };
-  
-  // Test transformation phase (optional)
-  expectTransform?: {
-    validate?: (input: VerifyInput) => void;
-  };
-  
-  // Test evaluation phase with different fixtures (optional)
-  expectEvaluation?: Array<{
-    name: string;
-    fixture?: Record<string, any>;  // Test data setup
-    passes?: boolean;
-    throws?: boolean | string | RegExp;
-    validate?: (result: true | VerificationError) => void;
-  }>;
-}
-```
-
-## Example Test Cases
-
-### Basic Verification Test
-
-```typescript
-const testCase: VerifyTestCase = {
-  name: 'basic comparison',
-  chainCode: 'verify(x > 5).msg("Value too small: #{x}")',
-  
-  // Test chain structure
-  expectChain: {
-    withStepsCount: 0,
-    hasMessage: true,
-    messageContains: 'Value too small'
-  },
-  
-  // Test transformation
-  expectTransform: {
-    validate: (input) => {
-      expect(input.chain.expression.code).toBe('x > 5');
-      expect(input.ast.nodes["n3"].dependencies).toEqual(["n1", "n2"]);
-    }
-  },
-  
-  // Test evaluation
-  expectEvaluation: [
-    {
-      name: 'passes when x > 5',
-      fixture: { x: 10 },
-      passes: true
-    },
-    {
-      name: 'fails when x <= 5',
-      fixture: { x: 3 },
-      throws: true,
-      validate: (error) => {
-        expect(error.message).toContain('Value too small: 3');
-      }
-    }
-  ]
-};
-```
-
-### Complex Chain Test
-
-```typescript
-const testCase: VerifyTestCase = {
-  name: 'complex chain with multiple with expressions',
-  chainCode: `
-    verify(user.age >= minAge)
-      .msg('User age #{age} must be at least #{required}')
-      .with('age', user.profile.settings.age)
-      .with('required', config.requirements.minAge)
-  `,
-  
-  // Test chain structure
-  expectChain: {
-    withStepsCount: 2,
-    hasMessage: true,
-    validate: (chain) => {
-      expect(chain.withValues[0].name).toBe('age');
-      expect(chain.withValues[1].name).toBe('required');
-    }
-  },
-  
-  // Test transformation
-  expectTransform: {
-    validate: (input) => {
-      // Verify AST structure
-      expect(input.ast.nodes["n5"].code).toBe('user.age >= minAge');
-      expect(input.ast.nodes["n5"].dependencies).toEqual(["n3", "n4"]);
-      
-      // Verify with expressions
-      expect(input.chain.withValues).toHaveLength(2);
-      expect(input.chain.withValues[0].name).toBe('age');
-      expect(input.chain.withValues[1].name).toBe('required');
-    }
-  },
-  
-  // Test evaluation
-  expectEvaluation: [
-    {
-      name: 'passes with valid age',
-      fixture: {
-        user: { profile: { settings: { age: 21 } } },
-        config: { requirements: { minAge: 18 } }
-      },
-      passes: true
-    },
-    {
-      name: 'fails with underage user',
-      fixture: {
-        user: { profile: { settings: { age: 16 } } },
-        config: { requirements: { minAge: 18 } }
-      },
-      throws: true,
-      validate: (error) => {
-        expect(error.message).toContain('User age 16 must be at least 18');
-      }
-    }
-  ]
-};
-```
-
-## Test Runner Implementation
-
-The test runner processes each phase progressively:
-
-```typescript
-function runVerifyTest(testCase: VerifyTestCase) {
-  describe(testCase.name, () => {
-    // Phase 1: Chain Building
-    let verifyInput: VerifyInput;
-    
-    beforeAll(() => {
-      verifyInput = transformChainCode(testCase.chainCode);
-    });
-    
-    if (testCase.expectChain) {
-      it('should have correct chain structure', () => {
-        const { expectChain } = testCase;
-        
-        if (expectChain.withStepsCount !== undefined) {
-          expect(verifyInput.chain.withValues.length).toBe(expectChain.withStepsCount);
-        }
-        
-        if (expectChain.hasMessage !== undefined) {
-          expect(!!verifyInput.chain.message).toBe(expectChain.hasMessage);
-        }
-        
-        if (expectChain.messageContains) {
-          expect(verifyInput.chain.message?.template).toContain(expectChain.messageContains);
-        }
-        
-        if (expectChain.validate) {
-          expectChain.validate(verifyInput.chain);
-        }
-      });
-    }
-    
-    // Phase 2: Transformation
-    if (testCase.expectTransform) {
-      it('should have correct transformation structure', () => {
-        const { expectTransform } = testCase;
-        
-        if (expectTransform.validate) {
-          expectTransform.validate(verifyInput);
-        }
-      });
-    }
-    
-    // Phase 3: Evaluation
-    if (testCase.expectEvaluation) {
-      testCase.expectEvaluation.forEach(evalCase => {
-        it(`should evaluate correctly: ${evalCase.name}`, () => {
-          const input = createVerificationInput(verifyInput, evalCase.fixture);
-          
-          if (evalCase.passes) {
-            expect(() => _testy_verify(input)).not.toThrow();
-          } else if (evalCase.throws === true) {
-            expect(() => _testy_verify(input)).toThrow();
-          } else if (typeof evalCase.throws === 'string') {
-            expect(() => _testy_verify(input)).toThrow(evalCase.throws);
-          } else if (evalCase.throws instanceof RegExp) {
-            expect(() => _testy_verify(input)).toThrow(evalCase.throws);
-          }
-          
-          if (evalCase.validate) {
-            try {
-              const result = _testy_verify(input);
-              evalCase.validate(result);
-            } catch (error) {
-              evalCase.validate(error);
-            }
-          }
-        });
-      });
-    }
-  });
-}
-```
+This document outlines the testing approach for the verification system, organized by architectural layer.
 
 ## Test Organization
 
-Tests are organized by feature area:
+Tests are organized to match the system's layered architecture:
 
 ```
-packages/
-├── core/
-│   └── tests/
-│       ├── basic-verifications.test.ts
-│       ├── complex-chains.test.ts
-│       ├── error-handling.test.ts
-│       └── async-operations.test.ts
-├── babel-plugin/
-│   └── tests/
-│       ├── chain-collection.test.ts
-│       └── source-maps.test.ts
-└── test-utils/
-    ├── test-case.ts
-    ├── test-runner.ts
-    └── helpers.ts
+packages/babel-plugin-test/
+├── src/
+│   ├── chain-building/       # Chain building layer tests
+│   ├── expression-building/  # Expression building layer tests
+│   ├── transformation/       # Chain transformation layer tests
+│   └── runtime/             # Runtime verification tests
 ```
 
-## Test Categories
+## 1. Chain Building Layer Tests
 
-### 1. Basic Verifications
+### Method Order Validation
+```typescript
+describe('Chain Building', () => {
+  it('enforces correct method order', () => {
+    const builder = new VerifyChainBuilder('x > 5', location);
+    
+    // Valid order
+    expect(() => {
+      builder
+        .msg('Value must be greater than 5')
+        .with('value', getValue())
+        .throws(ValidationError);
+    }).not.toThrow();
+    
+    // Invalid order
+    expect(() => {
+      builder
+        .with('value', getValue())
+        .msg('Value must be greater than 5');
+    }).toThrow('msg() must come before with()');
+  });
+});
+```
 
-Test simple verification patterns:
-- Binary expressions (>, <, ===, etc.)
-- Logical expressions (&&, ||)
-- Member expressions (obj.prop)
-- Function calls
+### Expression Validation
+```typescript
+describe('Expression Validation', () => {
+  it('validates main expression', () => {
+    // Valid expressions
+    expect(() => new VerifyChainBuilder('x > 5', location)).not.toThrow();
+    expect(() => new VerifyChainBuilder('user.age >= minAge', location)).not.toThrow();
+    
+    // Invalid expressions
+    expect(() => new VerifyChainBuilder('', location))
+      .toThrow('Expression cannot be empty');
+    expect(() => new VerifyChainBuilder('x >', location))
+      .toThrow('Invalid expression syntax');
+  });
+  
+  it('validates with expressions', () => {
+    const builder = new VerifyChainBuilder('x > 5', location);
+    
+    // Valid with expression
+    expect(() => builder.with('value', 'user.profile.age')).not.toThrow();
+    
+    // Invalid with expression
+    expect(() => builder.with('value', ''))
+      .toThrow('With expression cannot be empty');
+  });
+});
+```
 
-### 2. Complex Chains
+## 2. Expression Building Layer Tests
 
-Test complex verification patterns:
-- Multiple with expressions
-- Message templates
-- Error type checking
-- Value resolution from fixture and scope
+### AST Node Building
+```typescript
+describe('AST Node Building', () => {
+  it('builds nodes for binary expressions', () => {
+    const nodes = expressionBuilder.buildNodes('x > 5');
+    
+    expect(nodes).toEqual({
+      n1: { code: 'x', dependencies: [] },
+      n2: { code: '5', dependencies: [] },
+      n3: { code: 'x > 5', dependencies: ['n1', 'n2'] }
+    });
+  });
+  
+  it('builds nodes for member expressions', () => {
+    const nodes = expressionBuilder.buildNodes('user.profile.age');
+    
+    expect(nodes).toEqual({
+      n1: { code: 'user', dependencies: [] },
+      n2: { code: 'user.profile', dependencies: ['n1'] },
+      n3: { code: 'user.profile.age', dependencies: ['n2'] }
+    });
+  });
+});
+```
 
-### 3. Error Handling
+### Evaluator Generation
+```typescript
+describe('Evaluator Generation', () => {
+  it('generates evaluator for binary expressions', () => {
+    const evaluator = expressionBuilder.buildEvaluator('x > 5');
+    
+    // Test with context
+    expect(evaluator({ x: 10 })).toBe(true);
+    expect(evaluator({ x: 3 })).toBe(false);
+    
+    // Test with scope
+    const x = 7;
+    expect(evaluator({})).toBe(true);
+  });
+  
+  it('generates evaluator for member expressions', () => {
+    const evaluator = expressionBuilder.buildEvaluator('user.profile.age');
+    
+    expect(evaluator({
+      user: { profile: { age: 25 } }
+    })).toBe(25);
+    
+    expect(evaluator({
+      user: null
+    })).toBeUndefined();
+  });
+});
+```
 
-Test error scenarios:
-- Invalid expressions
-- Runtime errors
-- Type mismatches
-- Missing values in fixture
+## 3. Chain Transformation Layer Tests
 
-### 4. Async Operations
+### Chain Data Validation
+```typescript
+describe('Chain Data Validation', () => {
+  it('validates chain data structure', () => {
+    const validData = {
+      expression: {
+        code: 'x > 5',
+        location: { line: 1, column: 1 }
+      },
+      withValues: []
+    };
+    
+    expect(() => chainTransformer.transformChain(validData)).not.toThrow();
+    
+    const invalidData = {
+      expression: { code: 'x > 5' } // Missing location
+    };
+    
+    expect(() => chainTransformer.transformChain(invalidData))
+      .toThrow('Invalid chain data structure');
+  });
+});
+```
 
-Test async verification patterns:
-- Explicit await in expressions
-- Promise handling
-- Async value resolution
+### VerifyInput Generation
+```typescript
+describe('VerifyInput Generation', () => {
+  it('generates complete VerifyInput structure', () => {
+    const chainData = {
+      expression: {
+        code: 'user.age >= minAge',
+        location: { line: 1, column: 1 }
+      },
+      message: {
+        template: 'User age must be at least #{minAge}',
+        location: { line: 2, column: 1 }
+      },
+      withValues: [
+        {
+          name: 'age',
+          code: 'user.profile.age',
+          location: { line: 3, column: 1 }
+        }
+      ]
+    };
+    
+    const { verifyInput } = chainTransformer.transformChain(chainData);
+    
+    expect(verifyInput).toMatchObject({
+      chain: chainData,
+      evaluators: {
+        main: expect.any(Function),
+        withExpressions: [
+          {
+            name: 'age',
+            evaluate: expect.any(Function)
+          }
+        ]
+      },
+      ast: {
+        code: 'user.age >= minAge',
+        nodes: expect.any(Object),
+        rootNode: expect.any(String),
+        evalOrder: expect.any(Array)
+      }
+    });
+  });
+});
+```
 
-## Benefits of This Approach
+## 4. Runtime Layer Tests
 
-1. **DRY Testing**: Each test case defines the verify chain once and tests multiple aspects.
+### Context Building
+```typescript
+describe('Context Building', () => {
+  it('builds context from with expressions', async () => {
+    const input = {
+      chain: { /* ... */ },
+      evaluators: {
+        withExpressions: [
+          {
+            name: 'age',
+            evaluate: ctx => ctx.user?.profile?.age
+          },
+          {
+            name: 'minAge',
+            evaluate: ctx => ctx.config?.minAge
+          }
+        ]
+      }
+    };
+    
+    const context = {
+      user: { profile: { age: 25 } },
+      config: { minAge: 18 }
+    };
+    
+    const result = await _testy_verify(input, context);
+    expect(result).toBe(true);
+  });
+});
+```
 
-2. **Progressive Validation**: Issues are caught early in the pipeline, making debugging easier.
+### Error Handling
+```typescript
+describe('Error Handling', () => {
+  it('formats error messages with context', () => {
+    const input = {
+      chain: {
+        expression: {
+          code: 'user.age >= minAge',
+          location: { line: 1, column: 1 }
+        },
+        message: {
+          template: 'User age #{age} must be at least #{minAge}',
+          location: { line: 2, column: 1 }
+        }
+      },
+      evaluators: { /* ... */ }
+    };
+    
+    const context = {
+      age: 16,
+      minAge: 18
+    };
+    
+    expect(() => _testy_verify(input, context))
+      .toThrow('User age 16 must be at least 18');
+  });
+});
+```
 
-3. **Comprehensive Coverage**: Tests can cover the entire verification process or focus on specific phases.
+## Integration Tests
 
-4. **Clear Structure**: Test organization mirrors the system architecture.
+Integration tests verify the complete transformation pipeline:
 
-5. **Maintainable**: Easy to add new test cases and extend existing ones.
+```typescript
+describe('End-to-End Transformation', () => {
+  it('transforms and executes verification chain', () => {
+    const code = `
+      verify(user.age >= minAge)
+        .msg('User age #{age} must be at least #{required}')
+        .with('age', user.profile.age)
+        .with('required', config.minAge);
+    `;
+    
+    const transformed = transformChainCode(code);
+    
+    expect(transformed).toMatchSnapshot();
+    
+    const context = {
+      user: { profile: { age: 25 } },
+      config: { minAge: 18 }
+    };
+    
+    expect(() => eval(transformed)).not.toThrow();
+  });
+});
+```
 
-6. **Self-Documenting**: Test cases serve as documentation for how the system works.
+## Performance Tests
 
-## Future Extensions
+Performance tests measure transformation and runtime overhead:
 
-The test framework can be extended to support:
+```typescript
+describe('Performance', () => {
+  it('measures transformation time', () => {
+    const start = performance.now();
+    
+    for (let i = 0; i < 1000; i++) {
+      transformChainCode(`verify(x > ${i})`);
+    }
+    
+    const duration = performance.now() - start;
+    expect(duration).toBeLessThan(1000); // Less than 1ms per transformation
+  });
+  
+  it('measures runtime overhead', () => {
+    const input = getTestInput();
+    const start = performance.now();
+    
+    for (let i = 0; i < 10000; i++) {
+      _testy_verify(input, { x: i });
+    }
+    
+    const duration = performance.now() - start;
+    expect(duration).toBeLessThan(100); // Less than 0.01ms per verification
+  });
+});
+```
 
-1. **Property-Based Testing**: Generate test cases for comprehensive coverage
-2. **Performance Testing**: Measure transformation and evaluation times
-3. **Visual Testing**: Generate diagrams of AST structures
-4. **Coverage Analysis**: Track which parts of the verification pipeline are tested
+## Test Utilities
 
-## Conclusion
+Common test utilities are provided in the test-utils package:
 
-This testing strategy provides a solid foundation for ensuring Testy's reliability while maintaining developer productivity. The progressive, pipeline-based approach enables comprehensive testing while keeping the test code DRY and maintainable.
+```typescript
+// AST testing utilities
+export function expectNodes(nodes: Record<string, ExpressionNode>, expected: any) {
+  expect(nodes).toMatchObject(expected);
+}
+
+// Chain testing utilities
+export function buildTestChain(expression: string) {
+  return new VerifyChainBuilder(expression, { line: 1, column: 1 });
+}
+
+// Transformation testing utilities
+export function expectTransformed(code: string, expected: any) {
+  const result = transformChainCode(code);
+  expect(result).toMatchObject(expected);
+}
+```
+
+## Test Coverage
+
+Coverage requirements by layer:
+
+1. Chain Building Layer: 100%
+   - All chain methods
+   - All validation rules
+   - Error cases
+
+2. Expression Building Layer: 100%
+   - All expression types
+   - All node building cases
+   - All evaluator cases
+
+3. Chain Transformation Layer: 100%
+   - All transformation steps
+   - All error cases
+   - Edge cases
+
+4. Runtime Layer: 100%
+   - All verification cases
+   - All error handling
+   - Context building
+
+## Continuous Integration
+
+Tests are run:
+- On every commit (unit tests)
+- On pull requests (all tests)
+- Nightly (performance tests)
+
+Coverage reports are generated and tracked over time.

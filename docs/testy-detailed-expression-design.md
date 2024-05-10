@@ -1,314 +1,305 @@
 # Testy: Expression Design
 
+This document details the design of expression handling in the verification system.
+
 ## Overview
 
-The expression system handles transformation, evaluation, and error reporting for verification expressions. This document details the AST structure, transformation process, and runtime evaluation.
+Expressions are processed through multiple layers:
 
-## Expression AST Structure
+1. **Parsing Layer** - Initial AST creation from source code
+2. **Expression Building Layer** - Converting expressions to nodes and evaluators
+3. **Runtime Layer** - Evaluating expressions with context
 
-### Core Types
+## Expression Types
+
+The system handles these expression types:
 
 ```typescript
-interface VerifyInput {
-  // Chain structure (minimal)
-  chain: {
-    file?: string;
-    expression: {
-      code: string;
-      location: { line: number; column: number; };
-    };
-    message?: {
-      template: string;
-      location?: { line: number; column: number; };
-    };
-    withValues: Array<{
-      name: string;
-      code: string;
-      location: { line: number; column: number; };
-    }>;
-    throws?: {
-      errorType: any;
-      location?: { line: number; column: number; };
-    };
-  };
-  
-  // Evaluators (for runtime usage)
-  evaluators: {
-    main: (context: Record<string, any>) => any;
-    withExpressions: Array<{
-      name: string;
-      evaluate: (context: Record<string, any>) => any;
-    }>;
-  };
-  
-  // AST structure (for error reporting)
-  ast: {
-    code: string;
-    nodes: Record<string, ExpressionNode>;
-    rootNode: string; // ID of root node
-    evalOrder: string[]; // Node IDs in evaluation order
-  };
-}
+type Expression =
+  | BinaryExpression   // x > 5, user.age >= minAge
+  | MemberExpression   // user.profile.age
+  | Identifier        // x, user, minAge
+  | Literal          // 5, "hello", true
+  | CallExpression   // getData(), fetch('/api')
+  | AwaitExpression // await fetch('/api')
+```
 
+## Expression Building Layer
+
+### AST Node Building
+
+Each expression is converted into a set of nodes with dependencies:
+
+```typescript
 interface ExpressionNode {
-  code: string;               // The source code for this node
-  dependencies: string[];     // IDs of nodes that must be evaluated first
+  code: string;
+  dependencies: string[];
 }
 
-interface ExpressionResult {
-  value: any;
-  nodeOrder: string[];
-  values: Record<string, any>;
-  error?: {
-    nodeId: string;
-    error: Error;
-    partialValues: Record<string, any>;
-  };
-}
+type NodeMap = Record<string, ExpressionNode>;
 ```
 
-## Complete Example
-
-Here's a complete example of how a simple but non-trivial expression is transformed:
-
+Example transformation:
 ```typescript
-// Original code
-verify(user.profile.age > minAge)
-  .msg('User age #{age} must be at least #{required}')
-  .with('age', user.profile.age)
-  .with('required', config.requirements.minAge);
+// Expression: user.profile.age >= minAge
 
-// Transformed into:
-const verifyInput: VerifyInput = {
-  chain: {
-    file: 'src/user/validate.ts',
-    expression: {
-      code: 'user.profile.age > minAge',
-      location: { line: 42, column: 8 }
-    },
-    message: {
-      template: 'User age #{age} must be at least #{required}',
-      location: { line: 43, column: 4 }
-    },
-    withValues: [
-      {
-        name: 'age',
-        code: 'user.profile.age',
-        location: { line: 44, column: 4 }
-      },
-      {
-        name: 'required',
-        code: 'config.requirements.minAge',
-        location: { line: 45, column: 4 }
-      }
-    ]
+// Becomes:
+{
+  "n1": {
+    code: "user",
+    dependencies: []
   },
-  
-  evaluators: {
-    main: function(context) {
-      const userValue = context.user !== undefined ? context.user : user;
-      const ageValue = userValue?.profile?.age;
-      const minAgeValue = context.minAge !== undefined ? context.minAge : minAge;
-      return ageValue > minAgeValue;
-    },
-    withExpressions: [
-      {
-        name: 'age',
-        evaluate: function(context) {
-          const userValue = user;
-          return userValue?.profile?.age;
-        }
-      },
-      {
-        name: 'required',
-        evaluate: function(context) {
-          const configValue = config;
-          return configValue?.requirements?.minAge;
-        }
-      }
-    ]
+  "n2": {
+    code: "user.profile",
+    dependencies: ["n1"]
   },
-  
-  ast: {
-    code: 'user.profile.age > minAge',
-    nodes: {
-      "n1": {
-        code: "user",
-        dependencies: []
-      },
-      "n2": {
-        code: "user.profile",
-        dependencies: ["n1"]
-      },
-      "n3": {
-        code: "user.profile.age",
-        dependencies: ["n2"]
-      },
-      "n4": {
-        code: "minAge",
-        dependencies: []
-      },
-      "n5": {
-        code: "user.profile.age > minAge",
-        dependencies: ["n3", "n4"]
-      }
-    },
-    rootNode: "n5",
-    evalOrder: ["n1", "n2", "n3", "n4", "n5"]
-  }
-};
-```
-
-## Error Handling System
-
-The error handling system is designed to provide detailed, contextual error information:
-
-### 1. Error Capture and Attribution
-
-```typescript
-interface RuntimeError extends Error {
-  nodeId: string;          // Which node failed
-  expression: string;      // Expression being evaluated
-  partialValues: Record<string, any>;  // Values up to failure
-  location?: { line: number; column: number; };  // Location in source code
-}
-
-// In runtime.evaluateNode
-function evaluateNode(context: any, nodeId: string, values: Record<string, any>, getValueFn: () => any) {
-  try {
-    const value = getValueFn();
-    values[nodeId] = value;
-    return value;
-  } catch (error) {
-    // Enhance error with node information
-    const runtimeError = error as RuntimeError;
-    runtimeError.nodeId = nodeId;
-    runtimeError.expression = this.ast.nodes[nodeId].code;
-    runtimeError.partialValues = { ...values };
-    runtimeError.location = this.chain.expression.location;
-    throw runtimeError;
+  "n3": {
+    code: "user.profile.age",
+    dependencies: ["n2"]
+  },
+  "n4": {
+    code: "minAge",
+    dependencies: []
+  },
+  "n5": {
+    code: "user.profile.age >= minAge",
+    dependencies: ["n3", "n4"]
   }
 }
 ```
 
-### 2. Error Enhancement and Formatting
+### Evaluator Generation
+
+Each expression gets an evaluator function:
 
 ```typescript
-interface VerificationError {
-  message: string;        // User-friendly error message
-  expression: string;     // Failed expression
-  nodeId: string;        // Node where error occurred
-  values: Record<string, any>;  // All evaluation values
-  evaluationSteps: Array<{     // Detailed evaluation trace
-    nodeId: string;
-    expression: string;
-    result?: any;
-    error?: Error;
-  }>;
-  location?: { line: number; column: number; };  // Source location
-  cause?: Error;         // Original error
-}
+type Evaluator = (context: Record<string, any>) => any;
 
-function enhanceError(error: RuntimeError, ast: AST): VerificationError {
-  // Build evaluation steps up to error
-  const steps = ast.evalOrder
-    .filter(id => id in error.partialValues || id === error.nodeId)
-    .map(id => ({
-      nodeId: id,
-      expression: ast.nodes[id].code,
-      result: error.partialValues[id],
-      error: id === error.nodeId ? error : undefined
-    }));
-  
-  // Format error message
-  const message = formatErrorMessage({
-    error,
-    expression: ast.nodes[error.nodeId].code,
-    steps,
-    values: error.partialValues
-  });
-  
-  return new VerificationError({
-    message,
-    expression: ast.code,
-    nodeId: error.nodeId,
-    values: error.partialValues,
-    evaluationSteps: steps,
-    location: error.location,
-    cause: error
-  });
-}
-
-function formatErrorMessage(params: {
-  error: Error;
-  expression: string;
-  steps: EvaluationStep[];
-  values: Record<string, any>;
-}): string {
-  const { error, expression, steps, values } = params;
-  
-  // Build detailed error message
-  let message = `${error.message}\n`;
-  message += `Expression: ${expression}\n`;
-  message += 'Evaluation steps:\n';
-  
-  steps.forEach((step, index) => {
-    if (step.error) {
-      message += `${index + 1}. ${step.expression} → ✗ ${step.error.message}\n`;
-    } else {
-      message += `${index + 1}. ${step.expression} → ${formatValue(step.result)}\n`;
-    }
-  });
-  
-  return message;
+interface EvaluatorOptions {
+  useContext?: boolean;    // Whether to check context first
+  nullSafe?: boolean;      // Whether to use optional chaining
+  async?: boolean;         // Whether to handle promises
 }
 ```
 
-### 3. Example Error Output
-
+Example evaluators:
 ```typescript
-// For code:
-verify(user.profile.age > minAge)
-  .with('age', user.profile.age)
-  .with('minAge', config.requirements.minAge);
+// For: user.profile.age
+function evaluate(context) {
+  const userValue = context.user !== undefined ? context.user : user;
+  return userValue?.profile?.age;
+}
 
-// If user is null, produces:
+// For: x > 5
+function evaluate(context) {
+  const xValue = context.x !== undefined ? context.x : x;
+  return xValue > 5;
+}
+
+// For: await fetch('/api')
+async function evaluate(context) {
+  return await fetch('/api');
+}
+```
+
+## Expression Processing Pipeline
+
+### 1. Parse Expression
+```typescript
+const ast = parse('user.age >= minAge');
+// Produces Babel AST
+```
+
+### 2. Build Nodes
+```typescript
+const nodes = expressionBuilder.buildNodes(ast);
+// Produces dependency graph
+```
+
+### 3. Generate Evaluator
+```typescript
+const evaluator = expressionBuilder.buildEvaluator(ast);
+// Produces evaluator function
+```
+
+### 4. Runtime Evaluation
+```typescript
+const result = evaluator({
+  user: { age: 25 },
+  minAge: 18
+});
+// Produces actual value
+```
+
+## Expression Context
+
+Expressions can access values from multiple sources:
+
+1. **With Values**: From with() expressions
+```typescript
+verify(x > threshold)
+  .with('threshold', config.minValue);
+// threshold comes from with expression
+```
+
+2. **Current Scope**: From the surrounding code
+```typescript
+const x = 5;
+verify(x > 0);
+// x comes from current scope
+```
+
+3. **Provided Context**: From verification context
+```typescript
+_testy_verify(input, {
+  user: { age: 25 },
+  config: { minAge: 18 }
+});
+// values come from provided context
+```
+
+## Expression Dependencies
+
+Dependencies are tracked for:
+
+1. **Evaluation Order**
+```typescript
+// For: user.profile.age >= minAge
+const evalOrder = ['n1', 'n2', 'n3', 'n4', 'n5'];
+// Ensures correct evaluation sequence
+```
+
+2. **Error Reporting**
+```typescript
+// If user is null:
 FAILED: Cannot read property 'profile' of null
-Expression: user.profile.age > minAge
-Location: src/user/validate.ts:42:8
-Evaluation steps:
+Steps:
 1. user → null
-2. user.profile → ✗ TypeError: Cannot read property 'profile' of null
-Partial values:
-- user: null
-
-// If all values exist but comparison fails:
-FAILED: Verification failed
-Expression: user.profile.age > minAge
-Location: src/user/validate.ts:42:8
-Evaluation steps:
-1. user → { profile: { age: 16 } }
-2. user.profile → { age: 16 }
-3. user.profile.age → 16
-4. minAge → 18
-5. user.profile.age > minAge → false
-Context values:
-- age: 16
-- minAge: 18
+2. user.profile → ✗ TypeError
 ```
 
-## Runtime Evaluation
+3. **Visualization**
+```mermaid
+graph TD
+    A[user] --> B[user.profile]
+    B --> C[user.profile.age]
+    D[minAge] --> E[user.profile.age >= minAge]
+    C --> E
+```
 
-### Shared Runtime Functions
+## Expression Safety
 
+The system ensures safe expression evaluation:
+
+1. **Null Safety**
 ```typescript
-const runtime = {
-  evaluateNode,
-  createSuccessResult,
-  createErrorResult,
-  enhanceError,
-  formatErrorMessage
-};
+// Code: user.profile.age
+const evaluator = buildEvaluator('user.profile.age', {
+  nullSafe: true
+});
+
+// Generates:
+ctx => ctx.user?.profile?.age
 ```
 
-See `testy-expression-examples.md` for more detailed examples.
+2. **Context Resolution**
+```typescript
+// Code: x > 5
+const evaluator = buildEvaluator('x > 5', {
+  useContext: true
+});
+
+// Generates:
+ctx => (ctx.x !== undefined ? ctx.x : x) > 5
+```
+
+3. **Async Handling**
+```typescript
+// Code: await fetch('/api')
+const evaluator = buildEvaluator('await fetch("/api")', {
+  async: true
+});
+
+// Generates:
+async ctx => await fetch('/api')
+```
+
+## Expression Validation
+
+Expressions are validated at multiple points:
+
+1. **Parse Time**
+```typescript
+// Invalid syntax
+verify(x >);  // Throws SyntaxError
+```
+
+2. **Build Time**
+```typescript
+// Invalid operation
+verify(user + 5);  // Throws TypeError
+```
+
+3. **Runtime**
+```typescript
+// Invalid access
+verify(user.profile.age);  // Throws if user is null
+```
+
+## Performance Considerations
+
+1. **Node Reuse**
+```typescript
+// Expressions with common parts share nodes
+verify(user.age > minAge)
+  .with('age', user.profile.age);
+// 'user' node is shared
+```
+
+2. **Evaluator Caching**
+```typescript
+// Evaluators are cached by expression
+const evaluator = getEvaluator('x > 5');
+// Same evaluator reused for identical expressions
+```
+
+3. **Lazy Evaluation**
+```typescript
+// With expressions only evaluated if needed
+verify(x > 0)
+  .with('unused', expensiveOperation());
+// expensiveOperation() not called if x > 0
+```
+
+## Future Extensions
+
+The expression system is designed for extension:
+
+1. **New Expression Types**
+```typescript
+// Template literals
+verify(`${user.name} is valid`);
+
+// Array/object patterns
+verify({ age } = user);
+```
+
+2. **Custom Operators**
+```typescript
+// Range operator
+verify(age in 18..65);
+
+// Type operators
+verify(user is Admin);
+```
+
+3. **Expression Transforms**
+```typescript
+// Auto-conversion
+verify(age).toNumber().between(18, 65);
+
+// Validation chains
+verify(email).isEmail().notEmpty();
+```
+
+See `testy-expression-examples.md` for detailed usage examples.

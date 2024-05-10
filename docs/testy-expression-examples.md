@@ -1,433 +1,384 @@
 # Testy: Expression Examples
 
-## Binary Expressions
+This document shows examples of how expressions are processed through each layer of the system.
 
+## Basic Expressions
+
+### Binary Expression
+
+Original code:
 ```typescript
-// Original code
 verify(x > 5);
+```
 
-// Complete transformed AST
-const verifyInput: VerifyInput = {
+Processing steps:
+
+1. **Chain Building Layer**
+```typescript
+const builder = new VerifyChainBuilder(
+  'x > 5',
+  { line: 1, column: 1 }
+);
+```
+
+2. **Expression Building Layer**
+```typescript
+// Build AST nodes
+const nodes = {
+  n1: { code: 'x', dependencies: [] },
+  n2: { code: '5', dependencies: [] },
+  n3: { code: 'x > 5', dependencies: ['n1', 'n2'] }
+};
+
+// Generate evaluator
+const evaluator = ctx => (ctx.x !== undefined ? ctx.x : x) > 5;
+```
+
+3. **Final Structure**
+```typescript
+{
   chain: {
     expression: {
       code: 'x > 5',
-      location: { line: 1, column: 7 }
+      location: { line: 1, column: 1 }
     },
     withValues: []
   },
-  
   evaluators: {
-    main: function(context) {
-      const xValue = context.x !== undefined ? context.x : x;
-      return xValue > 5;
-    },
+    main: evaluator,
     withExpressions: []
   },
-  
   ast: {
     code: 'x > 5',
-    nodes: {
-      "n1": {
-        code: "x",
-        dependencies: []
-      },
-      "n2": {
-        code: "5",
-        dependencies: []
-      },
-      "n3": {
-        code: "x > 5",
-        dependencies: ["n1", "n2"]
-      }
-    },
-    rootNode: "n3",
-    evalOrder: ["n1", "n2", "n3"]
+    nodes,
+    rootNode: 'n3',
+    evalOrder: ['n1', 'n2', 'n3']
   }
-};
+}
 ```
 
 ## Member Expressions
 
-```typescript
-// Original code
-verify(user.profile.settings.enabled);
+### Simple Member Access
 
-// Complete transformed AST
-const verifyInput: VerifyInput = {
-  chain: {
-    expression: {
-      code: 'user.profile.settings.enabled',
-      location: { line: 1, column: 7 }
-    },
-    withValues: []
+Original code:
+```typescript
+verify(user.age >= minAge);
+```
+
+Processing steps:
+
+1. **Chain Building Layer**
+```typescript
+const builder = new VerifyChainBuilder(
+  'user.age >= minAge',
+  { line: 1, column: 1 }
+);
+```
+
+2. **Expression Building Layer**
+```typescript
+// Build AST nodes
+const nodes = {
+  n1: { code: 'user', dependencies: [] },
+  n2: { code: 'user.age', dependencies: ['n1'] },
+  n3: { code: 'minAge', dependencies: [] },
+  n4: { code: 'user.age >= minAge', dependencies: ['n2', 'n3'] }
+};
+
+// Generate evaluator
+const evaluator = ctx => {
+  const userValue = ctx.user !== undefined ? ctx.user : user;
+  const ageValue = userValue?.age;
+  const minAgeValue = ctx.minAge !== undefined ? ctx.minAge : minAge;
+  return ageValue >= minAgeValue;
+};
+```
+
+### Nested Member Access
+
+Original code:
+```typescript
+verify(user.profile.age >= minAge)
+  .with('age', user.profile.age)
+  .with('required', config.minAge);
+```
+
+Processing steps:
+
+1. **Chain Building Layer**
+```typescript
+const builder = new VerifyChainBuilder(
+  'user.profile.age >= minAge',
+  { line: 1, column: 1 }
+);
+
+builder
+  .with('age', 'user.profile.age', { line: 2, column: 1 })
+  .with('required', 'config.minAge', { line: 3, column: 1 });
+```
+
+2. **Expression Building Layer**
+```typescript
+// Build AST nodes for main expression
+const mainNodes = {
+  n1: { code: 'user', dependencies: [] },
+  n2: { code: 'user.profile', dependencies: ['n1'] },
+  n3: { code: 'user.profile.age', dependencies: ['n2'] },
+  n4: { code: 'minAge', dependencies: [] },
+  n5: { code: 'user.profile.age >= minAge', dependencies: ['n3', 'n4'] }
+};
+
+// Build AST nodes for with expressions
+const withNodes = {
+  age: {
+    n1: { code: 'user', dependencies: [] },
+    n2: { code: 'user.profile', dependencies: ['n1'] },
+    n3: { code: 'user.profile.age', dependencies: ['n2'] }
   },
-  
-  evaluators: {
-    main: function(context) {
-      const userValue = context.user !== undefined ? context.user : user;
-      return userValue?.profile?.settings?.enabled;
-    },
-    withExpressions: []
+  required: {
+    n1: { code: 'config', dependencies: [] },
+    n2: { code: 'config.minAge', dependencies: ['n1'] }
+  }
+};
+
+// Generate evaluators
+const mainEvaluator = ctx => {
+  const userValue = ctx.user !== undefined ? ctx.user : user;
+  const ageValue = userValue?.profile?.age;
+  const minAgeValue = ctx.minAge !== undefined ? ctx.minAge : minAge;
+  return ageValue >= minAgeValue;
+};
+
+const withEvaluators = {
+  age: ctx => {
+    const userValue = ctx.user !== undefined ? ctx.user : user;
+    return userValue?.profile?.age;
   },
-  
-  ast: {
-    code: 'user.profile.settings.enabled',
-    nodes: {
-      "n1": {
-        code: "user",
-        dependencies: []
-      },
-      "n2": {
-        code: "user.profile",
-        dependencies: ["n1"]
-      },
-      "n3": {
-        code: "user.profile.settings",
-        dependencies: ["n2"]
-      },
-      "n4": {
-        code: "user.profile.settings.enabled",
-        dependencies: ["n3"]
-      }
-    },
-    rootNode: "n4",
-    evalOrder: ["n1", "n2", "n3", "n4"]
+  required: ctx => {
+    const configValue = ctx.config !== undefined ? ctx.config : config;
+    return configValue?.minAge;
   }
 };
 ```
 
 ## Call Expressions
 
-```typescript
-// Original code
-verify(array.includes(value));
+### Simple Function Call
 
-// Complete transformed AST
-const verifyInput: VerifyInput = {
-  chain: {
-    expression: {
-      code: 'array.includes(value)',
-      location: { line: 1, column: 7 }
-    },
-    withValues: []
-  },
-  
-  evaluators: {
-    main: function(context) {
-      const arrayValue = context.array !== undefined ? context.array : array;
-      const valueArg = context.value !== undefined ? context.value : value;
-      return arrayValue?.includes(valueArg);
-    },
-    withExpressions: []
-  },
-  
-  ast: {
-    code: 'array.includes(value)',
-    nodes: {
-      "n1": {
-        code: "array",
-        dependencies: []
-      },
-      "n2": {
-        code: "array.includes",
-        dependencies: ["n1"]
-      },
-      "n3": {
-        code: "value",
-        dependencies: []
-      },
-      "n4": {
-        code: "array.includes(value)",
-        dependencies: ["n2", "n3"]
-      }
-    },
-    rootNode: "n4",
-    evalOrder: ["n1", "n2", "n3", "n4"]
+Original code:
+```typescript
+verify(getData() > threshold);
+```
+
+Processing steps:
+
+1. **Chain Building Layer**
+```typescript
+const builder = new VerifyChainBuilder(
+  'getData() > threshold',
+  { line: 1, column: 1 }
+);
+```
+
+2. **Expression Building Layer**
+```typescript
+// Build AST nodes
+const nodes = {
+  n1: { code: 'getData()', dependencies: [] },
+  n2: { code: 'threshold', dependencies: [] },
+  n3: { code: 'getData() > threshold', dependencies: ['n1', 'n2'] }
+};
+
+// Generate evaluator
+const evaluator = ctx => {
+  const value = getData();
+  const thresholdValue = ctx.threshold !== undefined ? ctx.threshold : threshold;
+  return value > thresholdValue;
+};
+```
+
+### Async Function Call
+
+Original code:
+```typescript
+verify(response.status === 200)
+  .with('response', await fetch('/api'));
+```
+
+Processing steps:
+
+1. **Chain Building Layer**
+```typescript
+const builder = new VerifyChainBuilder(
+  'response.status === 200',
+  { line: 1, column: 1 }
+);
+
+builder.with('response', 'await fetch(\'/api\')', { line: 2, column: 1 });
+```
+
+2. **Expression Building Layer**
+```typescript
+// Build AST nodes
+const mainNodes = {
+  n1: { code: 'response', dependencies: [] },
+  n2: { code: 'response.status', dependencies: ['n1'] },
+  n3: { code: '200', dependencies: [] },
+  n4: { code: 'response.status === 200', dependencies: ['n2', 'n3'] }
+};
+
+const withNodes = {
+  response: {
+    n1: { code: 'await fetch(\'/api\')', dependencies: [] }
+  }
+};
+
+// Generate evaluators
+const mainEvaluator = ctx => {
+  const responseValue = ctx.response !== undefined ? ctx.response : response;
+  return responseValue?.status === 200;
+};
+
+const withEvaluators = {
+  response: async ctx => {
+    return await fetch('/api');
   }
 };
 ```
 
-## Logical Expressions with Short-Circuiting
+## Error Cases
 
+### Null Reference
+
+Original code:
 ```typescript
-// Original code
-verify(isActive && count > 0);
+verify(user.profile.age >= minAge);
+```
 
-// Complete transformed AST
-const verifyInput: VerifyInput = {
-  chain: {
-    expression: {
-      code: 'isActive && count > 0',
-      location: { line: 1, column: 7 }
-    },
-    withValues: []
-  },
-  
-  evaluators: {
-    main: function(context) {
-      const isActiveValue = context.isActive !== undefined ? context.isActive : isActive;
-      if (!isActiveValue) return false;
-      
-      const countValue = context.count !== undefined ? context.count : count;
-      return countValue > 0;
-    },
-    withExpressions: []
-  },
-  
-  ast: {
-    code: 'isActive && count > 0',
-    nodes: {
-      "n1": {
-        code: "isActive",
-        dependencies: []
-      },
-      "n2": {
-        code: "count",
-        dependencies: []
-      },
-      "n3": {
-        code: "0",
-        dependencies: []
-      },
-      "n4": {
-        code: "count > 0",
-        dependencies: ["n2", "n3"]
-      },
-      "n5": {
-        code: "isActive && count > 0",
-        dependencies: ["n1", "n4"]
-      }
-    },
-    rootNode: "n5",
-    evalOrder: ["n1", "n2", "n3", "n4", "n5"]
+When `user` is null:
+```typescript
+// Error trace
+FAILED: Cannot read property 'profile' of null
+at /src/user/validate.ts:42:8
+Expression: user.profile.age >= minAge
+Steps:
+1. user → null
+2. user.profile → ✗ TypeError: Cannot read property 'profile' of null
+```
+
+### Invalid Syntax
+
+Original code:
+```typescript
+verify(x >);  // Missing right operand
+```
+
+Build error:
+```typescript
+SyntaxError: Expected expression after '>' operator
+  at /src/validate.ts:42:8
+```
+
+### Type Error
+
+Original code:
+```typescript
+verify(user + 5);  // Invalid operation
+```
+
+Build error:
+```typescript
+TypeError: Cannot add object and number
+  at /src/validate.ts:42:8
+```
+
+## Performance Examples
+
+### Node Reuse
+
+Original code:
+```typescript
+verify(user.age >= minAge)
+  .with('age', user.profile.age);
+```
+
+Node sharing:
+```typescript
+// 'user' node is shared between expressions
+const nodes = {
+  n1: { code: 'user', dependencies: [] },  // Shared node
+  n2: { code: 'user.age', dependencies: ['n1'] },
+  n3: { code: 'minAge', dependencies: [] },
+  n4: { code: 'user.age >= minAge', dependencies: ['n2', 'n3'] }
+};
+
+const withNodes = {
+  age: {
+    n1: { code: 'user', dependencies: [] },  // References same node
+    n2: { code: 'user.profile', dependencies: ['n1'] },
+    n3: { code: 'user.profile.age', dependencies: ['n2'] }
   }
 };
 ```
 
-## Error Handling Examples
+### Evaluator Caching
 
 ```typescript
-// Example 1: Null Reference
-verify(user.profile.age >= minAge)
-  .with('user', null);
+// First use
+const evaluator1 = expressionBuilder.buildEvaluator('x > 5');
 
-// Generated error:
-const error = new RuntimeError({
-  nodeId: "n2",
-  expression: "user.profile",
-  partialValues: {
-    "n1": null
-  },
-  location: { line: 1, column: 12 },
-  message: "Cannot read property 'profile' of null"
-});
+// Second use - returns cached evaluator
+const evaluator2 = expressionBuilder.buildEvaluator('x > 5');
 
-// Enhanced error:
-const verificationError = new VerificationError({
-  message: "Cannot read property 'profile' of null",
-  expression: "user.profile.age >= minAge",
-  nodeId: "n2",
-  values: { "n1": null },
-  evaluationSteps: [
-    { nodeId: "n1", expression: "user", result: null },
-    { 
-      nodeId: "n2", 
-      expression: "user.profile", 
-      error: "TypeError: Cannot read property 'profile' of null"
-    }
-  ],
-  location: { line: 1, column: 12 },
-  cause: error
-});
-
-// Example 2: Type Error
-verify(name.includes(substring))
-  .with('name', 123);
-
-// Generated error:
-const error = new RuntimeError({
-  nodeId: "n2",
-  expression: "name.includes",
-  partialValues: {
-    "n1": 123
-  },
-  location: { line: 1, column: 12 },
-  message: "includes is not a function"
-});
-
-// Enhanced error:
-const verificationError = new VerificationError({
-  message: "includes is not a function",
-  expression: "name.includes(substring)",
-  nodeId: "n2",
-  values: { "n1": 123 },
-  evaluationSteps: [
-    { nodeId: "n1", expression: "name", result: 123 },
-    { 
-      nodeId: "n2", 
-      expression: "name.includes", 
-      error: "TypeError: includes is not a function"
-    }
-  ],
-  location: { line: 1, column: 12 },
-  cause: error
-});
+// evaluator1 === evaluator2 (same instance)
 ```
 
-## Context Resolution
+### Lazy Evaluation
 
 ```typescript
-// Original code
-verify(value > threshold)
-  .with('value', getData())
-  .with('threshold', config.minValue);
+verify(x > 0)
+  .with('unused', expensiveOperation());
 
-// Complete transformed AST
-const verifyInput: VerifyInput = {
-  chain: {
-    expression: {
-      code: 'value > threshold',
-      location: { line: 1, column: 7 }
-    },
-    withValues: [
-      {
-        name: 'value',
-        code: 'getData()',
-        location: { line: 2, column: 4 }
-      },
-      {
-        name: 'threshold',
-        code: 'config.minValue',
-        location: { line: 3, column: 4 }
-      }
-    ]
-  },
-  
-  evaluators: {
-    main: function(context) {
-      const valueArg = context.value !== undefined ? context.value : value;
-      const thresholdArg = context.threshold !== undefined ? context.threshold : threshold;
-      return valueArg > thresholdArg;
-    },
-    withExpressions: [
-      {
-        name: 'value',
-        evaluate: function(context) {
-          return getData();
-        }
-      },
-      {
-        name: 'threshold',
-        evaluate: function(context) {
-          return config.minValue;
-        }
-      }
-    ]
-  },
-  
-  ast: {
-    code: 'value > threshold',
-    nodes: {
-      "n1": {
-        code: "value",
-        dependencies: []
-      },
-      "n2": {
-        code: "threshold",
-        dependencies: []
-      },
-      "n3": {
-        code: "value > threshold",
-        dependencies: ["n1", "n2"]
-      }
-    },
-    rootNode: "n3",
-    evalOrder: ["n1", "n2", "n3"]
-  }
-};
+// If x > 0, expensiveOperation() is never called
+// because the 'unused' value isn't needed
 ```
 
-## Dependency Tracking
+## Future Expression Types
+
+### Template Literals
 
 ```typescript
-// Original code
-verify(remaining > 0)
-  .with('attempts', user.loginAttempts)
-  .with('maxAttempts', config.maxAttempts)
-  .with('remaining', maxAttempts - attempts);
+verify(`${user.name} is valid`);
 
-// Complete transformed AST
-const verifyInput: VerifyInput = {
-  chain: {
-    expression: {
-      code: 'remaining > 0',
-      location: { line: 1, column: 7 }
-    },
-    withValues: [
-      {
-        name: 'attempts',
-        code: 'user.loginAttempts',
-        location: { line: 2, column: 4 }
-      },
-      {
-        name: 'maxAttempts',
-        code: 'config.maxAttempts',
-        location: { line: 3, column: 4 }
-      },
-      {
-        name: 'remaining',
-        code: 'maxAttempts - attempts',
-        location: { line: 4, column: 4 }
-      }
-    ]
-  },
-  
-  evaluators: {
-    main: function(context) {
-      const remainingValue = context.remaining !== undefined ? context.remaining : remaining;
-      return remainingValue > 0;
-    },
-    withExpressions: [
-      {
-        name: 'attempts',
-        evaluate: function(context) {
-          return user.loginAttempts;
-        }
-      },
-      {
-        name: 'maxAttempts',
-        evaluate: function(context) {
-          return config.maxAttempts;
-        }
-      },
-      {
-        name: 'remaining',
-        evaluate: function(context) {
-          const maxAttemptsValue = context.maxAttempts;
-          const attemptsValue = context.attempts;
-          return maxAttemptsValue - attemptsValue;
-        }
-      }
-    ]
-  },
-  
-  ast: {
-    code: 'remaining > 0',
-    nodes: {
-      "n1": {
-        code: "remaining",
-        dependencies: []
-      },
-      "n2": {
-        code: "0",
-        dependencies: []
-      },
-      "n3": {
-        code: "remaining > 0",
-        dependencies: ["n1", "n2"]
-      }
-    },
-    rootNode: "n3",
-    evalOrder: ["n1", "n2", "n3"]
-  }
-};
+// Nodes:
+{
+  n1: { code: 'user', dependencies: [] },
+  n2: { code: 'user.name', dependencies: ['n1'] },
+  n3: { code: '`${user.name} is valid`', dependencies: ['n2'] }
+}
+```
+
+### Pattern Matching
+
+```typescript
+verify({ age } = user);
+
+// Nodes:
+{
+  n1: { code: 'user', dependencies: [] },
+  n2: { code: '{ age } = user', dependencies: ['n1'] }
+}
+```
+
+### Custom Operators
+
+```typescript
+verify(age in 18..65);
+
+// Nodes:
+{
+  n1: { code: 'age', dependencies: [] },
+  n2: { code: '18..65', dependencies: [] },
+  n3: { code: 'age in 18..65', dependencies: ['n1', 'n2'] }
+}

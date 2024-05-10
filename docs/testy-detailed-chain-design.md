@@ -2,17 +2,96 @@
 
 ## Overview
 
-The verification chain system provides a fluent API for building verifications while maintaining lazy evaluation and efficient execution. This document details the core chain architecture, focusing on step building, evaluation, and error handling.
+The verification chain system provides a fluent API for building verifications while maintaining lazy evaluation and efficient execution. The system is built in layers, with clear separation of concerns between chain building, transformation, and runtime verification.
 
-## Chain Structure
+## System Architecture
 
-### Core Types
+### 1. Chain Building Layer (`@cmdr-dev/testy-core`)
+
+The chain building layer provides the core interfaces and classes for constructing verification chains:
+
+```typescript
+interface VerifyChain<T> {
+  msg(template: string, location?: Location): VerifyChain<T>;
+  with(name: string, expression: any, location?: Location): VerifyChain<T>;
+  throws(errorType: any, location?: Location): VerifyChain<T>;
+  toChainData(): VerifyChainData;
+}
+
+class VerifyChainBuilder<T> implements VerifyChain<T> {
+  private chainData: VerifyChainData;
+  
+  constructor(expression: string, location: Location) {
+    this.chainData = {
+      expression: { code: expression, location },
+      withValues: []
+    };
+  }
+  
+  // Implementation of chain methods...
+}
+```
+
+### 2. Expression Building Layer (`@cmdr-dev/testy-babel-plugin`)
+
+The expression building layer handles converting expressions into AST nodes and evaluator functions:
+
+```typescript
+interface ExpressionBuilder {
+  buildNodes(expression: Expression): {
+    nodes: Record<string, ExpressionNode>;
+    rootNode: string;
+    evalOrder: string[];
+  };
+  
+  buildEvaluator(expression: Expression): string;
+}
+```
+
+### 3. Chain Transformation Layer (`@cmdr-dev/testy-babel-plugin`)
+
+The transformation layer converts chain data into the final VerifyInput structure:
+
+```typescript
+interface ChainTransformer {
+  transformChain(chainData: VerifyChainData): {
+    verifyInput: VerifyInput;
+    ast: Expression;
+  };
+}
+```
+
+## Core Types
+
+### Chain Data Structure
+
+```typescript
+interface VerifyChainData {
+  expression: {
+    code: string;
+    location: { line: number; column: number; };
+  };
+  message?: {
+    template: string;
+    location?: { line: number; column: number; };
+  };
+  withValues: Array<{
+    name: string;
+    code: string;
+    location: { line: number; column: number; };
+  }>;
+  throws?: {
+    errorType: any;
+    location?: { line: number; column: number; };
+  };
+}
+```
+
+### Verification Input Structure
 
 ```typescript
 interface VerifyInput {
-  // Chain structure (minimal)
   chain: {
-    file?: string;
     expression: {
       code: string;
       location: { line: number; column: number; };
@@ -32,7 +111,6 @@ interface VerifyInput {
     };
   };
   
-  // Evaluators (for runtime usage)
   evaluators: {
     main: (context: Record<string, any>) => any;
     withExpressions: Array<{
@@ -41,28 +119,29 @@ interface VerifyInput {
     }>;
   };
   
-  // AST structure (for error reporting)
   ast: {
     code: string;
     nodes: Record<string, ExpressionNode>;
-    rootNode: string; // ID of root node
-    evalOrder: string[]; // Node IDs in evaluation order
+    rootNode: string;
+    evalOrder: string[];
   };
-}
-
-interface ExpressionNode {
-  code: string;               // The source code for this node
-  dependencies: string[];     // IDs of nodes that must be evaluated first
 }
 ```
 
-## Chain Building Process
+### AST Node Structure
 
-The chain building process happens during Babel transformation, converting the fluent API calls into a runtime verification structure.
+```typescript
+interface ExpressionNode {
+  code: string;
+  dependencies: string[];
+}
+```
 
-### 1. Source Code
+## Processing Pipeline
 
-The developer writes a verification chain:
+### 1. Chain Building
+
+When the developer writes a verification chain:
 
 ```typescript
 verify(user.age > minAge)
@@ -71,224 +150,93 @@ verify(user.age > minAge)
   .with('minAge', config.minAge);
 ```
 
-### 2. Chain Builder
-
-The Babel plugin uses `VerifyChainBuilder` to collect chain information during transformation:
+The Babel plugin creates a VerifyChainBuilder:
 
 ```typescript
-class VerifyChainBuilder<T> implements VerifyChain<T> {
-  private chain: {
-    expression: { code: string; location: { line: number; column: number; }; };
-    withValues: Array<{ name: string; code: string; location: { line: number; column: number; }; }>;
-  };
-  
-  constructor(expression: string, location: { line: number; column: number; }) {
-    this.chain = {
-      expression: { code: expression, location },
-      withValues: []
-    };
-  }
-  
-  with(name: string, code: string, location: { line: number; column: number; }): VerifyChain<T> {
-    this.chain.withValues.push({ name, code, location });
-    return this;
-  }
-  
-  msg(template: string, location: { line: number; column: number; }): VerifyChain<T> {
-    this.chain.message = { template, location };
-    return this;
-  }
-  
-  throws(errorType: any, location: { line: number; column: number; }): VerifyChain<T> {
-    this.chain.throws = { errorType, location };
-    return this;
-  }
-}
+const builder = new VerifyChainBuilder(
+  'user.age > minAge',
+  { line: 1, column: 1 }
+);
+
+builder
+  .msg('User age must be at least #{minAge}')
+  .with('userAge', user.profile.age)
+  .with('minAge', config.minAge);
+
+const chainData = builder.toChainData();
 ```
 
-### 3. Transformed Code
+### 2. Expression Building
 
-The Babel plugin transforms the chain into a call to `_testy_verify`:
+The expression builder processes each expression:
 
 ```typescript
-_testy_verify({
-  chain: {
-    file: 'src/user/validate.ts',
-    expression: {
-      code: 'user.age > minAge',
-      location: { line: 42, column: 8 }
-    },
-    message: {
-      template: 'User age must be at least #{minAge}',
-      location: { line: 43, column: 4 }
-    },
-    withValues: [
-      {
-        name: 'userAge',
-        code: 'user.profile.age',
-        location: { line: 44, column: 4 }
-      },
-      {
-        name: 'minAge',
-        code: 'config.minAge',
-        location: { line: 45, column: 4 }
-      }
-    ]
-  },
-  
-  evaluators: {
-    main: function(context) {
-      const userValue = context.user !== undefined ? context.user : user;
-      const ageValue = userValue?.profile?.age;
-      const minAgeValue = context.minAge !== undefined ? context.minAge : minAge;
-      return ageValue > minAgeValue;
-    },
-    withExpressions: [
-      {
-        name: 'userAge',
-        evaluate: function(context) {
-          const userValue = user;
-          return userValue?.profile?.age;
-        }
-      },
-      {
-        name: 'minAge',
-        evaluate: function(context) {
-          return config.minAge;
-        }
-      }
-    ]
-  },
-  
-  ast: {
-    code: 'user.age > minAge',
-    nodes: {
-      "n1": {
-        code: "user",
-        dependencies: []
-      },
-      "n2": {
-        code: "user.age",
-        dependencies: ["n1"]
-      },
-      "n3": {
-        code: "minAge",
-        dependencies: []
-      },
-      "n4": {
-        code: "user.age > minAge",
-        dependencies: ["n2", "n3"]
-      }
-    },
-    rootNode: "n4",
-    evalOrder: ["n1", "n2", "n3", "n4"]
-  }
-});
+const mainAst = expressionBuilder.buildNodes(chainData.expression.code);
+const mainEval = expressionBuilder.buildEvaluator(chainData.expression.code);
+
+const withAsts = chainData.withValues.map(w => ({
+  name: w.name,
+  ast: expressionBuilder.buildNodes(w.code),
+  evaluator: expressionBuilder.buildEvaluator(w.code)
+}));
 ```
 
-## Runtime Evaluation
+### 3. Chain Transformation
 
-### Runtime Function
+The chain transformer combines everything into the final structure:
 
-The `_testy_verify` function executes the transformed chain at runtime:
+```typescript
+const { verifyInput, ast } = chainTransformer.transformChain(chainData);
+```
+
+### 4. Runtime Verification
+
+The `_testy_verify` function executes the transformed chain:
 
 ```typescript
 function _testy_verify(input: VerifyInput): boolean {
-  // Skip evaluation if disabled
-  if (!config.enabled) {
-    return true;
-  }
+  if (!config.enabled) return true;
   
-  const { chain, evaluators, ast } = input;
-  
-  // Build context from with expressions
   const context = {};
-  const evaluationSteps = [];
   
-  // Process with expressions in order
-  for (const withValue of chain.withValues) {
-    const withEval = evaluators.withExpressions.find(w => w.name === withValue.name);
-    
-    try {
-      const result = withEval.evaluate(context);
-      context[withValue.name] = result;
-      evaluationSteps.push({
-        name: withValue.name,
-        result,
-        nodeOrder: []
-      });
-    } catch (error) {
-      handleWithError(error, withValue, chain.throws);
-    }
+  // Process with expressions
+  for (const withExpr of input.evaluators.withExpressions) {
+    context[withExpr.name] = withExpr.evaluate(context);
   }
   
   // Evaluate main expression
-  const result = evaluators.main(context);
+  const result = input.evaluators.main(context);
   
   if (!result) {
-    throw new VerificationError({
-      message: formatMessage(chain.message?.template, context),
-      expression: chain.expression.code,
-      location: chain.expression.location,
-      evaluationSteps
-    });
+    throw new VerificationError(
+      formatError(input.chain, context)
+    );
   }
   
   return true;
 }
 ```
 
-### Error Handling
+## Error Handling
 
-The error handling system integrates with the throws() configuration to handle expected errors:
+The error handling system is integrated throughout the pipeline:
 
-```typescript
-function handleWithError(error: any, withValue: WithValue, throwsConfig?: ThrowsConfig) {
-  // If throws() is configured, check error type
-  if (throwsConfig?.errorType) {
-    if (error instanceof throwsConfig.errorType) {
-      // Expected error type - verification succeeds
-      return error;
-    }
-    // Unexpected error type - verification fails
-    throw new VerificationError({
-      message: `Expected ${throwsConfig.errorType.name} but got ${error.constructor.name}`,
-      expression: withValue.code,
-      location: withValue.location,
-      error
-    });
-  }
-  
-  // No throws() configured - propagate error
-  throw error;
-}
-```
+1. **Chain Building**: Validates chain structure and method order
+2. **Expression Building**: Validates expression syntax and dependencies
+3. **Chain Transformation**: Ensures complete and valid transformation
+4. **Runtime**: Handles evaluation errors and throws configuration
 
 ## Message Formatting
 
+Message templates are processed with context values:
+
 ```typescript
-function formatMessage(template: string | undefined, context: Record<string, any>): string {
-  if (!template) {
-    return 'Verification failed';
-  }
-  
+function formatMessage(template: string, context: Record<string, any>): string {
   return template.replace(/#{([^}]+)}/g, (_, path) => {
-    return resolvePath(context, path);
+    return resolvePath(context, path) ?? 'undefined';
   });
 }
-
-function resolvePath(obj: any, path: string): string {
-  return path.split('.').reduce((acc, part) => acc?.[part], obj) ?? 'undefined';
-}
 ```
-
-## Disabled Mode Handling
-
-When verifications are disabled (e.g., in production):
-
-1. The `_testy_verify` function returns immediately without evaluation
-2. No context building or expression evaluation occurs
-3. Zero runtime cost beyond the function call
 
 ## Chain Grammar Rules
 
@@ -298,7 +246,7 @@ The chain must follow this grammar:
 verify_chain = verify(<expression>) -> msg(<template>)? -> with(<name>, <value>)* -> throws(<type>)?
 ```
 
-The Babel plugin enforces this order during transformation.
+The VerifyChainBuilder enforces this order during construction.
 
 ## Performance Considerations
 
@@ -332,7 +280,7 @@ Context:
 
 ## Future Extensions
 
-The chain architecture supports future additions:
+The layered architecture supports future additions:
 
 1. **Async Verification**: Support for Promise-based expressions via explicit await
 2. **Custom Formatters**: Pluggable message formatting

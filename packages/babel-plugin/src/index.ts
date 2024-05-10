@@ -3,6 +3,7 @@ import * as t from '@babel/types';
 import { transformSync } from '@babel/core';
 import type { VerifyInput } from '@cmdr-dev/testy-core';
 import { createLogger } from '@cmdr-dev/testy-shared';
+import util from 'util';
 
 const logger = createLogger('babel-plugin');
 
@@ -50,16 +51,16 @@ export function transformChainCode(code: string): VerifyInput {
         throw new Error('Failed to transform code');
     }
 
-    logger.debug('Transformed code', { code: result.code });
-
     // Execute the transformed code to get the VerifyInput
     const fn = new Function('_testy_verify', `
         const verify = (...args) => {
-            const chain = ${result.code};
-            return chain;
+            const input = ${result.code};
+            return input;
         };
         return verify();
     `);
+
+    logger.debug('Transformed code', { code: result.code });
 
     capturedInput = fn((input: VerifyInput) => {
         logger.debug('Captured verify input', { input });
@@ -99,35 +100,18 @@ function collectChainedCalls(initialPath: NodePath<t.CallExpression>) {
     // Log full AST structure
     logAstStructure(initialPath);
 
-    // First, traverse up to find the top-most call in the chain
-    while (current?.parentPath) {
-        const parent: NodePath<t.Node> = current.parentPath;
-        if (t.isCallExpression(parent.node) && t.isMemberExpression(parent.node.callee)) {
-            current = parent;
-        } else {
-            break;
-        }
+    // First, collect the initial verify() call
+    if (current && t.isCallExpression(current.node)) {
+        calls.push(current.node);
     }
 
-    // Now traverse down the chain collecting calls
-    while (current && t.isCallExpression(current.node)) {
-        logger.debug('Found call expression', {
-            callee: current.node.callee,
-            type: current.node.type,
-            parentType: current.parentPath?.type
-        });
-        calls.push(current.node);
-
-        // Move to the next call in the chain
-        if (t.isMemberExpression(current.node.callee)) {
-            const calleePath: NodePath<t.Node> = current.get('callee') as NodePath<t.Node>;
-            const objectPath: NodePath<t.Node> | Array<NodePath<t.Node>> = Array.isArray(calleePath)
-                ? calleePath[0].get('object')
-                : calleePath.get('object');
-            current = Array.isArray(objectPath) ? objectPath[0] : objectPath;
-        } else {
-            break;
+    // Then traverse up through parent paths to collect chained calls
+    while (current?.parentPath) {
+        const parent: NodePath<t.Node> = current.parentPath;
+        if (parent.node && t.isCallExpression(parent.node) && t.isMemberExpression(parent.node.callee)) {
+            calls.push(parent.node);
         }
+        current = parent;
     }
 
     logger.debug('Collected chain calls', {
@@ -214,14 +198,14 @@ function buildNodes(expression: t.Expression, nodeId: number, path: NodePath): R
 function buildEvaluator(expression: t.Expression): string {
     switch (expression.type) {
         case 'BinaryExpression':
-            const left = buildEvaluator(expression.left as t.Expression);
-            const right = buildEvaluator(expression.right as t.Expression);
-            return `(${left} ${expression.operator} ${right})`;
+            const leftExpr = buildEvaluator(expression.left as t.Expression);
+            const rightExpr = buildEvaluator(expression.right as t.Expression);
+            return `(${leftExpr} ${expression.operator} ${rightExpr})`;
 
         case 'MemberExpression':
-            const object = buildEvaluator(expression.object as t.Expression);
+            const objectExpr = buildEvaluator(expression.object as t.Expression);
             const property = expression.property.type === 'Identifier' ? expression.property.name : '';
-            return `${object}?.${property}`;
+            return `${objectExpr}?.${property}`;
 
         case 'Identifier':
             return `(context.${expression.name} !== undefined ? context.${expression.name} : ${expression.name})`;
@@ -410,13 +394,9 @@ function buildTestyVerifyCall(verifyInput: VerifyInput) {
         t.objectProperty(t.identifier('ast'), t.valueToNode(verifyInput.ast))
     ]);
 
-    const call = t.callExpression(
-        t.identifier('_testy_verify'),
-        [verifyInputObj]
-    );
-
-    logger.debug('Built _testy_verify call', { call: call.type });
-    return call;
+    // Return just the input object
+    logger.debug('Built verify input object', { verifyInputObj: verifyInputObj.type });
+    return verifyInputObj;
 }
 
 /**

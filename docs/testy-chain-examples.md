@@ -1,12 +1,32 @@
 # Testy: Chain Examples
 
+This document shows examples of how verification chains are processed through each layer of the system.
+
 ## Basic Verification
 
+### Original Code
 ```typescript
-// Original code
 verify(x > 5);
+```
 
-// Transformed into
+### Chain Building Layer
+```typescript
+const builder = new VerifyChainBuilder(
+  'x > 5',
+  { line: 1, column: 7 }
+);
+
+const chainData = builder.toChainData();
+```
+
+### Expression Building Layer
+```typescript
+const mainAst = expressionBuilder.buildNodes('x > 5');
+const mainEval = expressionBuilder.buildEvaluator('x > 5');
+```
+
+### Final Transformed Output
+```typescript
 _testy_verify({
   chain: {
     expression: {
@@ -48,12 +68,35 @@ _testy_verify({
 
 ## With Message Template
 
+### Original Code
 ```typescript
-// Original code
 verify(user.age >= minAge)
   .msg('User age #{age} must be at least #{required}');
+```
 
-// Transformed into
+### Chain Building Layer
+```typescript
+const builder = new VerifyChainBuilder(
+  'user.age >= minAge',
+  { line: 1, column: 7 }
+);
+
+builder.msg(
+  'User age #{age} must be at least #{required}',
+  { line: 2, column: 4 }
+);
+
+const chainData = builder.toChainData();
+```
+
+### Expression Building Layer
+```typescript
+const mainAst = expressionBuilder.buildNodes('user.age >= minAge');
+const mainEval = expressionBuilder.buildEvaluator('user.age >= minAge');
+```
+
+### Final Transformed Output
+```typescript
 _testy_verify({
   chain: {
     expression: {
@@ -105,13 +148,50 @@ _testy_verify({
 
 ## With Expressions
 
+### Original Code
 ```typescript
-// Original code
 verify(user.age >= minAge)
   .with('age', user.profile.age)
-  .with('minAge', config.requirements.minAge);
+  .with('required', config.minAge);
+```
 
-// Transformed into
+### Chain Building Layer
+```typescript
+const builder = new VerifyChainBuilder(
+  'user.age >= minAge',
+  { line: 1, column: 7 }
+);
+
+builder
+  .with('age', 'user.profile.age', { line: 2, column: 4 })
+  .with('required', 'config.minAge', { line: 3, column: 4 });
+
+const chainData = builder.toChainData();
+```
+
+### Expression Building Layer
+```typescript
+// Main expression
+const mainAst = expressionBuilder.buildNodes('user.age >= minAge');
+const mainEval = expressionBuilder.buildEvaluator('user.age >= minAge');
+
+// With expressions
+const withAsts = [
+  {
+    name: 'age',
+    ast: expressionBuilder.buildNodes('user.profile.age'),
+    evaluator: expressionBuilder.buildEvaluator('user.profile.age')
+  },
+  {
+    name: 'required',
+    ast: expressionBuilder.buildNodes('config.minAge'),
+    evaluator: expressionBuilder.buildEvaluator('config.minAge')
+  }
+];
+```
+
+### Final Transformed Output
+```typescript
 _testy_verify({
   chain: {
     expression: {
@@ -125,8 +205,8 @@ _testy_verify({
         location: { line: 2, column: 4 }
       },
       {
-        name: 'minAge',
-        code: 'config.requirements.minAge',
+        name: 'required',
+        code: 'config.minAge',
         location: { line: 3, column: 4 }
       }
     ]
@@ -148,10 +228,10 @@ _testy_verify({
         }
       },
       {
-        name: 'minAge',
+        name: 'required',
         evaluate: function(context) {
           const configValue = config;
-          return configValue?.requirements?.minAge;
+          return configValue?.minAge;
         }
       }
     ]
@@ -185,13 +265,45 @@ _testy_verify({
 
 ## Error Handling
 
+### Original Code
 ```typescript
-// Original code
 verify(response.status === 200)
   .with('response', await fetch('/api/data'))
   .throws(NetworkError);
+```
 
-// Transformed into
+### Chain Building Layer
+```typescript
+const builder = new VerifyChainBuilder(
+  'response.status === 200',
+  { line: 1, column: 7 }
+);
+
+builder
+  .with('response', 'await fetch(\'/api/data\')', { line: 2, column: 4 })
+  .throws(NetworkError, { line: 3, column: 4 });
+
+const chainData = builder.toChainData();
+```
+
+### Expression Building Layer
+```typescript
+// Main expression
+const mainAst = expressionBuilder.buildNodes('response.status === 200');
+const mainEval = expressionBuilder.buildEvaluator('response.status === 200');
+
+// With expression
+const withAsts = [
+  {
+    name: 'response',
+    ast: expressionBuilder.buildNodes('await fetch(\'/api/data\')'),
+    evaluator: expressionBuilder.buildEvaluator('await fetch(\'/api/data\')')
+  }
+];
+```
+
+### Final Transformed Output
+```typescript
 _testy_verify({
   chain: {
     expression: {
@@ -254,6 +366,8 @@ _testy_verify({
 
 ## Error Messages
 
+The error handling system produces detailed error messages that include the full context of the failure:
+
 ```typescript
 // For failed verification
 FAILED: User age must be at least 18
@@ -292,7 +406,19 @@ Values are resolved from with() expressions first, then current scope:
 verify(value > threshold)
   .with('value', getData());
 
-// Evaluator function
+// Chain Building Layer
+const builder = new VerifyChainBuilder(
+  'value > threshold',
+  { line: 1, column: 7 }
+);
+
+builder.with('value', 'getData()', { line: 2, column: 4 });
+
+// Expression Building Layer
+const mainEval = expressionBuilder.buildEvaluator('value > threshold');
+const withEval = expressionBuilder.buildEvaluator('getData()');
+
+// Final evaluator function
 function(context) {
   // First check context (with expressions)
   const valueArg = context.value !== undefined ? context.value : value;

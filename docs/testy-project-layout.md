@@ -1,193 +1,194 @@
-# Testy Project Layout
+# Testy: Project Layout
 
-This document describes the physical layout and package structure of the Testy project.
+## Overview
 
-## Package Structure
+The project is organized into several packages, each with a specific responsibility in the verification system:
 
-The project is organized as a TypeScript pnpm monorepo using Turborepo for build orchestration. All packages are scoped under the `@cmdr-dev` namespace.
+```
+packages/
+├── core/               # Core verification types and runtime
+├── babel-plugin/      # Babel transformation plugin
+├── babel-plugin-test/ # Plugin test suite
+├── shared/            # Shared utilities
+└── test-utils/        # Testing utilities
+```
 
-### Main Package
+## Core Package
 
-- `@cmdr-dev/testy` - Main package that users install
-  - Exports the public API
-  - Re-exports functionality from internal packages
-  - Contains integration tests
-  - Hosts shared development dependencies
+The core package defines the fundamental types and runtime verification:
 
-### Internal Packages
+```
+packages/core/
+├── src/
+│   ├── index.ts           # Public API
+│   ├── types.ts           # Core type definitions
+│   ├── verify.ts          # Runtime verification
+│   └── chain.ts           # Chain building layer
+```
 
-These packages are not published independently but are used internally by the main package:
+### Key Components:
+- `VerifyChain` interface - Chain building API
+- `VerifyChainBuilder` - Chain construction and validation
+- `VerifyInput` interface - Transformed verification structure
+- `_testy_verify` function - Runtime verification
 
-- `@cmdr-dev/testy-core`
-  - Core types and interfaces
-  - Verification pipeline
-  - Runtime verification
-  - No dependencies on other internal packages
-  - No test dependencies
+## Babel Plugin Package
 
-- `@cmdr-dev/testy-babel-plugin`
-  - Babel transformation logic
-  - Depends on core for types
-  - Transforms verify() calls into runtime structures
-  - No test dependencies
+The babel plugin package handles transformation of verification chains:
 
-- `@cmdr-dev/testy-babel-plugin-test` (private)
-  - Test runner for verify() transformations
-  - Contains babel-specific test utilities
-  - Contains transformation tests
-  - Runtime dependencies on core and babel-plugin
-  - No packages depend on it
+```
+packages/babel-plugin/
+├── src/
+│   ├── index.ts              # Plugin entry point
+│   ├── expression-builder.ts # Expression AST building
+│   ├── chain-transformer.ts  # Chain transformation
+│   └── utils/
+│       ├── ast.ts           # AST utilities
+│       └── evaluator.ts     # Evaluator generation
+```
 
-- `@cmdr-dev/testy-test-utils` (private)
-  - General test utilities
-  - No dependencies on other packages
-  - Used as a devDependency by other packages
+### Key Components:
+- Expression building layer - AST nodes and evaluators
+- Chain transformation layer - Final structure generation
+- Babel plugin visitor - Chain identification and replacement
 
-## Dependency Graph
+## Testing Infrastructure
+
+The test packages provide comprehensive testing:
+
+```
+packages/babel-plugin-test/
+├── src/
+│   ├── test-runner.ts    # Test execution framework
+│   ├── verify.test.ts    # Verification tests
+│   └── fixtures/         # Test cases
+│       ├── basic/        # Basic verifications
+│       ├── messages/     # Message templates
+│       └── errors/       # Error handling
+
+packages/test-utils/
+├── src/
+│   ├── index.ts         # Testing utilities
+│   ├── ast-utils.ts     # AST testing helpers
+│   └── chain-utils.ts   # Chain testing helpers
+```
+
+## Shared Utilities
+
+Common utilities used across packages:
+
+```
+packages/shared/
+├── src/
+│   ├── index.ts     # Public API
+│   ├── logger.ts    # Logging system
+│   └── errors.ts    # Error definitions
+```
+
+## Documentation
+
+Project documentation is organized by topic:
+
+```
+docs/
+├── testy-detailed-chain-design.md    # Chain system design
+├── testy-babel-transform.md          # Transformation process
+├── testy-chain-examples.md           # Usage examples
+├── testy-development-plan-POC.md     # Development roadmap
+├── testy-project-layout.md           # Project structure
+└── testy-testing-strategy.md         # Testing approach
+```
+
+## Module Dependencies
+
+The package dependencies are structured as follows:
 
 ```mermaid
 graph TD
-    A[@cmdr-dev/testy] --> B[@cmdr-dev/testy-core]
-    A --> D[@cmdr-dev/testy-babel-plugin]
-    
-    D --> B
-    
-    subgraph test [Test Dependencies]
-        G[@cmdr-dev/testy-babel-plugin-test] --> B
-        G --> D
-    end
-```
-
-## Package Dependencies
-
-To avoid circular dependencies:
-
-1. Core package (`@cmdr-dev/testy-core`):
-   - Contains shared types and interfaces
-   - Contains runtime verification logic
-   - No dependencies on other internal packages
-   - No test dependencies
-
-2. Babel plugin (`@cmdr-dev/testy-babel-plugin`):
-   - Depends on core for types
-   - No test dependencies
-
-3. Babel plugin test (`@cmdr-dev/testy-babel-plugin-test`):
-   - Private package, not published
-   - Runtime dependencies on core and babel-plugin
-   - Contains test runner for verify() transformations
-   - Contains transformation tests
-   - No packages depend on it
-
-4. Test utils (`@cmdr-dev/testy-test-utils`):
-   - Private package, not published
-   - No dependencies on other packages
-   - Contains general test utilities
-   - Used as a devDependency by other packages
-
-## Directory Structure
-
-```
-/
-├── docs/                    # Documentation
-├── packages/                # Package source code
-│   ├── core/               # @cmdr-dev/testy-core
-│   ├── babel-plugin/       # @cmdr-dev/testy-babel-plugin
-│   ├── babel-plugin-test/  # @cmdr-dev/testy-babel-plugin-test
-│   └── test-utils/         # @cmdr-dev/testy-test-utils
-├── examples/               # Example projects
-├── .editorconfig          # Editor configuration
-├── .gitignore             # Git ignore rules
-├── package.json           # Root package.json with shared dev deps
-├── pnpm-workspace.yaml    # PNPM workspace config
-├── tsconfig.base.json     # Base TypeScript config
-└── turbo.json             # Turborepo config
+    A[babel-plugin] --> B[core]
+    A --> C[shared]
+    D[babel-plugin-test] --> A
+    D --> E[test-utils]
+    E --> B
 ```
 
 ## Build System
 
-The project uses Turborepo for build orchestration:
+The project uses:
+- TypeScript for type safety
+- pnpm workspaces for package management
+- Turborepo for build orchestration
+- Vitest for testing
 
-1. Each package defines its own build pipeline in package.json:
-   - `build`: Compile TypeScript
-   - `test`: Run tests
-   - `clean`: Clean build artifacts
+Key configuration files:
+```
+/
+├── tsconfig.base.json     # Base TypeScript config
+├── pnpm-workspace.yaml    # Workspace definition
+└── turbo.json            # Build pipeline config
+```
 
-2. Root turbo.json defines the task dependencies:
-   ```json
-   {
-     "pipeline": {
-       "build": {
-         "dependsOn": ["^build"],
-         "outputs": ["dist/**"]
-       },
-       "test": {
-         "dependsOn": ["build"],
-         "outputs": ["coverage/**"]
-       },
-       "clean": {
-         "cache": false
-       }
-     }
-   }
-   ```
+## Development Workflow
 
-3. PNPM workspace manages package dependencies:
-   ```yaml
-   packages:
-     - 'packages/*'
-   ```
+1. **Chain Building Layer** (`packages/core/src/chain.ts`)
+   - Defines chain building interfaces
+   - Implements chain validation
+   - Produces chain data structure
 
-## Best Practices
+2. **Expression Building Layer** (`packages/babel-plugin/src/expression-builder.ts`)
+   - Processes expressions into AST nodes
+   - Tracks dependencies
+   - Generates evaluator functions
 
-1. Keep core package lean and dependency-free
-2. Maintain clear package boundaries
-3. Keep test code in dedicated test packages
-4. Never create circular dependencies between packages
-5. Share types through the core package
-6. Keep test utilities in appropriate packages
-7. Document public APIs in the main package
+3. **Chain Transformation Layer** (`packages/babel-plugin/src/chain-transformer.ts`)
+   - Validates chain data
+   - Combines components into VerifyInput
+   - Generates final AST structure
 
-## Package Responsibilities
+4. **Runtime Layer** (`packages/core/src/verify.ts`)
+   - Executes verifications
+   - Manages context
+   - Handles errors
 
-### Core Package
-- Define core types and interfaces
-- Implement runtime verification
-- Export verification pipeline
-- No dependencies on other packages
-- No test dependencies
+## Testing Strategy
 
-### Babel Plugin
-- Transform verify() calls
-- Generate runtime structures
-- Depends only on core types at runtime
-- No test dependencies
+Tests are organized by layer:
 
-### Babel Plugin Test
-- Private package, not published
-- Implement verify() test runner
-- Provide babel-specific test helpers
-- Contains transformation tests
-- Runtime dependencies on core and babel-plugin
-- No packages depend on it
+1. **Chain Building Tests**
+   - Method order validation
+   - Expression validation
+   - Chain data construction
 
-### Test Utils
-- Private package, not published
-- Provide general test helpers
-- No dependencies on other packages
-- Used as devDependency where needed
+2. **Expression Building Tests**
+   - AST node creation
+   - Dependency tracking
+   - Evaluator generation
 
-## Development Dependencies
+3. **Chain Transformation Tests**
+   - VerifyInput structure
+   - AST generation
+   - Error handling
 
-Development dependencies are centralized in the root package.json to ensure consistent tooling across all packages:
+4. **Runtime Tests**
+   - Context building
+   - Expression evaluation
+   - Error formatting
 
-- TypeScript and related tools
-- Testing frameworks (Vitest)
-- Build tools (Turborepo)
-- Type definitions (@types/*)
-- Babel development dependencies
+## Future Extensions
 
-Individual packages only maintain:
-- Runtime dependencies specific to that package
-- Peer dependencies that define compatibility
-- Workspace dependencies on other internal packages
+The modular architecture supports future additions through:
+
+1. **New Chain Methods**
+   - Add to VerifyChain interface
+   - Implement in VerifyChainBuilder
+   - Update transformation layer
+
+2. **Expression Types**
+   - Extend expression-builder.ts
+   - Add AST node handlers
+   - Update evaluator generation
+
+3. **Runtime Features**
+   - Add to VerifyInput interface
+   - Implement in _testy_verify
+   - Update error handling
