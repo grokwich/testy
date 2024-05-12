@@ -23,13 +23,13 @@ packages/core/
 │   ├── index.ts           # Public API
 │   ├── types.ts           # Core type definitions
 │   ├── verify.ts          # Runtime verification
-│   └── chain.ts           # Chain building layer
+│   └── source-chain.ts    # Source chain types and utilities
 ```
 
 ### Key Components:
-- `VerifyChain` interface - Chain building API
-- `VerifyChainBuilder` - Chain construction and validation
-- `VerifyInput` interface - Transformed verification structure
+- `SourceChain` interface - Chain parsing output
+- `ExprNodes` type - Expression node structure
+- `VerifyExpression` interface - Final verification structure
 - `_testy_verify` function - Runtime verification
 
 ## Babel Plugin Package
@@ -40,16 +40,18 @@ The babel plugin package handles transformation of verification chains:
 packages/babel-plugin/
 ├── src/
 │   ├── index.ts              # Plugin entry point
-│   ├── expression-builder.ts # Expression AST building
-│   ├── chain-transformer.ts  # Chain transformation
+│   ├── chain-parser.ts       # AST to SourceChain parsing
+│   ├── expr-generator.ts     # Expression node generation
+│   ├── verify-builder.ts     # VerifyExpression assembly
 │   └── utils/
 │       ├── ast.ts           # AST utilities
 │       └── evaluator.ts     # Evaluator generation
 ```
 
 ### Key Components:
-- Expression building layer - AST nodes and evaluators
-- Chain transformation layer - Final structure generation
+- Chain parser - AST to SourceChain conversion
+- Expression generator - Expression to nodes conversion
+- Verify builder - Final structure assembly
 - Babel plugin visitor - Chain identification and replacement
 
 ## Testing Infrastructure
@@ -70,7 +72,7 @@ packages/test-utils/
 ├── src/
 │   ├── index.ts         # Testing utilities
 │   ├── ast-utils.ts     # AST testing helpers
-│   └── chain-utils.ts   # Chain testing helpers
+│   └── expr-utils.ts    # Expression testing helpers
 ```
 
 ## Shared Utilities
@@ -91,12 +93,13 @@ Project documentation is organized by topic:
 
 ```
 docs/
-├── testy-detailed-chain-design.md    # Chain system design
-├── testy-babel-transform.md          # Transformation process
-├── testy-chain-examples.md           # Usage examples
-├── testy-development-plan-POC.md     # Development roadmap
-├── testy-project-layout.md           # Project structure
-└── testy-testing-strategy.md         # Testing approach
+├── testy-transformation-architecture.md  # Overall architecture
+├── testy-source-chain-parser.md         # Chain parsing process
+├── testy-expression-node-generator.md   # Node generation process
+├── testy-verify-expression-builder.md   # Final assembly process
+├── testy-verify-expr-schema.md         # Core schema definitions
+├── testy-verify-expr-schema-examples.md # Schema examples
+└── testy-project-layout.md             # Project structure
 ```
 
 ## Module Dependencies
@@ -130,65 +133,65 @@ Key configuration files:
 
 ## Development Workflow
 
-1. **Chain Building Layer** (`packages/core/src/chain.ts`)
-   - Defines chain building interfaces
-   - Implements chain validation
-   - Produces chain data structure
+1. **Chain Parsing Layer** (`packages/babel-plugin/src/chain-parser.ts`)
+   - Traverses Babel AST
+   - Extracts chain information
+   - Produces SourceChain structure
 
-2. **Expression Building Layer** (`packages/babel-plugin/src/expression-builder.ts`)
-   - Processes expressions into AST nodes
-   - Tracks dependencies
+2. **Expression Generation Layer** (`packages/babel-plugin/src/expr-generator.ts`)
+   - Parses expressions into nodes
+   - Establishes parent relationships
    - Generates evaluator functions
 
-3. **Chain Transformation Layer** (`packages/babel-plugin/src/chain-transformer.ts`)
-   - Validates chain data
-   - Combines components into VerifyInput
-   - Generates final AST structure
+3. **Verify Expression Assembly** (`packages/babel-plugin/src/verify-builder.ts`)
+   - Validates inputs
+   - Combines components
+   - Produces final structure
 
 4. **Runtime Layer** (`packages/core/src/verify.ts`)
-   - Executes verifications
+   - Evaluates expressions
    - Manages context
    - Handles errors
 
 ## Testing Strategy
 
-Tests are organized by layer:
+Tests are organized by transformation phase:
 
-1. **Chain Building Tests**
-   - Method order validation
-   - Expression validation
-   - Chain data construction
+1. **Chain Parsing Tests**
+   - AST traversal
+   - Chain extraction
+   - Error handling
 
-2. **Expression Building Tests**
-   - AST node creation
-   - Dependency tracking
-   - Evaluator generation
+2. **Expression Generation Tests**
+   - Node generation
+   - Parent relationships
+   - Evaluator creation
 
-3. **Chain Transformation Tests**
-   - VerifyInput structure
-   - AST generation
+3. **Assembly Tests**
+   - Input validation
+   - Structure assembly
    - Error handling
 
 4. **Runtime Tests**
-   - Context building
    - Expression evaluation
+   - Context management
    - Error formatting
 
 ## Future Extensions
 
 The modular architecture supports future additions through:
 
-1. **New Chain Methods**
-   - Add to VerifyChain interface
-   - Implement in VerifyChainBuilder
-   - Update transformation layer
+1. **New Expression Types**
+   - Add to expr-generator.ts
+   - Update node structure
+   - Add evaluator types
 
-2. **Expression Types**
-   - Extend expression-builder.ts
-   - Add AST node handlers
-   - Update evaluator generation
+2. **Optimization Strategies**
+   - Node reuse
+   - Constant folding
+   - Dead code elimination
 
 3. **Runtime Features**
-   - Add to VerifyInput interface
-   - Implement in _testy_verify
-   - Update error handling
+   - Async evaluation
+   - Type checking
+   - Performance monitoring
