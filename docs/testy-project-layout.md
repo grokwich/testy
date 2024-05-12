@@ -2,7 +2,8 @@
 
 ## Overview
 
-The project is organized into several packages, each with a specific responsibility in the verification system:
+The project is a pnpm monorepo, organized into several packages, 
+each with a specific responsibility in the verification system:
 
 ```
 packages/
@@ -13,6 +14,25 @@ packages/
 └── test-utils/        # Testing utilities
 ```
 
+## Distribution Strategy
+
+Testy is published to npm under the `@cmdr-dev` organization namespace:
+
+1. Main package:
+   - `@cmdr-dev/testy` - Comprehensive package with all functionality
+
+2. Internal packages (not published separately):
+   - `@cmdr-dev/testy-core`
+   - `@cmdr-dev/testy-babel-plugin`
+   - `@cmdr-dev/testy-test-utils`
+   - `@cmdr-dev/testy-shared`
+   - `@cmdr-dev/testy-babel-plugin-test`
+
+This approach provides:
+- Simple installation experience for users: `npm install @cmdr-dev/testy`
+- Clean internal code organization
+- Easy maintenance and evolution of the codebase
+
 ## Core Package
 
 The core package defines the fundamental types and runtime verification:
@@ -20,16 +40,17 @@ The core package defines the fundamental types and runtime verification:
 ```
 packages/core/
 ├── src/
-│   ├── index.ts           # Public API
+│   ├── index.ts           # Public API and factory function
 │   ├── types.ts           # Core type definitions
 │   ├── verify.ts          # Runtime verification
-│   └── source-chain.ts    # Source chain types and utilities
+│   └── utils.ts           # Helper utilities
 ```
 
 ### Key Components:
 - `SourceChain` interface - Chain parsing output
-- `ExprNodes` type - Expression node structure
+- `ExprNode`/`ExprNodes` types - Expression node structure
 - `VerifyExpression` interface - Final verification structure
+- `createVerify` factory function - Creates verification instances
 - `_testy_verify` function - Runtime verification
 
 ## Babel Plugin Package
@@ -49,9 +70,9 @@ packages/babel-plugin/
 ```
 
 ### Key Components:
-- Chain parser - AST to SourceChain conversion
-- Expression generator - Expression to nodes conversion
-- Verify builder - Final structure assembly
+- Chain parser (`parseVerifyChain`) - AST to SourceChain conversion
+- Expression generator (`generateExpressionNodes`) - Expression to nodes conversion
+- Verify builder (`generateVerifyExpression`) - Final structure assembly
 - Babel plugin visitor - Chain identification and replacement
 
 ## Testing Infrastructure
@@ -61,12 +82,15 @@ The test packages provide comprehensive testing:
 ```
 packages/babel-plugin-test/
 ├── src/
-│   ├── test-runner.ts    # Test execution framework
-│   ├── verify.test.ts    # Verification tests
-│   └── fixtures/         # Test cases
-│       ├── basic/        # Basic verifications
-│       ├── messages/     # Message templates
-│       └── errors/       # Error handling
+│   ├── chain-parser/        # Phase 1: SourceChain parsing tests
+│   ├── expr-generator/      # Phase 2: Expression node generation tests
+│   ├── verify-builder/      # Phase 3: VerifyExpression assembly tests
+│   ├── runtime/             # Phase 4: Runtime verification tests
+│   ├── test-runner.ts       # Test execution framework
+│   └── fixtures/            # Test cases
+│       ├── basic/           # Basic verifications
+│       ├── messages/        # Message templates
+│       └── errors/          # Error handling
 
 packages/test-utils/
 ├── src/
@@ -97,9 +121,13 @@ docs/
 ├── testy-source-chain-parser.md         # Chain parsing process
 ├── testy-expression-node-generator.md   # Node generation process
 ├── testy-verify-expression-builder.md   # Final assembly process
-├── testy-verify-expr-schema.md         # Core schema definitions
+├── testy-verify-expr-schema.md          # Core schema definitions
 ├── testy-verify-expr-schema-examples.md # Schema examples
-└── testy-project-layout.md             # Project structure
+├── testy-runtime-verification.md        # Runtime verification details
+├── testy-client-api.md                  # Factory function and chain API
+├── testy-testing-strategy.md            # Testing approach
+├── testy-development-plan.md            # Implementation plan
+└── testy-project-layout.md              # Project structure
 ```
 
 ## Module Dependencies
@@ -108,6 +136,10 @@ The package dependencies are structured as follows:
 
 ```mermaid
 graph TD
+    Testy[@cmdr-dev/testy] --> A
+    Testy --> B
+    Testy --> C
+    Testy --> E
     A[babel-plugin] --> B[core]
     A --> C[shared]
     D[babel-plugin-test] --> A
@@ -133,25 +165,52 @@ Key configuration files:
 
 ## Development Workflow
 
-1. **Chain Parsing Layer** (`packages/babel-plugin/src/chain-parser.ts`)
+1. **Factory Function and Client API** (`packages/core/src/index.ts`)
+   - Implements `createVerify` factory function
+   - Defines verification chain methods
+   - Provides configuration options
+
+2. **Chain Parsing Layer** (`packages/babel-plugin/src/chain-parser.ts`)
    - Traverses Babel AST
    - Extracts chain information
    - Produces SourceChain structure
 
-2. **Expression Generation Layer** (`packages/babel-plugin/src/expr-generator.ts`)
+3. **Expression Generation Layer** (`packages/babel-plugin/src/expr-generator.ts`)
    - Parses expressions into nodes
    - Establishes parent relationships
    - Generates evaluator functions
 
-3. **Verify Expression Assembly** (`packages/babel-plugin/src/verify-builder.ts`)
+4. **Verify Expression Assembly** (`packages/babel-plugin/src/verify-builder.ts`)
    - Validates inputs
    - Combines components
    - Produces final structure
 
-4. **Runtime Layer** (`packages/core/src/verify.ts`)
+5. **Runtime Layer** (`packages/core/src/verify.ts`)
    - Evaluates expressions
    - Manages context
    - Handles errors
+   - Formats messages
+
+## TypeScript Configuration
+
+Testy uses modern TypeScript settings optimized for server-side usage:
+
+```json
+{
+  "target": "ES2022",
+  "module": "Node16",
+  "moduleResolution": "node16",
+  "lib": ["ES2022"],
+  "esModuleInterop": true,
+  "skipLibCheck": true
+}
+```
+
+These settings ensure:
+- Latest ECMAScript features supported in modern Node.js versions
+- ESM-compatible code aligning with Node.js's module system
+- Proper resolution of ES modules including exports field in package.json
+- Streamlined development workflow
 
 ## Testing Strategy
 
@@ -192,6 +251,6 @@ The modular architecture supports future additions through:
    - Dead code elimination
 
 3. **Runtime Features**
-   - Async evaluation
-   - Type checking
+   - Async expression support
+   - Custom error formatters
    - Performance monitoring

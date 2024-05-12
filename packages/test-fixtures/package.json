@@ -1,0 +1,25 @@
+{
+    "name": "@cmdr-dev/testy-test-fixtures",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        },
+        "./chains/*": {
+            "types": "./dist/chains/*.d.ts",
+            "default": "./dist/chains/*.js"
+        }
+    },
+    "scripts": {
+        "build": "tsc -b",
+        "clean": "rm -rf dist && rm -f tsconfig.tsbuildinfo"
+    },
+    "dependencies": {
+        "@cmdr-dev/testy-core": "workspace:*"
+    }
+}

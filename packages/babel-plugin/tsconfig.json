@@ -9,7 +9,8 @@
     },
     "references": [
         { "path": "../core" },
-        { "path": "../shared" }
+        { "path": "../shared" },
+        { "path": "../test-utils" }
     ],
     "include": ["src/**/*"],
     "exclude": ["node_modules", "dist"]

@@ -1,0 +1,195 @@
+/**
+ * Runtime tests for verification expressions.
+ */
+
+import { describe, it, expect } from 'vitest';
+import { VerifyExpression, VerificationError, _testy_verify } from '@cmdr-dev/testy-core';
+import { generateVerifyExpression } from '../../babel-plugin/src/verify-builder.js';
+import { parseVerifyChain } from '../../babel-plugin/src/chain-parser.js';
+import * as t from '@babel/types';
+import { parse } from '@babel/parser';
+import traverse from '@babel/traverse';
+
+// Add type declaration to make traverseLib callable
+type TraverseFn = (ast: any, visitors: any) => void;
+
+// Reuse the helper functions from verify-builder.test.ts
+function parseCode(code: string): t.CallExpression {
+    const ast = parse(code, {
+        sourceType: 'module',
+        plugins: ['typescript'],
+    });
+
+    let callExpr: t.CallExpression | null = null;
+
+    // Use explicit type casting to fix TypeScript error
+    (traverse as unknown as TraverseFn)(ast, {
+        CallExpression(path: any) {
+            if (!callExpr) {
+                callExpr = path.node as t.CallExpression;
+                path.stop();
+            }
+        },
+    });
+
+    if (!callExpr) {
+        throw new Error('No CallExpression found in code');
+    }
+
+    return callExpr;
+}
+
+function createMockPath(node: t.Node): any {
+    // Basic mock of NodePath properties used by the chain parser
+    const mockPath: any = {
+        node,
+        isCallExpression: () => node.type === 'CallExpression',
+        get: (prop: string) => {
+            if (prop === 'callee' && node.type === 'CallExpression') {
+                return createMockPath((node as t.CallExpression).callee);
+            }
+            if (prop === 'arguments' && node.type === 'CallExpression') {
+                return (node as t.CallExpression).arguments.map(arg => createMockPath(arg));
+            }
+            if (prop === 'property' && node.type === 'MemberExpression') {
+                return createMockPath((node as t.MemberExpression).property);
+            }
+            if (prop === 'object' && node.type === 'MemberExpression') {
+                return createMockPath((node as t.MemberExpression).object);
+            }
+            return null;
+        },
+        toString: () => {
+            if (node.type === 'StringLiteral') {
+                return JSON.stringify((node as t.StringLiteral).value);
+            }
+            if (node.type === 'Identifier') {
+                return (node as t.Identifier).name;
+            }
+            if (node.type === 'BinaryExpression') {
+                return `${createMockPath((node as t.BinaryExpression).left).toString()} ${(node as t.BinaryExpression).operator} ${createMockPath((node as t.BinaryExpression).right).toString()}`;
+            }
+            return 'unknown';
+        },
+        isIdentifier: () => node.type === 'Identifier',
+        isMemberExpression: () => node.type === 'MemberExpression',
+        isStringLiteral: () => node.type === 'StringLiteral',
+        isBinaryExpression: () => node.type === 'BinaryExpression',
+        parentPath: null,
+        stop: () => {},
+    };
+
+    return mockPath;
+}
+
+function processCode(code: string): VerifyExpression | null {
+    try {
+        // Parse code into AST
+        const callExpr = parseCode(code);
+
+        // Create mock NodePath
+        const mockPath = createMockPath(callExpr);
+
+        // Parse verify chain
+        const chain = parseVerifyChain(mockPath);
+
+        if (!chain) {
+            throw new Error('Failed to parse verify chain');
+        }
+
+        // Generate verify expression
+        return generateVerifyExpression(chain);
+    } catch (error) {
+        console.error('Error processing code:', error);
+        return null;
+    }
+}
+
+describe('Runtime Verification', () => {
+    it('should evaluate a simple expression successfully', () => {
+        const code = 'verify(10 > 5)';
+        const expr = processCode(code);
+
+        expect(expr).not.toBeNull();
+
+        // Should not throw for a true condition
+        expect(() => _testy_verify(expr!)).not.toThrow();
+    });
+
+    it('should throw for a failing expression', () => {
+        const code = 'verify(10 < 5)';
+        const expr = processCode(code);
+
+        expect(expr).not.toBeNull();
+
+        // Should throw for a false condition
+        expect(() => _testy_verify(expr!)).toThrow();
+    });
+
+    it('should evaluate with expressions for context', () => {
+        const code = 'verify(value > min).with("value", 10).with("min", 5)';
+        const expr = processCode(code);
+
+        expect(expr).not.toBeNull();
+
+        // Should not throw for a true condition
+        expect(() => _testy_verify(expr!)).not.toThrow();
+    });
+
+    it('should throw with custom message', () => {
+        const code = 'verify(10 < 5).msg("Value must be less than 5")';
+        const expr = processCode(code);
+
+        expect(expr).not.toBeNull();
+
+        // Should throw with custom message
+        try {
+            _testy_verify(expr!);
+            // Should not reach this point
+            expect(true).toBe(false);
+        } catch (err: unknown) {
+            const error = err as VerificationError;
+            expect(error.message).toBe('Value must be less than 5');
+        }
+    });
+
+    it('should interpolate values in message template', () => {
+        const code = 'verify(value < min).msg("Value #{value} must be less than #{min}").with("value", 10).with("min", 5)';
+        const expr = processCode(code);
+
+        expect(expr).not.toBeNull();
+
+        // Should throw with interpolated message
+        try {
+            _testy_verify(expr!);
+            // Should not reach this point
+            expect(true).toBe(false);
+        } catch (err: unknown) {
+            const error = err as VerificationError;
+            expect(error.message).toBe('Value 10 must be less than 5');
+        }
+    });
+
+    it('should handle nested expressions', () => {
+        const code = 'verify(obj.value > obj.min).with("obj", { value: 10, min: 5 })';
+        const expr = processCode(code);
+
+        expect(expr).not.toBeNull();
+
+        // Should not throw for a true condition
+        expect(() => _testy_verify(expr!)).not.toThrow();
+    });
+
+    it('should skip disabled verifications', () => {
+        const code = 'verify(false)';
+        const expr = processCode(code);
+
+        expect(expr).not.toBeNull();
+
+        // Set enabled to false
+        expr!.enabled = false;
+
+        // Should not throw even though condition is false
+        expect(() => _testy_verify(expr!)).not.toThrow();
+    });
+});

@@ -18,7 +18,14 @@
     },
     "dependencies": {
         "@cmdr-dev/testy-core": "workspace:*",
-        "@cmdr-dev/testy-shared": "workspace:*"
+        "@cmdr-dev/testy-shared": "workspace:*",
+        "@babel/helper-plugin-utils": "^7.27.1",
+        "@babel/parser": "^7.27.2",
+        "@babel/traverse": "^7.27.1",
+        "@babel/types": "^7.27.1"
+    },
+    "devDependencies": {
+        "@cmdr-dev/testy-test-utils": "workspace:*"
     },
     "peerDependencies": {
         "@babel/core": "^7.0.0"

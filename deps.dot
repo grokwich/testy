@@ -1,0 +1,11 @@
+digraph G {
+  "test-utils" -> "core";
+  "babel-plugin" -> "core";
+  "babel-plugin" -> "shared";
+  "core" -> "shared";
+  "babel-plugin-test" -> "core";
+  "babel-plugin-test" -> "babel-plugin";
+  "testy" -> "core";
+  "testy" -> "babel-plugin";
+  "testy" -> "shared";
+}

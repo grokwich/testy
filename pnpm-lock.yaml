@@ -53,14 +53,77 @@ importers:
       '@babel/core':
         specifier: ^7.0.0
         version: 7.27.1
+      '@babel/helper-plugin-utils':
+        specifier: ^7.27.1
+        version: 7.27.1
+      '@babel/parser':
+        specifier: ^7.27.2
+        version: 7.27.2
+      '@babel/traverse':
+        specifier: ^7.27.1
+        version: 7.27.1
+      '@babel/types':
+        specifier: ^7.27.1
+        version: 7.27.1
       '@cmdr-dev/testy-core':
         specifier: workspace:*
         version: link:../core
       '@cmdr-dev/testy-shared':
         specifier: workspace:*
         version: link:../shared
+    devDependencies:
+      '@cmdr-dev/testy-test-utils':
+        specifier: workspace:*
+        version: link:../test-utils
 
   packages/babel-plugin-test:
+    dependencies:
+      '@babel/core':
+        specifier: ^7.27.1
+        version: 7.27.1
+      '@babel/parser':
+        specifier: ^7.27.2
+        version: 7.27.2
+      '@babel/traverse':
+        specifier: ^7.27.1
+        version: 7.27.1
+      '@babel/types':
+        specifier: ^7.27.1
+        version: 7.27.1
+      '@cmdr-dev/testy-babel-plugin':
+        specifier: workspace:*
+        version: link:../babel-plugin
+      '@cmdr-dev/testy-core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@types/babel__core':
+        specifier: ^7.20.5
+        version: 7.20.5
+
+  packages/core: {}
+
+  packages/shared: {}
+
+  packages/test-fixtures:
+    dependencies:
+      '@cmdr-dev/testy-core':
+        specifier: workspace:*
+        version: link:../core
+
+  packages/test-utils:
+    dependencies:
+      '@babel/parser':
+        specifier: ^7.27.2
+        version: 7.27.2
+      '@babel/traverse':
+        specifier: ^7.27.1
+        version: 7.27.1
+      '@babel/types':
+        specifier: ^7.27.1
+        version: 7.27.1
+
+  packages/testy:
     dependencies:
       '@cmdr-dev/testy-babel-plugin':
         specifier: workspace:*
@@ -68,19 +131,9 @@ importers:
       '@cmdr-dev/testy-core':
         specifier: workspace:*
         version: link:../core
-
-  packages/core:
-    dependencies:
-      '@babel/traverse':
-        specifier: ^7.22.0
-        version: 7.27.1
-      '@babel/types':
-        specifier: ^7.22.0
-        version: 7.27.1
-
-  packages/shared: {}
-
-  packages/test-utils: {}
+      '@cmdr-dev/testy-shared':
+        specifier: workspace:*
+        version: link:../shared
 
 packages:
 

@@ -15,5 +15,10 @@
         "test": "vitest",
         "test:coverage": "vitest run --coverage",
         "clean": "rm -rf dist coverage reports && rm -f tsconfig.tsbuildinfo"
+    },
+    "dependencies": {
+        "@babel/parser": "^7.27.2",
+        "@babel/traverse": "^7.27.1",
+        "@babel/types": "^7.27.1"
     }
 }

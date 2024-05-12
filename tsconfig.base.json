@@ -1,9 +1,9 @@
 {
     "compilerOptions": {
-        "target": "ES2020",
-        "module": "ESNext",
-        "moduleResolution": "Node",
-        "lib": ["ES2020"],
+        "target": "ES2022",
+        "module": "Node16",
+        "moduleResolution": "node16",
+        "lib": ["ES2022"],
         "strict": true,
         "esModuleInterop": true,
         "skipLibCheck": true,
@@ -11,13 +11,14 @@
         "baseUrl": ".",
         "paths": {
             "@cmdr-dev/testy-core": ["packages/core/src"],
-            "@cmdr-dev/testy-core/*": ["packages/core/src/*"],
             "@cmdr-dev/testy-babel-plugin": ["packages/babel-plugin/src"],
-            "@cmdr-dev/testy-babel-plugin/*": ["packages/babel-plugin/src/*"],
             "@cmdr-dev/testy-test-utils": ["packages/test-utils/src"],
-            "@cmdr-dev/testy-test-utils/*": ["packages/test-utils/src/*"],
             "@cmdr-dev/testy-shared": ["packages/shared/src"],
-            "@cmdr-dev/testy-shared/*": ["packages/shared/src/*"]
-        }
+            "@cmdr-dev/testy-babel-plugin-test": ["packages/babel-plugin-test/src"],
+            "@cmdr-dev/testy-test-fixtures": ["packages/test-fixtures/src"],
+            "@cmdr-dev/testy": ["packages/testy/src"]
+        },
+        "composite": true,
+        "declaration": true
     }
 }
