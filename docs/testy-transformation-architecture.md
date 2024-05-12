@@ -34,7 +34,7 @@ graph TD
 ### Phase 2: Node Generation
 - Input: Expression strings from SourceChain
 - Output: Expression nodes with evaluators
-- Responsibility: Parse expressions into optimized node structures
+- Responsibility: Parse expressions into node structures
 - See: `docs/testy-expression-node-generator.md`
 
 ### Phase 3: Final Assembly
@@ -66,17 +66,65 @@ The transformation is orchestrated through a simple functional pipeline:
 
 ```typescript
 function transformVerifyCall(astNode: BabelNodePath): VerifyExpression {
-  // Phase 1: Parse chain
-  const sourceChain = parseVerifyChain(astNode);
+  try {
+    // Phase 1: Parse chain
+    const sourceChain = parseVerifyChain(astNode);
+    if (!sourceChain) {
+      throw new UserError({
+        code: 'INVALID_CHAIN',
+        message: 'Invalid verification chain structure',
+        details: { node: astNode.toString() }
+      });
+    }
+    
+    // Phase 2: Generate nodes
+    const verifyExprNodes = generateExpressionNodes(sourceChain.verify.expression);
+    const withExprNodes = sourceChain.with.map(w => 
+      generateExpressionNodes(w.expression)
+    );
+    
+    // Phase 3: Assemble final structure
+    return generateVerifyExpression(sourceChain, verifyExprNodes, withExprNodes);
+  } catch (error) {
+    // Handle errors according to type
+    handleTransformationError(error, astNode);
+    
+    // Return a placeholder expression that will pass verification
+    return createPlaceholderExpression();
+  }
+}
+
+function handleTransformationError(error, astNode) {
+  // Primary verification errors bubble up
+  if (error instanceof VerificationError) {
+    throw error;
+  }
+
+  // User errors are reported but don't throw
+  if (error instanceof UserError) {
+    reportUserError(error);
+    return;
+  }
+
+  // Handle unexpected errors
+  let unexpectedError;
   
-  // Phase 2: Generate nodes
-  const verifyExprNodes = generateExpressionNodes(sourceChain.verify.expression);
-  const withExprNodes = sourceChain.with.map(w => 
-    generateExpressionNodes(w.expression)
-  );
-  
-  // Phase 3: Assemble final structure
-  return generateVerifyExpression(sourceChain, verifyExprNodes, withExprNodes);
+  if (error instanceof InternalError) {
+    unexpectedError = error;
+  } else {
+    // Wrap unknown errors
+    unexpectedError = new TransformationError({
+      code: 'TRANSFORMATION_FAILED',
+      message: 'An unexpected error occurred during transformation',
+      details: {
+        originalError: error,
+        source: astNode.toString()
+      }
+    });
+  }
+
+  // Report the unexpected error but don't throw
+  reportUnexpectedError(unexpectedError);
 }
 ```
 
@@ -90,43 +138,110 @@ function transformVerifyCall(astNode: BabelNodePath): VerifyExpression {
 ### 2. Clear Boundaries
 - Each phase has well-defined input/output types
 - Validation occurs at phase boundaries
-- Error handling is explicit
+- Error handling is explicit and consistent
 
 ### 3. Separation of Concerns
 - Chain parsing is separate from expression parsing
 - Node generation is independent of chain structure
 - Final assembly validates the complete structure
 
-### 4. Optimization Focus
-- Expression nodes are optimized for evaluation
-- Parent references enable efficient traversal
-- Evaluators are generated for minimal runtime overhead
-
 ## Error Handling
 
-Errors are handled at each phase boundary:
+Testy's transformation pipeline uses a consistent three-tier error handling approach:
 
-1. **Chain Parsing**
-   - Invalid chain structure
-   - Missing required elements
-   - Syntax errors
+### 1. VerificationError
 
-2. **Node Generation**
-   - Invalid expressions
-   - Unsupported operations
-   - Parse errors
+Represents a legitimate verification failure during runtime. These errors bubble up to the application code.
 
-3. **Final Assembly**
-   - Structural validation
-   - Type checking
-   - Consistency verification
+- Not typically thrown during transformation
+- Will be passed through if encountered
 
-Each error includes:
-- Phase identifier
-- Error type
-- Source location
-- Detailed message
-- Context information
+### 2. UserError
+
+Represents developer mistakes in using the Testy API.
+
+```typescript
+// Invalid chain structure
+throw new UserError({
+  code: 'INVALID_CHAIN_STRUCTURE',
+  message: 'Verification chain cannot contain multiple verify() calls',
+  details: { chainSource: 'verify(x > 5).msg("Error").verify(y < 10)' }
+});
+
+// Invalid expression syntax
+throw new ExpressionSyntaxError({
+  code: 'INVALID_SYNTAX',
+  message: 'Invalid expression syntax',
+  details: { 
+    expression: 'x >',
+    parseError: error
+  }
+});
+```
+
+### 3. InternalError
+
+Represents bugs in Testy's implementation.
+
+```typescript
+// AST traversal failure
+throw new ChainParserError({
+  code: 'AST_TRAVERSAL_FAILED',
+  message: 'Unable to traverse AST node',
+  details: { 
+    nodeType: node.type,
+    source: node.source,
+    originalError: error
+  }
+});
+
+// Expression generation failure
+throw new NodeGenerationError({
+  code: 'NODE_GENERATION_FAILED',
+  message: 'Failed to generate expression nodes',
+  details: {
+    expression,
+    originalError: error
+  }
+});
+```
+
+### Error Handling Strategy
+
+1. **VerificationError**: Allow to propagate up to application code.
+2. **UserError**: Report with clear guidance but continue execution.
+3. **InternalError**: Log with detailed context but don't break transformation.
+
+```typescript
+try {
+  // Transformation code
+} catch (error) {
+  if (error instanceof VerificationError) {
+    // Let it bubble up
+    throw error;
+  }
+
+  // For UserError and InternalError
+  handleNonVerificationError(error, sourceContext);
+  
+  // Return a placeholder that will pass verification
+  return createPlaceholderExpression();
+}
+```
+
+## Phase-Specific Error Handling
+
+### Phase 1: Chain Parsing
+- **UserError**: Invalid chain structure, missing required elements, duplicate names
+- **InternalError**: AST traversal issues, unexpected node types
+
+### Phase 2: Node Generation
+- **UserError**: Invalid expression syntax, unsupported operations
+- **InternalError**: AST parsing failures, evaluator generation issues
+
+### Phase 3: Final Assembly
+- **UserError**: Inconsistent chain structure, missing required components
+- **InternalError**: Node reference issues, missing evaluators
 
 ## Extension Points
 
@@ -135,34 +250,23 @@ The architecture supports several extension points:
 1. **Expression Types**
    - Add new expression patterns
    - Custom evaluator generation
-   - Specialized optimizations
 
 2. **Chain Elements**
    - New chain methods
    - Additional metadata
    - Custom validations
 
-3. **Optimizations**
-   - Node structure optimization
-   - Evaluator optimization
-   - Runtime optimizations
+## Memory Efficiency
 
-## Performance Considerations
+The transformation pipeline is designed for memory efficiency:
 
-1. **Memory Efficiency**
+1. **Node Identifiers**
    - Numeric node IDs
    - Minimal metadata
-   - Efficient data structures
 
-2. **Runtime Performance**
-   - Optimized evaluator functions
-   - Efficient node traversal
-   - Result caching
-
-3. **Build Time**
-   - Single-pass transformations
-   - Minimal intermediate structures
-   - Efficient validation
+2. **Immutable Structures**
+   - Each phase produces a clean data structure
+   - No mutation of inputs
 
 ## See Also
 

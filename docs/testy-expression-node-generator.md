@@ -2,7 +2,7 @@
 
 ## Overview
 
-The expression node generator takes a JavaScript expression string and produces an optimized node structure with evaluators. This is a pure function that operates independently of the verification chain context.
+The expression node generator takes a JavaScript expression string and produces a node structure with evaluators. This is a pure function that operates independently of the verification chain context.
 
 ## Expression Node Structure
 
@@ -224,97 +224,65 @@ function generateBinaryEvaluator(op: string) {
 }
 ```
 
-## Optimization Techniques
-
-### 1. Node Reuse
-
-```typescript
-// Before optimization
-user.profile.age > user.profile.minAge
-
-// After optimization (reusing user.profile nodes)
-{
-  "0": { code: "user" },
-  "1": { code: "user.profile", parent: "0" },
-  "2": { code: "user.profile.age", parent: "1" },
-  "3": { code: "user.profile.minAge", parent: "1" },
-  "4": { code: "user.profile.age > user.profile.minAge", parent: null }
-}
-```
-
-### 2. Constant Folding
-
-```typescript
-// Before optimization
-1 + 2 > value
-
-// After optimization
-{
-  "0": { 
-    code: "1 + 2",
-    parent: 2,
-    eval: (ctx, res) => 3  // Pre-computed
-  },
-  "1": {
-    code: "value",
-    parent: 2,
-    eval: (ctx, res) => ctx.value !== undefined ? ctx.value : value
-  },
-  "2": {
-    code: "1 + 2 > value",
-    parent: null,
-    eval: (ctx, res) => res[0] > res[1]
-  }
-}
-```
-
-### 3. Dead Code Elimination
-
-```typescript
-// Before optimization
-!!(x > 5)
-
-// After optimization
-{
-  "0": {
-    code: "x",
-    parent: 1,
-    eval: (ctx, res) => ctx.x !== undefined ? ctx.x : x
-  },
-  "1": {
-    code: "x > 5",
-    parent: null,
-    eval: (ctx, res) => res[0] > 5  // Double negation removed
-  }
-}
-```
-
 ## Error Handling
 
+The expression node generator follows Testy's three-tier error handling approach:
+
+### 1. Internal Errors
+
 ```typescript
-// Invalid expression syntax
-throw new ParseError({
-  phase: 'node-generation',
+// For unexpected errors in the node generation process
+throw new NodeGenerationError({
+  code: 'INVALID_EXPRESSION_TYPE',
+  message: `Unsupported expression type: ${node.type}`,
+  details: { node, code: expression }
+});
+```
+
+### 2. User Errors
+
+```typescript
+// For invalid syntax in expressions
+throw new ExpressionSyntaxError({
   code: 'INVALID_SYNTAX',
   message: 'Invalid expression syntax',
-  expression: code
+  details: { 
+    expression: code,
+    parseError: error
+  }
 });
 
-// Unsupported operation
-throw new ParseError({
-  phase: 'node-generation',
+// For unsupported operations
+throw new ExpressionSyntaxError({
   code: 'UNSUPPORTED_OPERATION',
   message: `Unsupported operation: ${op}`,
-  expression: code
+  details: { expression: code, operation: op }
 });
+```
 
-// Invalid member access
-throw new ParseError({
-  phase: 'node-generation',
-  code: 'INVALID_MEMBER',
-  message: 'Invalid member access',
-  expression: code
-});
+### 3. Runtime Error Handling
+
+During evaluation, any native JavaScript exceptions are caught and wrapped as InternalErrors:
+
+```typescript
+try {
+  return node.eval(context, results);
+} catch (error) {
+  // Wrap non-TestyError exceptions
+  if (!(error instanceof TestyError)) {
+    throw new NodeEvaluationError({
+      code: 'NODE_EVALUATION_FAILED',
+      message: `Failed to evaluate node: ${node.code}`,
+      details: {
+        nodeId,
+        code: node.code,
+        originalError: error
+      }
+    });
+  } else {
+    throw error;
+  }
+}
 ```
 
 ## Usage Example

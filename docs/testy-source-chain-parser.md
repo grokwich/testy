@@ -1,270 +1,400 @@
 # Testy: Source Chain Parser
 
+This document outlines the process of extracting information from verification chains in the source code to create a SourceChain structure.
+
 ## Overview
 
-The source chain parser extracts structured information from verify() method chains in the AST. It produces a SourceChain structure that captures the essential elements of the verification without any implementation details.
+The source chain parser examines AST nodes to extract information from verification chains like:
+
+```javascript
+verify(x > 5)
+  .msg("Value must be greater than 5")
+  .with("x", value)
+  .throws(ValidationError);
+```
+
+It converts these chains into a unified data structure for later processing stages.
 
 ## SourceChain Structure
 
 ```typescript
 interface SourceChain {
   verify: {
-    expression: string;        // The main verification expression
-    loc: [number, number];     // [line, column]
+    expression: string;    // Expression to verify
+    loc: [number, number]; // Source location [line, column]
   };
-  
   msg?: {
-    template: string;          // Message with #{var} placeholders
-    loc: [number, number];     // [line, column]
+    template: string;      // Message template
+    loc: [number, number]; // Source location
   };
-  
   with: Array<{
-    name: string;             // Variable name in context
-    expression: string;       // Expression to evaluate
-    loc: [number, number];    // [line, column]
+    name: string;          // Context variable name
+    expression: string;    // Value expression
+    loc: [number, number]; // Source location
   }>;
-  
-  enabled?: boolean;          // Whether verification is enabled
+  throws?: {
+    errorType: string;     // Error type to expect
+    loc?: [number, number]; // Source location
+  };
+  enabled?: boolean;       // Whether verification is enabled
 }
 ```
 
-## Chain Parsing Process
+## Chain Extraction Process
 
 ### 1. Entry Point
 
 ```typescript
-function parseVerifyChain(astNode: BabelNodePath): SourceChain {
-  // Validate it's a verify() call
-  if (!isVerifyCall(astNode)) {
-    throw new Error('Not a verify() call');
+function parseVerifyChain(path: NodePath): SourceChain | null {
+  try {
+    // Check if path is a valid verify call
+    if (!isValidVerifyCall(path)) {
+      throw new UserError({
+        code: 'NOT_A_VERIFY_CALL',
+        message: 'Not a verify() call',
+        details: { path: path.toString() }
+      });
+    }
+    
+    // Extract chain components
+    const chain = extractChain(path);
+    
+    // Validate structure
+    validateChain(chain);
+    
+    return chain;
+  } catch (error) {
+    // Handle errors according to type
+    if (error instanceof VerificationError) {
+      throw error; // Bubble up verification errors
+    } else if (error instanceof UserError) {
+      reportUserError(error);
+      return null;
+    } else {
+      // Handle internal errors
+      let unexpectedError;
+      
+      if (error instanceof InternalError) {
+        unexpectedError = error;
+      } else {
+        unexpectedError = new ChainParserError({
+          code: 'CHAIN_PARSING_FAILED',
+          message: 'Failed to parse verification chain',
+          details: {
+            path: path.toString(),
+            originalError: error
+          }
+        });
+      }
+      
+      reportUnexpectedError(unexpectedError);
+      return null;
+    }
   }
-  
-  // Extract chain elements
-  const chain = extractChainElements(astNode);
-  
-  // Validate chain structure
-  validateChain(chain);
-  
-  return chain;
 }
 ```
 
-### 2. Chain Element Extraction
+### 2. Verify Check
 
 ```typescript
-function extractChainElements(node: BabelNodePath): SourceChain {
-  // Start with verify() call
-  const verifyCall = node.get('callee');
-  const verifyArgs = node.get('arguments');
+function isValidVerifyCall(path: NodePath): boolean {
+  if (!path.isCallExpression()) {
+    return false;
+  }
   
-  // Extract main expression
-  const mainExpr = verifyArgs[0];
+  const callee = path.get('callee');
+  
+  if (callee.isIdentifier() && callee.node.name === 'verify') {
+    return true;
+  }
+  
+  return false;
+}
+```
+
+### 3. Chain Extraction
+
+```typescript
+function extractChain(callExprPath: NodePath): SourceChain {
+  // Get verify expression
+  const args = callExprPath.get('arguments');
+  
+  if (!args.length) {
+    throw new UserError({
+      code: 'MISSING_VERIFY_EXPRESSION',
+      message: 'Missing verification expression',
+      details: { path: callExprPath.toString() }
+    });
+  }
+  
+  // Create basic chain structure
   const chain: SourceChain = {
     verify: {
-      expression: mainExpr.getSource(),
-      loc: [mainExpr.node.loc.start.line, mainExpr.node.loc.start.column]
+      expression: args[0].toString(),
+      loc: getSourceLocation(args[0])
     },
     with: []
   };
   
-  // Walk up the chain collecting method calls
-  let current = node;
-  while (current.parentPath && isChainedCall(current.parentPath)) {
-    const method = current.parentPath.get('callee').node.property.name;
-    const args = current.parentPath.get('arguments');
-    
-    switch (method) {
-      case 'msg':
-        chain.msg = {
-          template: args[0].evaluate().value,
-          loc: [args[0].node.loc.start.line, args[0].node.loc.start.column]
-        };
-        break;
-        
-      case 'with':
-        chain.with.push({
-          name: args[0].evaluate().value,
-          expression: args[1].getSource(),
-          loc: [args[1].node.loc.start.line, args[1].node.loc.start.column]
-        });
-        break;
-    }
-    
-    current = current.parentPath;
-  }
+  // Find chain methods
+  findChainMethods(callExprPath, chain);
   
   return chain;
 }
 ```
 
-### 3. Chain Validation
+### 4. Chain Method Processing
+
+```typescript
+function findChainMethods(rootPath: NodePath, chain: SourceChain): void {
+  let currentPath = rootPath;
+  
+  // Follow the chain
+  while (true) {
+    const parentPath = currentPath.parentPath;
+    
+    if (!parentPath || !parentPath.isCallExpression() || 
+        !isChainMethodCall(parentPath)) {
+      break;
+    }
+    
+    processChainMethod(parentPath, chain);
+    currentPath = parentPath;
+  }
+}
+
+function processChainMethod(methodPath: NodePath, chain: SourceChain): void {
+  const callee = methodPath.get('callee');
+  
+  if (!callee.isMemberExpression()) {
+    return;
+  }
+  
+  const property = callee.get('property');
+  
+  if (!property.isIdentifier()) {
+    return;
+  }
+  
+  const methodName = property.node.name;
+  const args = methodPath.get('arguments');
+  
+  switch (methodName) {
+    case 'msg':
+      processMsgMethod(args, chain);
+      break;
+    case 'with':
+      processWithMethod(args, chain);
+      break;
+    case 'throws':
+      processThrowsMethod(args, chain);
+      break;
+  }
+}
+```
+
+### 5. Method-Specific Processing
+
+```typescript
+function processMsgMethod(args: NodePath[], chain: SourceChain): void {
+  if (args.length < 1 || !args[0].isStringLiteral()) {
+    throw new UserError({
+      code: 'INVALID_MSG_ARGS',
+      message: 'Message template must be a string',
+      details: { args: args.map(a => a.toString()) }
+    });
+  }
+  
+  chain.msg = {
+    template: args[0].node.value,
+    loc: getSourceLocation(args[0])
+  };
+}
+
+function processWithMethod(args: NodePath[], chain: SourceChain): void {
+  if (args.length < 2 || !args[0].isStringLiteral()) {
+    throw new UserError({
+      code: 'INVALID_WITH_ARGS',
+      message: 'With expressions must have name and expression',
+      details: { args: args.map(a => a.toString()) }
+    });
+  }
+  
+  const name = args[0].node.value;
+  
+  // Check for duplicate names
+  const duplicate = chain.with.find(w => w.name === name);
+  if (duplicate) {
+    throw new UserError({
+      code: 'DUPLICATE_WITH_NAME',
+      message: `Duplicate with name: ${name}`,
+      details: { 
+        name,
+        existing: duplicate,
+        newValue: args[1].toString()
+      }
+    });
+  }
+  
+  chain.with.push({
+    name,
+    expression: args[1].toString(),
+    loc: getSourceLocation(args[1])
+  });
+}
+
+function processThrowsMethod(args: NodePath[], chain: SourceChain): void {
+  if (args.length < 1) {
+    throw new UserError({
+      code: 'INVALID_THROWS_ARGS',
+      message: 'Throws requires an error type',
+      details: { args: args.map(a => a.toString()) }
+    });
+  }
+  
+  chain.throws = {
+    errorType: args[0].toString(),
+    loc: getSourceLocation(args[0])
+  };
+}
+```
+
+### 6. Chain Validation
 
 ```typescript
 function validateChain(chain: SourceChain): void {
   // Verify expression is required
-  if (!chain.verify?.expression) {
-    throw new Error('Missing verification expression');
+  if (!chain.verify || !chain.verify.expression) {
+    throw new UserError({
+      code: 'MISSING_VERIFICATION_EXPRESSION',
+      message: 'Missing verification expression',
+      details: { chain }
+    });
   }
   
-  // Message template must be a string if present
-  if (chain.msg && typeof chain.msg.template !== 'string') {
-    throw new Error('Message template must be a string');
-  }
-  
-  // With expressions must have names and expressions
-  for (const w of chain.with) {
-    if (!w.name || !w.expression) {
-      throw new Error('With expressions must have name and expression');
-    }
+  // Template variables must be in with expressions
+  if (chain.msg) {
+    const templateVars = extractTemplateVariables(chain.msg.template);
     
-    // Names must be unique
-    const nameCount = chain.with.filter(x => x.name === w.name).length;
-    if (nameCount > 1) {
-      throw new Error(`Duplicate with name: ${w.name}`);
+    for (const variable of templateVars) {
+      const found = chain.with.some(w => w.name === variable);
+      
+      if (!found) {
+        throw new UserError({
+          code: 'MISSING_WITH_VARIABLE',
+          message: `Message template variable not found: ${variable}`,
+          details: { 
+            variable,
+            template: chain.msg.template,
+            withVariables: chain.with.map(w => w.name)
+          }
+        });
+      }
     }
   }
 }
-```
 
-## AST Patterns
-
-The parser recognizes these AST patterns:
-
-### 1. Basic Verify Call
-```typescript
-verify(x > 5)
-
-// AST Structure:
-CallExpression {
-  callee: Identifier('verify'),
-  arguments: [
-    BinaryExpression('>')
-  ]
-}
-```
-
-### 2. With Message
-```typescript
-verify(x > 5)
-  .msg('Value must be greater than 5')
-
-// AST Structure:
-CallExpression {
-  callee: MemberExpression {
-    object: CallExpression,
-    property: Identifier('msg')
-  },
-  arguments: [
-    StringLiteral
-  ]
-}
-```
-
-### 3. With Expressions
-```typescript
-verify(value > min)
-  .with('value', obj.prop)
-  .with('min', config.minValue)
-
-// AST Structure:
-CallExpression {
-  callee: MemberExpression {
-    object: CallExpression,
-    property: Identifier('with')
-  },
-  arguments: [
-    StringLiteral,
-    MemberExpression
-  ]
+function extractTemplateVariables(template: string): string[] {
+  const matches = template.match(/#{([^}]+)}/g) || [];
+  return matches.map(m => m.slice(2, -1));
 }
 ```
 
 ## Error Handling
 
-The parser provides detailed error messages:
+The source chain parser follows Testy's three-tier error handling approach:
+
+### 1. VerificationError
+
+Not typically thrown during parsing, but will be passed through if encountered.
+
+### 2. UserError
+
+For developer mistakes in the chain structure:
 
 ```typescript
-// Invalid verify call
-throw new ParseError({
-  phase: 'chain-parsing',
-  code: 'INVALID_VERIFY',
-  message: 'Not a valid verify() call',
-  location: node.loc
+// Missing verification expression
+throw new UserError({
+  code: 'MISSING_VERIFICATION_EXPRESSION',
+  message: 'Missing verification expression',
+  details: { chain }
 });
 
-// Invalid message template
-throw new ParseError({
-  phase: 'chain-parsing',
-  code: 'INVALID_MSG',
-  message: 'Message template must be a string literal',
-  location: msgNode.loc
+// Invalid chain method arguments
+throw new UserError({
+  code: 'INVALID_MSG_ARGS',
+  message: 'Message template must be a string',
+  details: { args: args.map(a => a.toString()) }
 });
 
-// Invalid with expression
-throw new ParseError({
-  phase: 'chain-parsing',
-  code: 'INVALID_WITH',
-  message: `Invalid with expression: ${details}`,
-  location: withNode.loc
+// Duplicate with names
+throw new UserError({
+  code: 'DUPLICATE_WITH_NAME',
+  message: `Duplicate with name: ${name}`,
+  details: { name, existing, newValue }
 });
 ```
 
-## Source Location Tracking
+### 3. InternalError
 
-Each element in the SourceChain includes its source location:
+For bugs in the parser implementation:
 
 ```typescript
-interface SourceLocation {
-  line: number;    // 1-based line number
-  column: number;  // 0-based column number
-}
+// AST traversal errors
+throw new ChainParserError({
+  code: 'AST_TRAVERSAL_FAILED',
+  message: 'Failed to traverse AST',
+  details: { node, originalError: error }
+});
 
-// Captured as [line, column] tuples in SourceChain
-const loc: [number, number] = [node.loc.start.line, node.loc.start.column];
+// Unexpected node types
+throw new ChainParserError({
+  code: 'UNEXPECTED_NODE_TYPE',
+  message: `Unexpected node type: ${node.type}`,
+  details: { node, expectedType: 'CallExpression' }
+});
 ```
 
-This location information is preserved throughout the transformation pipeline and used for:
-- Error reporting
-- Source mapping
-- Debugging
-
-## Usage Example
+## Implementation Example
 
 ```typescript
-// Input code
-verify(user.age >= minAge)
-  .msg('User age #{age} must be at least #{required}')
-  .with('age', user.profile.age)
-  .with('required', config.minAge);
+// Original source code
+verify(user.age > 18)
+  .msg("User must be at least #{min} years old, but was #{age}")
+  .with("age", user.age)
+  .with("min", 18);
 
-// Parsed SourceChain
+// Parsing process
+const callExprPath = findVerifyCall(ast);
+const chain = parseVerifyChain(callExprPath);
+
+// Resulting SourceChain
 {
   verify: {
-    expression: "user.age >= minAge",
-    loc: [1, 7]
+    expression: "user.age > 18",
+    loc: [1, 8]
   },
   msg: {
-    template: "User age #{age} must be at least #{required}",
+    template: "User must be at least #{min} years old, but was #{age}",
     loc: [2, 3]
   },
   with: [
     {
       name: "age",
-      expression: "user.profile.age",
-      loc: [3, 3]
+      expression: "user.age",
+      loc: [3, 8]
     },
     {
-      name: "required",
-      expression: "config.minAge",
-      loc: [4, 3]
+      name: "min",
+      expression: "18",
+      loc: [4, 7]
     }
-  ],
-  enabled: true
+  ]
 }
 ```
 
 ## See Also
 
-- [Transformation Architecture](./testy-transformation-architecture.md)
+- [Layered Architecture](./testy-layered-architecture.md)
 - [Expression Node Generator](./testy-expression-node-generator.md)
 - [Verify Expression Schema](./testy-verify-expr-schema.md)
