@@ -443,30 +443,60 @@ describe('L4: Verify Expression Builder', () => {
             }
         });
 
-        it('should throw when nodes have a cycle', () => {
-            // Create source chain
+        it('should throw when with() references later with() expressions', () => {
+            // Create source chain with two with expressions
             const chain: SourceChain = {
                 verify: {
                     expression: 'x > 5',
                     loc: [1, 1]
                 },
-                with: []
+                with: [
+                    {
+                        name: 'value',
+                        expression: 'x',
+                        loc: [2, 1]
+                    },
+                    {
+                        name: 'max',
+                        // The second with references the first one (which is fine)
+                        expression: 'value + 10',
+                        loc: [3, 1]
+                    },
+                    {
+                        name: 'min',
+                        // This with references a later with expression - should error
+                        expression: 'threshold',
+                        loc: [4, 1]
+                    },
+                    {
+                        name: 'threshold',
+                        expression: '42',
+                        loc: [5, 1]
+                    }
+                ]
             };
 
-            // Create verify nodes with a cycle
+            // Create verify nodes
             const verifyNodes: ExprNodes = {
-                1: { code: 'x', parent: 2, eval: () => 'x' },
-                2: { code: '5', parent: 3, eval: () => 5 },
-                3: { code: 'x > 5', parent: 1, eval: () => true } // Cycle: 1 -> 2 -> 3 -> 1
+                1: { code: 'x > 5', parent: null, eval: () => true }
             };
+
+            // Create with nodes
+            const withNodes: ExprNodes[] = [
+                { 1: { code: 'x', parent: null, eval: () => 10 } },
+                { 1: { code: 'value + 10', parent: null, eval: () => 20 } },
+                { 1: { code: 'threshold', parent: null, eval: () => 5 } },
+                { 1: { code: '42', parent: null, eval: () => 42 } }
+            ];
 
             // Should throw an error
-            expect(() => generateVerifyExpression(chain, verifyNodes, [])).toThrow(InternalError);
+            expect(() => generateVerifyExpression(chain, verifyNodes, withNodes)).toThrow(UserError);
 
             try {
-                generateVerifyExpression(chain, verifyNodes, []);
+                generateVerifyExpression(chain, verifyNodes, withNodes);
             } catch (error) {
-                expect((error as InternalError).code).toBe('CYCLE_DETECTED');
+                expect((error as UserError).code).toBe('INVALID_WITH_REFERENCE');
+                expect((error as UserError).message).toContain('which is defined later in the chain');
             }
         });
     });

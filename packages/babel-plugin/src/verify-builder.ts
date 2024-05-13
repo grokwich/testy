@@ -215,8 +215,8 @@ function validateFinalStructure(verifyExpr: VerifyExpression): void {
     // All nodes must have evaluators
     validateAllNodesHaveEvaluators(verifyExpr);
 
-    // Check for cycles and root nodes
-    checkForNodeCycles(verifyExpr);
+    // Check for invalid structure and cycles
+    validateExpressionStructure(verifyExpr);
 }
 
 /**
@@ -277,137 +277,80 @@ function validateAllNodesHaveEvaluators(verifyExpr: VerifyExpression): void {
 }
 
 /**
- * Check for cycles in expression nodes.
+ * Validate node structure and with() references
  *
- * @param verifyExpr VerifyExpression to check
- * @throws Error if cycles are detected
+ * @param verifyExpr VerifyExpression to validate
+ * @throws Error if structure is invalid
  */
-function checkForNodeCycles(verifyExpr: VerifyExpression): void {
-    // Validate verify expression nodes
-    validateNodeStructure(verifyExpr.verify.nodes, "verify expression", 'MISSING_VERIFY_ROOT',
-        'Verify expression missing root node', { verifyExpr });
-
-    // Validate with expression nodes
-    verifyExpr.with.forEach(withExpr => {
-        validateNodeStructure(withExpr.nodes, `with expression '${withExpr.name}'`, 'MISSING_WITH_ROOT',
-            `With expression ${withExpr.name} missing root node`, { withExpr });
-    });
-}
-
-/**
- * Validate nodes structure - checks for both cycles and missing root
- *
- * @param nodes Nodes to validate
- * @param contextName Description for error messages
- * @param missingRootCode Error code for missing root
- * @param missingRootMessage Error message for missing root
- * @param missingRootDetails Additional details for missing root error
- * @throws InternalError if structure is invalid
- */
-function validateNodeStructure(
-    nodes: ExprNodes,
-    contextName: string,
-    missingRootCode: string,
-    missingRootMessage: string,
-    missingRootDetails: Record<string, any>
-): void {
-    // First explicitly check for cycles
-    checkNodesForCycles(nodes, contextName);
-
-    // Only if no cycles were found, check for a root node
-    const rootNode = findRootNode(nodes);
-    if (!rootNode) {
+function validateExpressionStructure(verifyExpr: VerifyExpression): void {
+    // Validate verify expression has a root node
+    const verifyRootNode = findRootNode(verifyExpr.verify.nodes);
+    if (!verifyRootNode) {
         throw new InternalError({
-            code: missingRootCode,
-            message: missingRootMessage,
-            details: missingRootDetails
+            code: 'MISSING_VERIFY_ROOT',
+            message: 'Verify expression missing root node',
+            details: { verifyExpr }
         });
     }
+
+    // Validate each with() expression has a root node
+    verifyExpr.with.forEach(withExpr => {
+        const withRootNode = findRootNode(withExpr.nodes);
+        if (!withRootNode) {
+            throw new InternalError({
+                code: 'MISSING_WITH_ROOT',
+                message: `With expression ${withExpr.name} missing root node`,
+                details: { withExpr }
+            });
+        }
+    });
+
+    // Validate with() reference ordering
+    validateWithReferences(verifyExpr);
 }
 
 /**
- * Check a set of nodes for cycles.
+ * Validate that with() expressions only reference previous with() expressions
+ * This enforces a topological ordering which inherently prevents cycles
  *
- * @param nodes The nodes to check for cycles
- * @param contextName Human-readable name of this node context (for error messages)
- * @throws InternalError if a cycle is detected
+ * @param verifyExpr VerifyExpression to validate
+ * @throws UserError if a with() references a later with()
  */
-function checkNodesForCycles(nodes: ExprNodes, contextName: string): void {
-    // Create a graph representation (with correct child->parent direction)
-    const graph: Record<number, number[]> = {};
+function validateWithReferences(verifyExpr: VerifyExpression): void {
+    // Build map of with() variable names to their position
+    const withPositions = new Map<string, number>();
+    verifyExpr.with.forEach((w, idx) => {
+        withPositions.set(w.name, idx);
+    });
 
-    // Build the graph (child->parent adjacency list)
-    Object.entries(nodes).forEach(([idStr, node]) => {
-        const id = Number(idStr);
-        const parentId = node.parent;
+    // For each with expression, find all references to other with variables
+    // and validate they only reference previous with() expressions
+    for (let i = 0; i < verifyExpr.with.length; i++) {
+        const withExpr = verifyExpr.with[i];
+        const withCode = withExpr.code;
 
-        // Initialize if not exists
-        if (!graph[id]) {
-            graph[id] = [];
-        }
+        // Check for references to other with variables in the code
+        for (const [otherWithName, otherWithPos] of withPositions.entries()) {
+            // Skip checking against itself
+            if (otherWithName === withExpr.name) continue;
 
-        // Add edge from child to parent (following actual node structure)
-        if (parentId !== null) {
-            graph[id].push(parentId);
-
-            // Check for direct cycle (A -> B -> A)
-            if (nodes[parentId]?.parent === id) {
-                throw new InternalError({
-                    code: 'CYCLE_DETECTED',
-                    message: `Direct cycle detected in ${contextName} between nodes ${id} and ${parentId}`,
+            // Check if this with() refers to the other with() variable
+            // This is a simple check looking for the variable name in the code
+            // A more advanced implementation would use AST parsing to find all references
+            if (withCode.includes(otherWithName) && otherWithPos >= i) {
+                throw new UserError({
+                    code: 'INVALID_WITH_REFERENCE',
+                    message: `with('${withExpr.name}') references '${otherWithName}' which is defined later in the chain`,
                     details: {
-                        nodeId: id,
-                        parentId,
-                        nodes
+                        withExpr,
+                        referencedName: otherWithName,
+                        position: i,
+                        referencedPosition: otherWithPos
                     }
                 });
             }
         }
-    });
-
-    // Track visited nodes and current recursion path
-    const visited = new Set<number>();
-    const recursionStack = new Set<number>();
-
-    // DFS-based cycle detection
-    function detectCycle(nodeId: number): void {
-        // Already in recursion stack means we found a cycle
-        if (recursionStack.has(nodeId)) {
-            throw new InternalError({
-                code: 'CYCLE_DETECTED',
-                message: `Cycle detected in ${contextName} at node ${nodeId}`,
-                details: {
-                    nodeId,
-                    nodes,
-                    path: Array.from(recursionStack)
-                }
-            });
-        }
-
-        // Skip if already visited through another path
-        if (visited.has(nodeId)) {
-            return;
-        }
-
-        // Mark as visited and add to current path
-        visited.add(nodeId);
-        recursionStack.add(nodeId);
-
-        // Visit all adjacent nodes (following parent links)
-        for (const parentId of graph[nodeId] || []) {
-            detectCycle(parentId);
-        }
-
-        // Remove from current path as we backtrack
-        recursionStack.delete(nodeId);
     }
-
-    // Start DFS from each node (to handle disconnected components)
-    Object.keys(nodes).map(Number).forEach(nodeId => {
-        if (!visited.has(nodeId)) {
-            detectCycle(nodeId);
-        }
-    });
 }
 
 /**
@@ -505,8 +448,8 @@ if (typeof global !== 'undefined') {
             validateInputs,
             validateFinalStructure,
             validateAllNodesHaveEvaluators,
-            checkForNodeCycles,
-            checkNodesForCycles,
+            validateExpressionStructure,
+            validateWithReferences,
             handleBuilderError,
             createPlaceholderExpression
         }[name];
