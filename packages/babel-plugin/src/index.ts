@@ -106,8 +106,25 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                         return;
                     }
 
+                    // Import the expression generator directly
+                    const { generateExpressionNodes } = require('./expr-generator.js');
+
+                    // Generate the verify expression nodes
+                    const { nodes: verifyNodes } = generateExpressionNodes(chain.verify.expression);
+
+                    // Generate the with expression nodes
+                    const withNodes = chain.with.map(w => {
+                        const { nodes } = generateExpressionNodes(w.expression);
+                        return nodes;
+                    });
+
                     // Generate the verify expression
-                    const verifyExpr = generateVerifyExpression(chain);
+                    const verifyExpr = generateVerifyExpression(
+                        chain,
+                        verifyNodes,
+                        withNodes,
+                        true // suppress errors in production
+                    );
 
                     // Transform to _testy_verify call
                     const verifyCall = createVerifyCall(verifyExpr, testyVerifyIdentifier);

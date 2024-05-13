@@ -5,6 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import { parseVerifyChain } from '../../babel-plugin/src/chain-parser.js';
 import { generateVerifyExpression } from '../../babel-plugin/src/verify-builder.js';
+import { generateExpressionNodes } from '../../babel-plugin/src/expr-generator.js';
 import { VerifyExpression } from '@cmdr-dev/testy-core';
 import * as t from '@babel/types';
 import { parse } from '@babel/parser';
@@ -114,8 +115,17 @@ function processCode(code: string): VerifyExpression | null {
             throw new Error('Failed to parse verify chain');
         }
 
-        // Generate verify expression
-        return generateVerifyExpression(chain);
+        // Generate expression nodes for the main verification expression
+        const { nodes: verifyNodes } = generateExpressionNodes(chain.verify.expression);
+
+        // Generate expression nodes for with expressions
+        const withNodes = chain.with.map(w => {
+            const { nodes } = generateExpressionNodes(w.expression);
+            return nodes;
+        });
+
+        // Generate verify expression with all nodes
+        return generateVerifyExpression(chain, verifyNodes, withNodes, true);
     } catch (error) {
         console.error('Error processing code:', error);
         return null;
