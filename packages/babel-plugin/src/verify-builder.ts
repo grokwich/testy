@@ -191,28 +191,6 @@ function validateInputs(
  * @throws Error if structure is invalid
  */
 function validateFinalStructure(verifyExpr: VerifyExpression): void {
-    // Verify expression must have a root node
-    const verifyRootNode = findRootNode(verifyExpr.verify.nodes);
-    if (!verifyRootNode) {
-        throw new InternalError({
-            code: 'MISSING_VERIFY_ROOT',
-            message: 'Verify expression missing root node',
-            details: { verifyExpr }
-        });
-    }
-
-    // Each with expression must have a root node
-    verifyExpr.with.forEach((withExpr, index) => {
-        const withRootNode = findRootNode(withExpr.nodes);
-        if (!withRootNode) {
-            throw new InternalError({
-                code: 'MISSING_WITH_ROOT',
-                message: `With expression ${index} missing root node`,
-                details: { withExpr }
-            });
-        }
-    });
-
     // Template variables must match with expression names
     if (verifyExpr.msg) {
         const templateVars = extractTemplateVariables(verifyExpr.msg.template);
@@ -237,7 +215,7 @@ function validateFinalStructure(verifyExpr: VerifyExpression): void {
     // All nodes must have evaluators
     validateAllNodesHaveEvaluators(verifyExpr);
 
-    // Check for cycles
+    // Check for cycles and root nodes
     checkForNodeCycles(verifyExpr);
 }
 
@@ -305,23 +283,60 @@ function validateAllNodesHaveEvaluators(verifyExpr: VerifyExpression): void {
  * @throws Error if cycles are detected
  */
 function checkForNodeCycles(verifyExpr: VerifyExpression): void {
-    // First ensure we have a root node in the verify expression
-    const rootNode = findRootNode(verifyExpr.verify.nodes);
+    // Validate verify expression nodes
+    validateNodeStructure(verifyExpr.verify.nodes, "verify expression", 'MISSING_VERIFY_ROOT',
+        'Verify expression missing root node', { verifyExpr });
+
+    // Validate with expression nodes
+    verifyExpr.with.forEach(withExpr => {
+        validateNodeStructure(withExpr.nodes, `with expression '${withExpr.name}'`, 'MISSING_WITH_ROOT',
+            `With expression ${withExpr.name} missing root node`, { withExpr });
+    });
+}
+
+/**
+ * Validate nodes structure - checks for both cycles and missing root
+ *
+ * @param nodes Nodes to validate
+ * @param contextName Description for error messages
+ * @param missingRootCode Error code for missing root
+ * @param missingRootMessage Error message for missing root
+ * @param missingRootDetails Additional details for missing root error
+ * @throws InternalError if structure is invalid
+ */
+function validateNodeStructure(
+    nodes: ExprNodes,
+    contextName: string,
+    missingRootCode: string,
+    missingRootMessage: string,
+    missingRootDetails: Record<string, any>
+): void {
+    // First explicitly check for cycles
+    checkNodesForCycles(nodes, contextName);
+
+    // Only if no cycles were found, check for a root node
+    const rootNode = findRootNode(nodes);
     if (!rootNode) {
         throw new InternalError({
-            code: 'MISSING_VERIFY_ROOT',
-            message: 'Verify expression missing root node',
-            details: { verifyExpr }
+            code: missingRootCode,
+            message: missingRootMessage,
+            details: missingRootDetails
         });
     }
+}
 
-    // Now check the node structure of verify expression for cycles
-    const nodes = verifyExpr.verify.nodes;
-
-    // Create a graph representation for cycle detection
+/**
+ * Check a set of nodes for cycles.
+ *
+ * @param nodes The nodes to check for cycles
+ * @param contextName Human-readable name of this node context (for error messages)
+ * @throws InternalError if a cycle is detected
+ */
+function checkNodesForCycles(nodes: ExprNodes, contextName: string): void {
+    // Create a graph representation (with correct child->parent direction)
     const graph: Record<number, number[]> = {};
 
-    // Build the graph (adjacency list)
+    // Build the graph (child->parent adjacency list)
     Object.entries(nodes).forEach(([idStr, node]) => {
         const id = Number(idStr);
         const parentId = node.parent;
@@ -331,18 +346,15 @@ function checkForNodeCycles(verifyExpr: VerifyExpression): void {
             graph[id] = [];
         }
 
-        // Add edge from parent to child (for cycle detection)
+        // Add edge from child to parent (following actual node structure)
         if (parentId !== null) {
-            if (!graph[parentId]) {
-                graph[parentId] = [];
-            }
-            graph[parentId].push(id);
+            graph[id].push(parentId);
 
-            // Also check for direct cycle (a -> b -> a)
+            // Check for direct cycle (A -> B -> A)
             if (nodes[parentId]?.parent === id) {
                 throw new InternalError({
                     code: 'CYCLE_DETECTED',
-                    message: `Direct cycle detected between nodes ${id} and ${parentId}`,
+                    message: `Direct cycle detected in ${contextName} between nodes ${id} and ${parentId}`,
                     details: {
                         nodeId: id,
                         parentId,
@@ -353,15 +365,17 @@ function checkForNodeCycles(verifyExpr: VerifyExpression): void {
         }
     });
 
-    // Check for longer cycles using DFS
+    // Track visited nodes and current recursion path
     const visited = new Set<number>();
     const recursionStack = new Set<number>();
 
-    const detectCycle = (nodeId: number) => {
+    // DFS-based cycle detection
+    function detectCycle(nodeId: number): void {
+        // Already in recursion stack means we found a cycle
         if (recursionStack.has(nodeId)) {
             throw new InternalError({
                 code: 'CYCLE_DETECTED',
-                message: `Cycle detected at node ${nodeId}`,
+                message: `Cycle detected in ${contextName} at node ${nodeId}`,
                 details: {
                     nodeId,
                     nodes,
@@ -370,109 +384,29 @@ function checkForNodeCycles(verifyExpr: VerifyExpression): void {
             });
         }
 
+        // Skip if already visited through another path
         if (visited.has(nodeId)) {
             return;
         }
 
+        // Mark as visited and add to current path
         visited.add(nodeId);
         recursionStack.add(nodeId);
 
-        for (const childId of graph[nodeId] || []) {
-            detectCycle(childId);
+        // Visit all adjacent nodes (following parent links)
+        for (const parentId of graph[nodeId] || []) {
+            detectCycle(parentId);
         }
 
+        // Remove from current path as we backtrack
         recursionStack.delete(nodeId);
-    };
+    }
 
-    // Start DFS from each node (in case of disconnected components)
+    // Start DFS from each node (to handle disconnected components)
     Object.keys(nodes).map(Number).forEach(nodeId => {
         if (!visited.has(nodeId)) {
             detectCycle(nodeId);
         }
-    });
-
-    // Check with expression nodes too
-    verifyExpr.with.forEach(withExpr => {
-        const withRoot = findRootNode(withExpr.nodes);
-        if (!withRoot) {
-            throw new InternalError({
-                code: 'MISSING_WITH_ROOT',
-                message: `With expression ${withExpr.name} missing root node`,
-                details: { withExpr }
-            });
-        }
-
-        // Now do the same cycle check for each with expression
-        const withGraph: Record<number, number[]> = {};
-        const withNodes = withExpr.nodes;
-
-        // Build graph
-        Object.entries(withNodes).forEach(([idStr, node]) => {
-            const id = Number(idStr);
-            const parentId = node.parent;
-
-            if (!withGraph[id]) {
-                withGraph[id] = [];
-            }
-
-            if (parentId !== null) {
-                if (!withGraph[parentId]) {
-                    withGraph[parentId] = [];
-                }
-                withGraph[parentId].push(id);
-
-                // Direct cycle check
-                if (withNodes[parentId]?.parent === id) {
-                    throw new InternalError({
-                        code: 'CYCLE_DETECTED',
-                        message: `Direct cycle detected in with expression ${withExpr.name}`,
-                        details: {
-                            withExpr,
-                            nodeId: id,
-                            parentId
-                        }
-                    });
-                }
-            }
-        });
-
-        // Check for longer cycles
-        const withVisited = new Set<number>();
-        const withRecursionStack = new Set<number>();
-
-        const detectWithCycle = (nodeId: number) => {
-            if (withRecursionStack.has(nodeId)) {
-                throw new InternalError({
-                    code: 'CYCLE_DETECTED',
-                    message: `Cycle detected in with expression ${withExpr.name}`,
-                    details: {
-                        withExpr,
-                        nodeId,
-                        path: Array.from(withRecursionStack)
-                    }
-                });
-            }
-
-            if (withVisited.has(nodeId)) {
-                return;
-            }
-
-            withVisited.add(nodeId);
-            withRecursionStack.add(nodeId);
-
-            for (const childId of withGraph[nodeId] || []) {
-                detectWithCycle(childId);
-            }
-
-            withRecursionStack.delete(nodeId);
-        };
-
-        // Start DFS for with expression
-        Object.keys(withNodes).map(Number).forEach(nodeId => {
-            if (!withVisited.has(nodeId)) {
-                detectWithCycle(nodeId);
-            }
-        });
     });
 }
 
@@ -572,7 +506,7 @@ if (typeof global !== 'undefined') {
             validateFinalStructure,
             validateAllNodesHaveEvaluators,
             checkForNodeCycles,
-            detectCycle,
+            checkNodesForCycles,
             handleBuilderError,
             createPlaceholderExpression
         }[name];
