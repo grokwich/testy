@@ -11,7 +11,7 @@
         }
     },
     "scripts": {
-        "build": "tsc",
+        "build": "tsc -b",
         "test": "vitest",
         "test:coverage": "vitest run --coverage",
         "clean": "rm -rf dist coverage reports && rm -f tsconfig.tsbuildinfo"

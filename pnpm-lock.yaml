@@ -101,7 +101,11 @@ importers:
         specifier: ^7.20.5
         version: 7.20.5
 
-  packages/core: {}
+  packages/core:
+    dependencies:
+      '@cmdr-dev/testy-shared':
+        specifier: workspace:*
+        version: link:../shared
 
   packages/shared: {}
 
@@ -122,6 +126,9 @@ importers:
       '@babel/types':
         specifier: ^7.27.1
         version: 7.27.1
+      '@cmdr-dev/testy-shared':
+        specifier: workspace:*
+        version: link:../shared
 
   packages/testy:
     dependencies:

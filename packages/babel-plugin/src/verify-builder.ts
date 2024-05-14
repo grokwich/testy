@@ -6,22 +6,19 @@
  */
 
 import { SourceChain } from './chain-parser.js';
-import { ExprNodes, ExprNode, TestyError } from './expr-generator.js';
+import { ExprNodes, ExprNode, TestyError, UserError, InternalError } from './expr-generator.js';
 
-// Error classes for verification building
-export class VerifyBuilderError extends TestyError {}
+// Re-export error types for tests
+export { UserError, InternalError };
 
-export class UserError extends VerifyBuilderError {
-    constructor(details: Record<string, any>) {
-        super(details.message || 'User error in verification chain', details);
-        this.code = details.code || 'USER_ERROR';
-    }
-}
-
-export class InternalError extends VerifyBuilderError {
-    constructor(details: Record<string, any>) {
-        super(details.message || 'Internal error in builder implementation', details);
-        this.code = details.code || 'INTERNAL_ERROR';
+/**
+ * Error for verification builder failures.
+ * This is a module-specific internal error type.
+ */
+class VerifyBuilderError extends TestyError {
+    constructor(message: string, details: Record<string, any> = {}) {
+        super(message, details);
+        this.name = 'VerifyBuilderError';
     }
 }
 
@@ -49,19 +46,11 @@ export interface VerifyExpression {
     enabled?: boolean;
 }
 
-/**
- * Simple debugging logger
- */
-function log(message: string, obj?: any): void {
-    console.log(`[L4-VERIFY-BUILDER] ${message}`);
-    if (obj !== undefined) {
-        if (typeof obj === 'object') {
-            console.log(JSON.stringify(obj, null, 2));
-        } else {
-            console.log(obj);
-        }
-    }
-}
+import { getLogger, LogLevel } from '@cmdr-dev/testy-shared';
+
+// Module logger
+const logger = getLogger('babel-plugin:verify-builder');
+
 
 /**
  * Generate a VerifyExpression from a SourceChain and expression nodes.
@@ -79,7 +68,7 @@ export function generateVerifyExpression(
     suppressErrors: boolean = false
 ): VerifyExpression {
     try {
-        log('Generating VerifyExpression');
+        logger.debug('Generating VerifyExpression');
         // Validate inputs
         validateInputs(sourceChain, verifyExprNodes, withExprNodes);
 
@@ -127,7 +116,7 @@ export function generateVerifyExpression(
         // Final validation of the complete structure
         validateFinalStructure(verifyExpr);
 
-        log('VerifyExpression generated successfully');
+        logger.debug('VerifyExpression generated successfully');
         return verifyExpr;
     } catch (err: unknown) {
         // Handle builder errors based on type and configuration
@@ -387,7 +376,7 @@ function handleBuilderError(
 
     // Log the error but don't throw
     if (error instanceof UserError) {
-        console.error('Testy Usage Error:', {
+        logger.error('Testy Usage Error:', {
             message: error.message,
             code: error.code,
             details: error.details
@@ -404,7 +393,7 @@ function handleBuilderError(
                 }
             });
 
-        console.error('Testy Internal Error:', {
+        logger.error('Testy Internal Error:', {
             message: unexpectedError.message,
             code: unexpectedError.code,
             details: unexpectedError.details,

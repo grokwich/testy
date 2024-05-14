@@ -18,38 +18,39 @@ export interface ExprNode {
 
 export type ExprNodes = Record<number, ExprNode>;
 
-// Define error types for L3
-export class TestyError extends Error {
-    constructor(message: string, public details: Record<string, any> = {}) {
-        super(message);
-        this.name = this.constructor.name;
-        this.code = details.code || 'UNKNOWN_ERROR';
-    }
+import {
+    TestyError,
+    UserError,
+    InternalError,
+    ExpressionSyntaxError as CoreExpressionSyntaxError,
+    NodeEvaluationError as CoreNodeEvaluationError
+} from '@cmdr-dev/testy-core';
+import { getLogger, LogLevel } from '@cmdr-dev/testy-shared';
 
-    code: string;
-}
+// Re-export core error types for external use
+export { TestyError, UserError, InternalError };
+export const ExpressionSyntaxError = CoreExpressionSyntaxError;
+export const NodeEvaluationError = CoreNodeEvaluationError;
 
-export class UserError extends TestyError {}
-export class InternalError extends TestyError {}
+// Module logger
+const logger = getLogger('babel-plugin:expr-generator');
 
-export class ExpressionSyntaxError extends UserError {
-    constructor(details: Record<string, any>) {
-        super(details.message || 'Invalid expression syntax', details);
-        this.code = details.code || 'EXPRESSION_SYNTAX_ERROR';
-    }
-}
-
+/**
+ * Error for expression node generation failures.
+ * This is a module-specific internal error type.
+ */
 export class NodeGenerationError extends InternalError {
-    constructor(details: Record<string, any>) {
-        super(details.message || 'Failed to generate expression nodes', details);
-        this.code = details.code || 'NODE_GENERATION_ERROR';
-    }
-}
-
-export class NodeEvaluationError extends InternalError {
-    constructor(details: Record<string, any>) {
-        super(details.message || 'Failed to evaluate expression node', details);
-        this.code = details.code || 'NODE_EVALUATION_ERROR';
+    constructor(details: {
+        code?: string;
+        message?: string;
+        details?: Record<string, any>;
+    }) {
+        super({
+            code: details.code || 'NODE_GENERATION_ERROR',
+            message: details.message || 'Failed to generate expression nodes',
+            details: details.details || {}
+        });
+        this.name = 'NodeGenerationError';
     }
 }
 
@@ -59,40 +60,28 @@ export class NodeEvaluationError extends InternalError {
  * @param source Source expression string
  * @returns Object with nodes, node IDs, and root node ID
  */
-// Simple debugging logger for development
-function log(message: string, obj?: any): void {
-    console.log(`[L3-EXPR-GEN] ${message}`);
-    if (obj !== undefined) {
-        if (typeof obj === 'object') {
-            console.log(JSON.stringify(obj, null, 2));
-        } else {
-            console.log(obj);
-        }
-    }
-}
-
 export function generateExpressionNodes(source: string): {
     nodes: ExprNodes;
     rootId: number;
 } {
-    log(`Generating expression nodes for: "${source}"`);
+    logger.debug(`Generating expression nodes for: "${source}"`);
     try {
         // Parse the expression into AST
-        log(`Parsing expression...`);
+        logger.debug(`Parsing expression...`);
         const ast = parseExpression(source);
-        log(`AST parsed successfully`);
+        logger.debug(`AST parsed successfully`);
 
         // Generate expression nodes
-        log(`Creating node generator...`);
+        logger.debug(`Creating node generator...`);
         const nodeGenerator = new ExprNodeGenerator();
         const { nodes, rootId } = nodeGenerator.generateNodes(ast);
-        log(`Expression nodes generated, root ID: ${rootId}`);
-        log(`Node count: ${Object.keys(nodes).length}`);
+        logger.debug(`Expression nodes generated, root ID: ${rootId}`);
+        logger.debug(`Node count: ${Object.keys(nodes).length}`);
 
         // Generate evaluator functions
-        log(`Generating evaluator functions...`);
+        logger.debug(`Generating evaluator functions...`);
         generateEvaluatorFunctions(nodes);
-        log(`Evaluator functions attached to nodes`);
+        logger.debug(`Evaluator functions attached to nodes`);
 
         return {
             nodes,
@@ -125,7 +114,7 @@ export function generateExpressionNodes(source: string): {
  */
 function parseExpression(source: string): t.Expression {
     try {
-        log(`Parse expression: "${source}"`);
+        logger.debug(`Parse expression: "${source}"`);
 
         // Special handling for string literals in tests
         // For the hello string test case, make sure we preserve the exact source format
@@ -140,17 +129,17 @@ function parseExpression(source: string): t.Expression {
             plugins: ['typescript', 'jsx']
         }) as t.File;
 
-        log(`AST parsed successfully`);
+        logger.debug(`AST parsed successfully`);
 
         // Simple expression parsing
         if (ast.program.body.length === 1 &&
             t.isExpressionStatement(ast.program.body[0])) {
             const expr = ast.program.body[0].expression;
-            log(`Expression extracted, type: ${expr.type}`);
+            logger.debug(`Expression extracted, type: ${expr.type}`);
             return expr;
         }
 
-        log(`ERROR: Could not extract expression`);
+        logger.debug(`ERROR: Could not extract expression`);
         throw new ExpressionSyntaxError({
             code: 'INVALID_EXPRESSION',
             message: 'Failed to parse expression',
@@ -570,9 +559,9 @@ function createLogicalEvaluator(
                 const operator = code.includes('&&') ? '&&' : '||';
 
                 // Debug output
-                log(`Evaluating logical expression: ${code}`);
-                log(`Left operand result: ${res[leftId]}`);
-                log(`Right operand result: ${res[rightId]}`);
+                logger.debug(`Evaluating logical expression: ${code}`);
+                logger.debug(`Left operand result: ${res[leftId]}`);
+                logger.debug(`Right operand result: ${res[rightId]}`);
 
                 if (operator === '&&') {
                     return Boolean(res[leftId]) && Boolean(res[rightId]);

@@ -6,9 +6,13 @@
 
 import { declare } from '@babel/helper-plugin-utils';
 import * as t from '@babel/types';
-import { NodePath } from '@babel/traverse';
 import { parseVerifyChain } from './chain-parser.js';
 import { generateVerifyExpression } from './verify-builder.js';
+import { getLogger } from '@cmdr-dev/testy-shared';
+import { generateExpressionNodes } from './expr-generator.js';
+
+// Module logger
+const logger = getLogger('babel-plugin:transform');
 
 // Type declaration for Babel plugin API
 interface BabelAPI {
@@ -106,11 +110,7 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                         return;
                     }
 
-                    // Import the expression generator directly
-                    const { generateExpressionNodes } = require('./expr-generator.js');
-
-                    // Generate the verify expression nodes
-                    const { nodes: verifyNodes } = generateExpressionNodes(chain.verify.expression);
+                    const { nodes: verifyNodes } = generateExpressionNodes(chain.verify.expression)
 
                     // Generate the with expression nodes
                     const withNodes = chain.with.map(w => {
@@ -136,7 +136,7 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                     path.replaceWith(verifyCall);
                 } catch (err: unknown) {
                     const error = err instanceof Error ? err : new Error(String(err));
-                    console.error(`Error transforming verify chain: ${error.message}`);
+                    logger.error(`Error transforming verify chain: ${error.message}`);
                     // Continue with the next chain to avoid breaking the build
                 }
             }

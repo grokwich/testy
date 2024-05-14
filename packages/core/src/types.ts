@@ -266,9 +266,36 @@ export interface Reporter {
 }
 
 /**
- * Verification error with detailed information.
+ * Base error class for all Testy errors
  */
-export class VerificationError extends Error {
+export class TestyError extends Error {
+    /**
+     * Error code for categorization
+     */
+    code: string;
+
+    /**
+     * Additional error details
+     */
+    details: Record<string, any>;
+
+    /**
+     * Constructor
+     * @param message Error message
+     * @param details Additional error details
+     */
+    constructor(message: string, details: Record<string, any> = {}) {
+        super(message);
+        this.name = this.constructor.name;
+        this.code = details.code || 'UNKNOWN_ERROR';
+        this.details = details;
+    }
+}
+
+/**
+ * Primary error type representing a legitimate verification failure
+ */
+export class VerificationError extends TestyError {
     /**
      * Failed node ID.
      */
@@ -310,6 +337,11 @@ export class VerificationError extends Error {
     originalError?: Error;
 
     /**
+     * Verification expression that failed
+     */
+    verifyExpr?: VerifyExpression;
+
+    /**
      * Constructor.
      * @param details Error details
      */
@@ -328,12 +360,147 @@ export class VerificationError extends Error {
         result?: boolean;
         error?: Error;
         verifyExpr?: VerifyExpression;
+        code?: string;
     }) {
-        super(details.message);
-        Object.assign(this, details);
+        super(details.message, { code: details.code || 'VERIFICATION_FAILED', ...details });
+        this.name = 'VerificationError';
+
+        this.failedNode = details.failedNode;
+        this.nodeCode = details.nodeCode;
+        this.withExpression = details.withExpression;
+        this.evaluationSteps = details.evaluationSteps;
+        this.context = details.context;
+        this.result = details.result;
+        this.verifyExpr = details.verifyExpr;
 
         if (details.error) {
             this.originalError = details.error;
         }
+    }
+}
+
+/**
+ * Base class for all user errors (developer mistakes in using Testy)
+ */
+export class UserError extends TestyError {
+    constructor(details: {
+        code: string;
+        message: string;
+        details?: Record<string, any>;
+    }) {
+        super(details.message, { code: details.code, ...details.details });
+        this.name = 'UserError';
+    }
+}
+
+/**
+ * Error for invalid chain syntax
+ */
+export class ChainSyntaxError extends UserError {
+    constructor(details: {
+        code: string;
+        message: string;
+        details?: Record<string, any>;
+    }) {
+        super(details);
+        this.name = 'ChainSyntaxError';
+    }
+}
+
+/**
+ * Error for invalid expression syntax
+ */
+export class ExpressionSyntaxError extends UserError {
+    constructor(details: {
+        code: string;
+        message: string;
+        details?: Record<string, any>;
+    }) {
+        super(details);
+        this.name = 'ExpressionSyntaxError';
+    }
+}
+
+/**
+ * Error for issues with context variables
+ */
+export class ContextError extends UserError {
+    constructor(details: {
+        code: string;
+        message: string;
+        details?: Record<string, any>;
+    }) {
+        super(details);
+        this.name = 'ContextError';
+    }
+}
+
+/**
+ * Base class for all internal errors (bugs in Testy itself)
+ */
+export class InternalError extends TestyError {
+    constructor(details: {
+        code: string;
+        message: string;
+        details?: Record<string, any>;
+    }) {
+        super(details.message, { code: details.code, ...details.details });
+        this.name = 'InternalError';
+    }
+}
+
+/**
+ * Error for node evaluation failures
+ */
+export class NodeEvaluationError extends InternalError {
+    constructor(details: {
+        code: string;
+        message: string;
+        details?: Record<string, any>;
+    }) {
+        super(details);
+        this.name = 'NodeEvaluationError';
+    }
+}
+
+/**
+ * Error for chain parser failures
+ */
+export class ChainParserError extends InternalError {
+    constructor(details: {
+        code: string;
+        message: string;
+        details?: Record<string, any>;
+    }) {
+        super(details);
+        this.name = 'ChainParserError';
+    }
+}
+
+/**
+ * Error for transformation failures
+ */
+export class TransformationError extends InternalError {
+    constructor(details: {
+        code: string;
+        message: string;
+        details?: Record<string, any>;
+    }) {
+        super(details);
+        this.name = 'TransformationError';
+    }
+}
+
+/**
+ * Error for context evaluation failures
+ */
+export class ContextEvaluationError extends InternalError {
+    constructor(details: {
+        code: string;
+        message: string;
+        details?: Record<string, any>;
+    }) {
+        super(details);
+        this.name = 'ContextEvaluationError';
     }
 }

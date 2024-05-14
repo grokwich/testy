@@ -6,12 +6,16 @@
 
 // Import types we need to reference in this file
 import { VerifyChain, VerifyConfig } from './types.js';
+import { getLogger } from '@cmdr-dev/testy-shared';
 
 // Export all types from types.js
 export * from './types.js';
 
 // Export runtime verification
 export { _testy_verify } from './verify.js';
+
+// Module logger
+const logger = getLogger('core');
 
 /**
  * Type definition for a verification function.
@@ -138,8 +142,8 @@ class VerifyChainImpl implements VerifyChain {
         // This actual chain processing is done by the Babel plugin
         // If this code runs, it means the code wasn't transformed by the plugin
 
-        console.warn(
-            `[Testy] Verification was not transformed by the Babel plugin. ` +
+        logger.warn(
+            `Verification was not transformed by the Babel plugin. ` +
             `Using fallback runtime verification with reduced capabilities.`
         );
 

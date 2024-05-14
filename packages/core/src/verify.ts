@@ -2,8 +2,20 @@
  * Runtime verification system for Testy.
  */
 
-import { VerifyExpression, VerificationError } from "./types.js";
+import {
+    VerifyExpression,
+    VerificationError,
+    TestyError,
+    UserError,
+    InternalError,
+    NodeEvaluationError,
+    ContextEvaluationError
+} from "./types.js";
 import { formatMessage, buildEvaluationSteps, findRootNode } from "./utils.js";
+import { getLogger, LogLevel } from '@cmdr-dev/testy-shared';
+
+// Module logger
+const logger = getLogger('core:verify');
 
 /**
  * Evaluates a VerifyExpression and throws an error if verification fails.
@@ -31,25 +43,46 @@ export function _testy_verify(verifyExpr: VerifyExpression, context: Record<stri
             throw new VerificationError({
                 message: formatErrorMessage(verifyExpr, withContext),
                 context: withContext,
-                result: false
+                result: false,
+                verifyExpr
             });
         }
 
         return true;
     } catch (err: unknown) {
-        // Enhance error with verification details
+        // Primary verification failures bubble up
         if (err instanceof VerificationError) {
             throw err;
         }
 
-        const error = err instanceof Error ? err : new Error(String(err));
+        // User errors are reported but don't throw
+        if (err instanceof UserError) {
+            reportUserError(err);
+            return true;
+        }
 
-        throw new VerificationError({
-            message: error.message,
-            error,
-            context,
-            verifyExpr
-        });
+        // Handle unexpected errors
+        let unexpectedError: InternalError;
+
+        if (err instanceof InternalError) {
+            unexpectedError = err;
+        } else {
+            // Wrap unknown errors
+            const wrappedError = err instanceof Error ? err : new Error(String(err));
+            unexpectedError = new InternalError({
+                code: 'UNEXPECTED_ERROR',
+                message: `An unexpected error occurred during verification: ${wrappedError.message}`,
+                details: {
+                    originalError: wrappedError,
+                    source: verifyExpr?.verify?.code || 'unknown',
+                    context
+                }
+            });
+        }
+
+        // Report the unexpected error but don't throw
+        reportUnexpectedError(unexpectedError);
+        return true;
     }
 }
 
@@ -69,14 +102,22 @@ function buildWithContext(verifyExpr: VerifyExpression, outerContext: Record<str
             const result = evaluateExpression(withExpr.nodes, context);
             context[withExpr.name] = result;
         } catch (err: unknown) {
-            // Enhance error with with expression details
-            const error = err instanceof Error ? err : new Error(String(err));
+            // Wrap non-TestyError exceptions
+            if (!(err instanceof TestyError)) {
+                const error = err instanceof Error ? err : new Error(String(err));
+                throw new ContextEvaluationError({
+                    code: 'WITH_EXPRESSION_FAILED',
+                    message: `Failed to evaluate with expression: ${withExpr.name}`,
+                    details: {
+                        withExpression: withExpr.name,
+                        code: withExpr.code,
+                        originalError: error
+                    }
+                });
+            }
 
-            throw new VerificationError({
-                message: error.message,
-                withExpression: withExpr.name,
-                error
-            });
+            // Re-throw TestyError
+            throw err;
         }
     }
 
@@ -98,7 +139,11 @@ function evaluateExpression(nodes: Record<number, any>, context: Record<string, 
     const rootId = findRootNode(nodes);
 
     if (rootId === null) {
-        throw new Error("No root node found");
+        throw new InternalError({
+            code: 'MISSING_ROOT_NODE',
+            message: 'No root node found in expression',
+            details: { nodes }
+        });
     }
 
     // Evaluate from root (recursively evaluates children first)
@@ -133,7 +178,25 @@ function evaluateNode(
         .map(([id]) => Number(id));
 
     for (const childId of children) {
-        results[childId] = evaluateNode(childId, nodes, context, results);
+        try {
+            results[childId] = evaluateNode(childId, nodes, context, results);
+        } catch (err: unknown) {
+            // Wrap non-TestyError exceptions
+            if (!(err instanceof TestyError)) {
+                const error = err instanceof Error ? err : new Error(String(err));
+                throw new NodeEvaluationError({
+                    code: 'CHILD_EVALUATION_FAILED',
+                    message: `Failed to evaluate node: ${nodes[childId]?.code}`,
+                    details: {
+                        nodeId: childId,
+                        code: nodes[childId]?.code,
+                        originalError: error
+                    }
+                });
+            } else {
+                throw err;
+            }
+        }
     }
 
     try {
@@ -141,15 +204,22 @@ function evaluateNode(
         results[nodeId] = node.eval(context, results);
         return results[nodeId];
     } catch (err: unknown) {
-        // Enhance error with node information
-        const error = err instanceof Error ? err : new Error(String(err));
-
-        throw new VerificationError({
-            message: error.message,
-            failedNode: nodeId,
-            nodeCode: node.code,
-            evaluationSteps: buildEvaluationSteps(results, nodes)
-        });
+        // Wrap non-TestyError exceptions
+        if (!(err instanceof TestyError)) {
+            const error = err instanceof Error ? err : new Error(String(err));
+            throw new NodeEvaluationError({
+                code: 'NODE_EVALUATION_FAILED',
+                message: `Failed to evaluate node: ${node.code}`,
+                details: {
+                    nodeId,
+                    code: node.code,
+                    originalError: error,
+                    evaluationSteps: buildEvaluationSteps(results, nodes)
+                }
+            });
+        } else {
+            throw err;
+        }
     }
 }
 
@@ -166,4 +236,54 @@ function formatErrorMessage(verifyExpr: VerifyExpression, context: Record<string
     }
 
     return formatMessage(verifyExpr.msg.template, context);
+}
+
+/**
+ * Report a user error with helpful guidance.
+ *
+ * @param error The UserError to report
+ */
+function reportUserError(error: UserError): void {
+    logger.error('Testy Usage Error:', {
+        message: error.message,
+        code: error.code,
+        details: error.details,
+        // Add helpful guidance based on error type
+        help: getErrorGuidance(error)
+    });
+}
+
+/**
+ * Report an unexpected error with detailed context.
+ *
+ * @param error The InternalError to report
+ */
+function reportUnexpectedError(error: InternalError): void {
+    logger.error('Testy Internal Error:', {
+        message: error.message,
+        code: error.code,
+        details: error.details,
+        stack: error.stack
+    });
+}
+
+/**
+ * Get user-friendly guidance based on error type.
+ *
+ * @param error The UserError to get guidance for
+ * @returns A helpful guidance message
+ */
+function getErrorGuidance(error: UserError): string {
+    const errorName = error.constructor.name;
+
+    switch (errorName) {
+        case 'ChainSyntaxError':
+            return 'Check the order of your chain methods. The correct order is: verify() → msg() → with() → throws()';
+        case 'ExpressionSyntaxError':
+            return 'The expression contains syntax errors. Check for missing parentheses, operators, or typos.';
+        case 'ContextError':
+            return 'Check that all variables referenced in your template are properly defined with .with() calls.';
+        default:
+            return 'See the documentation for correct usage.';
+    }
 }

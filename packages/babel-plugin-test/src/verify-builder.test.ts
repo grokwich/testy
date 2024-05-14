@@ -2,14 +2,19 @@
  * Tests for the VerifyExpression builder.
  */
 
-import { describe, it, expect } from 'vitest';
-import { parseVerifyChain } from '../../babel-plugin/src/chain-parser.js';
-import { generateVerifyExpression } from '../../babel-plugin/src/verify-builder.js';
-import { generateExpressionNodes } from '../../babel-plugin/src/expr-generator.js';
-import { VerifyExpression } from '@cmdr-dev/testy-core';
-import * as t from '@babel/types';
 import { parse } from '@babel/parser';
 import traverse from '@babel/traverse';
+import * as t from '@babel/types';
+import { VerifyExpression } from '@cmdr-dev/testy-core';
+import { describe, expect, it } from 'vitest';
+import { parseVerifyChain } from '../../babel-plugin/src/chain-parser.js';
+import { generateExpressionNodes } from '../../babel-plugin/src/expr-generator.js';
+import { generateVerifyExpression } from '../../babel-plugin/src/verify-builder.js';
+import { getLogger } from '../../shared/src/index.js';
+
+// Module logger
+const logger = getLogger('test:verify-builder');
+
 
 // Add type declaration to make traverse callable
 type TraverseFn = (ast: any, visitors: any) => void;
@@ -127,7 +132,7 @@ function processCode(code: string): VerifyExpression | null {
         // Generate verify expression with all nodes
         return generateVerifyExpression(chain, verifyNodes, withNodes, true);
     } catch (error) {
-        console.error('Error processing code:', error);
+        logger.error('Error processing code:', { error });
         return null;
     }
 }

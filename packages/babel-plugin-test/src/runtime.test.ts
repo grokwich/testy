@@ -1,12 +1,23 @@
 /**
- * Runtime tests for verification expressions.
+ * Layer 5 Tests: Runtime Verification
+ *
+ * These tests validate the runtime verification system's ability to:
+ * 1. Evaluate expressions correctly
+ * 2. Handle context building and management
+ * 3. Provide detailed error reporting
+ * 4. Manage three-tier error handling
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { VerifyExpression, VerificationError, _testy_verify } from '@cmdr-dev/testy-core';
 import { generateVerifyExpression } from '../../babel-plugin/src/verify-builder.js';
 import { generateExpressionNodes } from '../../babel-plugin/src/expr-generator.js';
 import { parseVerifyChain } from '../../babel-plugin/src/chain-parser.js';
+import { getTestLogger } from '../../test-utils/src/index.js';
+import { LogLevel } from '../../shared/src/index.js';
+
+// Create test logger for capturing logs
+const testLogger = getTestLogger('runtime-test');
 import * as t from '@babel/types';
 import { parse } from '@babel/parser';
 import traverse from '@babel/traverse';
@@ -110,7 +121,7 @@ function processCode(code: string): VerifyExpression | null {
         // Generate verify expression with all nodes
         return generateVerifyExpression(chain, verifyNodes, withNodes, true);
     } catch (error) {
-        console.error('Error processing code:', error);
+        testLogger.error('Error processing code:', { error });
         return null;
     }
 }
@@ -201,5 +212,94 @@ describe('Runtime Verification', () => {
 
         // Should not throw even though condition is false
         expect(() => _testy_verify(expr!)).not.toThrow();
+    });
+
+    // Setup and teardown for test logger
+    beforeEach(() => {
+        testLogger.clear();
+    });
+
+    describe('Error Handling', () => {
+        it('should include evaluation steps in verification errors', () => {
+            const code = 'verify(x > 5).with("x", 3)';
+            const expr = processCode(code);
+
+            expect(expr).not.toBeNull();
+
+            try {
+                _testy_verify(expr!);
+                expect(true).toBe(false); // Should not reach this point
+            } catch (err: unknown) {
+                const error = err as VerificationError;
+                expect(error).toBeInstanceOf(VerificationError);
+                expect(error.verifyExpr).toBe(expr);
+                expect(error.context).toEqual({ x: 3 });
+                expect(error.result).toBe(false);
+            }
+        });
+
+        it('should handle property access on null objects', () => {
+            const code = 'verify(user.profile.age > 18).with("user", null)';
+            const expr = processCode(code);
+
+            expect(expr).not.toBeNull();
+
+            // Should not throw a direct error but log it
+            expect(() => _testy_verify(expr!)).not.toThrow();
+
+            // Instead, it should log an error
+            expect(testLogger.containsEntry({
+                level: LogLevel.ERROR,
+                message: 'Testy Internal Error'
+            })).toBe(true);
+
+            // Verify the error code in the captured log
+            const entries = testLogger.getEntries();
+            const errorEntry = entries.find(e => e.message.includes('Testy Internal Error'));
+            expect(errorEntry?.meta?.code).toContain('NODE_EVALUATION_FAILED');
+        });
+
+        it('should report but not throw user errors', () => {
+            // Create an expression that will trigger a UserError
+            const code = 'verify(x).with("y", 5)'; // Missing context variable referenced in verify
+            const expr = processCode(code);
+
+            expect(expr).not.toBeNull();
+
+            // Should not throw
+            expect(() => _testy_verify(expr!, {})).not.toThrow();
+
+            // Error should be reported
+            expect(testLogger.containsEntry({
+                level: LogLevel.ERROR,
+                message: 'Testy Internal Error'
+            })).toBe(true);
+        });
+
+        it('should wrap non-Testy errors during expression evaluation', () => {
+            // Create a context that will cause an error
+            const context = {
+                fn: () => { throw new Error('Custom error'); }
+            };
+
+            const code = 'verify(fn())';
+            const expr = processCode(code);
+
+            expect(expr).not.toBeNull();
+
+            // Should not throw from _testy_verify
+            expect(() => _testy_verify(expr!, context)).not.toThrow();
+
+            // Error should be reported
+            expect(testLogger.containsEntry({
+                level: LogLevel.ERROR,
+                message: 'Testy Internal Error'
+            })).toBe(true);
+
+            // Verify the error message in the captured log
+            const entries = testLogger.getEntries();
+            const errorEntry = entries.find(e => e.message.includes('Testy Internal Error'));
+            expect(errorEntry?.meta?.message).toContain('Custom error');
+        });
     });
 });

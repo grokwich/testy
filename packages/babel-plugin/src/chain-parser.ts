@@ -7,6 +7,10 @@
 
 import * as t from '@babel/types';
 import { NodePath } from '@babel/traverse';
+import { getLogger, LogLevel } from '@cmdr-dev/testy-shared';
+
+// Module logger
+const logger = getLogger('babel-plugin:chain-parser');
 
 // Define SourceChain type locally to avoid module resolution issues
 export interface SourceChain {
@@ -40,7 +44,7 @@ export function parseVerifyChain(path: NodePath): SourceChain | null {
     try {
         // Verify we're starting with a valid verify call
         if (!isValidVerifyCall(path)) {
-            console.debug('[parseVerifyChain] Not a valid verify call');
+            logger.debug('Not a valid verify call');
             return null;
         }
 
@@ -48,12 +52,12 @@ export function parseVerifyChain(path: NodePath): SourceChain | null {
         const chain = extractChain(path);
 
         if (!chain) {
-            console.debug('[parseVerifyChain] Failed to extract chain');
+            logger.debug('Failed to extract chain');
             return null;
         }
 
         // Debug logging
-        console.debug('[parseVerifyChain] Extracted chain:', JSON.stringify(chain, null, 2));
+        logger.debug('Extracted chain', { chain });
 
         // Validate chain structure
         validateChain(chain);
@@ -61,7 +65,7 @@ export function parseVerifyChain(path: NodePath): SourceChain | null {
         return chain;
     } catch (err: unknown) {
         const error = err instanceof Error ? err : new Error(String(err));
-        console.error(`Error parsing verify chain: ${error.message}`);
+        logger.error(`Error parsing verify chain: ${error.message}`);
         return null;
     }
 }
