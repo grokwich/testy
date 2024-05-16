@@ -1,23 +1,23 @@
 /**
- * Layer 4 Tests: Verify Expression Builder
+ * Layer 4 Tests: Verify Target Builder
  *
- * These tests validate the VerifyExpression builder's ability to:
- * 1. Assemble SourceChain and expression nodes into VerifyExpression
+ * These tests validate the VerifyTarget builder's ability to:
+ * 1. Assemble VerifyAST and expression nodes into VerifyTarget
  * 2. Validate inputs and final structure
  * 3. Handle error cases properly
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { SourceChain } from './chain-parser.js';
+import { VerifyAST } from './dsl-parser.js';
 import {
-    generateVerifyExpression,
-    VerifyExpression,
+    buildVerifyTarget,
+    VerifyTarget,
     UserError,
     InternalError
-} from './verify-builder.js';
+} from './target-builder.js';
 import { ExprNodes } from './expr-generator.js';
 
-describe('L4: Verify Expression Builder', () => {
+describe('L4: Verify Target Builder', () => {
     // Mocks for console methods
     beforeEach(() => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -30,8 +30,8 @@ describe('L4: Verify Expression Builder', () => {
 
     describe('Basic Structure Assembly', () => {
         it('should assemble a basic verification expression', () => {
-            // Create source chain
-            const chain: SourceChain = {
+            // Create source VerifyAST
+            const verifyAST: VerifyAST = {
                 verify: {
                     expression: 'x > 5',
                     loc: [1, 1]
@@ -47,19 +47,19 @@ describe('L4: Verify Expression Builder', () => {
             };
 
             // Generate the verify expression
-            const verifyExpr = generateVerifyExpression(chain, verifyNodes, []);
+            const verifyTarget = buildVerifyTarget(verifyAST, verifyNodes, []);
 
             // Check structure
-            expect(verifyExpr).toBeDefined();
-            expect(verifyExpr.verify.code).toBe('x > 5');
-            expect(verifyExpr.verify.loc).toEqual([1, 1]);
-            expect(verifyExpr.verify.nodes).toBe(verifyNodes);
-            expect(verifyExpr.with).toHaveLength(0);
+            expect(verifyTarget).toBeDefined();
+            expect(verifyTarget.verify.code).toBe('x > 5');
+            expect(verifyTarget.verify.loc).toEqual([1, 1]);
+            expect(verifyTarget.verify.nodes).toBe(verifyNodes);
+            expect(verifyTarget.with).toHaveLength(0);
         });
 
         it('should assemble a verification with message template', () => {
-            // Create source chain
-            const chain: SourceChain = {
+            // Create source VerifyAST
+            const verifyAST: VerifyAST = {
                 verify: {
                     expression: 'x > 5',
                     loc: [1, 1]
@@ -79,18 +79,18 @@ describe('L4: Verify Expression Builder', () => {
             };
 
             // Generate the verify expression
-            const verifyExpr = generateVerifyExpression(chain, verifyNodes, []);
+            const verifyTarget = buildVerifyTarget(verifyAST, verifyNodes, []);
 
             // Check structure
-            expect(verifyExpr).toBeDefined();
-            expect(verifyExpr.msg).toBeDefined();
-            expect(verifyExpr.msg?.template).toBe('Value must be greater than 5');
-            expect(verifyExpr.msg?.loc).toEqual([2, 1]);
+            expect(verifyTarget).toBeDefined();
+            expect(verifyTarget.msg).toBeDefined();
+            expect(verifyTarget.msg?.template).toBe('Value must be greater than 5');
+            expect(verifyTarget.msg?.loc).toEqual([2, 1]);
         });
 
         it('should assemble a verification with with expressions', () => {
-            // Create source chain
-            const chain: SourceChain = {
+            // Create source VerifyAST
+            const verifyAST: VerifyAST = {
                 verify: {
                     expression: 'x > min',
                     loc: [1, 1]
@@ -123,23 +123,23 @@ describe('L4: Verify Expression Builder', () => {
             ];
 
             // Generate the verify expression
-            const verifyExpr = generateVerifyExpression(chain, verifyNodes, withNodes);
+            const verifyTarget = buildVerifyTarget(verifyAST, verifyNodes, withNodes);
 
             // Check structure
-            expect(verifyExpr).toBeDefined();
-            expect(verifyExpr.with).toHaveLength(2);
-            expect(verifyExpr.with[0].name).toBe('value');
-            expect(verifyExpr.with[0].code).toBe('x');
-            expect(verifyExpr.with[0].loc).toEqual([2, 1]);
-            expect(verifyExpr.with[0].nodes).toBe(withNodes[0]);
-            expect(verifyExpr.with[1].name).toBe('min');
-            expect(verifyExpr.with[1].code).toBe('5');
-            expect(verifyExpr.with[1].nodes).toBe(withNodes[1]);
+            expect(verifyTarget).toBeDefined();
+            expect(verifyTarget.with).toHaveLength(2);
+            expect(verifyTarget.with[0].name).toBe('value');
+            expect(verifyTarget.with[0].code).toBe('x');
+            expect(verifyTarget.with[0].loc).toEqual([2, 1]);
+            expect(verifyTarget.with[0].nodes).toBe(withNodes[0]);
+            expect(verifyTarget.with[1].name).toBe('min');
+            expect(verifyTarget.with[1].code).toBe('5');
+            expect(verifyTarget.with[1].nodes).toBe(withNodes[1]);
         });
 
         it('should assemble a verification with throws clause', () => {
-            // Create source chain
-            const chain: SourceChain = {
+            // Create source VerifyAST
+            const verifyAST: VerifyAST = {
                 verify: {
                     expression: 'validateEmail(email)',
                     loc: [1, 1]
@@ -158,18 +158,18 @@ describe('L4: Verify Expression Builder', () => {
             };
 
             // Generate the verify expression
-            const verifyExpr = generateVerifyExpression(chain, verifyNodes, []);
+            const verifyTarget = buildVerifyTarget(verifyAST, verifyNodes, []);
 
             // Check structure
-            expect(verifyExpr).toBeDefined();
-            expect(verifyExpr.throws).toBeDefined();
-            expect(verifyExpr.throws?.errorType).toBe('ValidationError');
-            expect(verifyExpr.throws?.loc).toEqual([2, 1]);
+            expect(verifyTarget).toBeDefined();
+            expect(verifyTarget.throws).toBeDefined();
+            expect(verifyTarget.throws?.errorType).toBe('ValidationError');
+            expect(verifyTarget.throws?.loc).toEqual([2, 1]);
         });
 
-        it('should assemble a complete verification chain', () => {
-            // Create source chain
-            const chain: SourceChain = {
+        it('should assemble a complete verification DSL', () => {
+            // Create source VerifyAST
+            const verifyAST: VerifyAST = {
                 verify: {
                     expression: 'user.age >= minAge',
                     loc: [1, 1]
@@ -207,49 +207,49 @@ describe('L4: Verify Expression Builder', () => {
             ];
 
             // Generate the verify expression
-            const verifyExpr = generateVerifyExpression(chain, verifyNodes, withNodes);
+            const verifyTarget = buildVerifyTarget(verifyAST, verifyNodes, withNodes);
 
             // Check structure
-            expect(verifyExpr).toBeDefined();
-            expect(verifyExpr.verify.code).toBe('user.age >= minAge');
-            expect(verifyExpr.verify.nodes).toBe(verifyNodes);
-            expect(verifyExpr.msg?.template).toBe('User age #{age} must be at least #{required}');
-            expect(verifyExpr.with).toHaveLength(2);
-            expect(verifyExpr.with[0].name).toBe('age');
-            expect(verifyExpr.with[1].name).toBe('required');
-            expect(verifyExpr.enabled).toBe(true);
+            expect(verifyTarget).toBeDefined();
+            expect(verifyTarget.verify.code).toBe('user.age >= minAge');
+            expect(verifyTarget.verify.nodes).toBe(verifyNodes);
+            expect(verifyTarget.msg?.template).toBe('User age #{age} must be at least #{required}');
+            expect(verifyTarget.with).toHaveLength(2);
+            expect(verifyTarget.with[0].name).toBe('age');
+            expect(verifyTarget.with[1].name).toBe('required');
+            expect(verifyTarget.enabled).toBe(true);
         });
     });
 
     describe('Input Validation', () => {
         it('should throw when verification expression is missing', () => {
-            // Create incomplete source chain
-            const chain = {
+            // Create incomplete VerifyAST
+            const verifyAST = {
                 verify: {
                     // Missing expression
                     expression: '',  // Empty string, will still fail validation
                     loc: [1, 1]
                 },
                 with: []
-            } as SourceChain;
+            } as VerifyAST;
 
             const verifyNodes: ExprNodes = {
                 1: { code: 'x > 5', parent: null, eval: () => true }
             };
 
             // Should throw an error
-            expect(() => generateVerifyExpression(chain, verifyNodes, [])).toThrow(UserError);
+            expect(() => buildVerifyTarget(verifyAST, verifyNodes, [])).toThrow(UserError);
 
             try {
-                generateVerifyExpression(chain, verifyNodes, []);
+                buildVerifyTarget(verifyAST, verifyNodes, []);
             } catch (error) {
                 expect((error as UserError).code).toBe('MISSING_VERIFICATION_EXPRESSION');
             }
         });
 
         it('should throw when verify expression nodes are missing', () => {
-            // Create source chain
-            const chain: SourceChain = {
+            // Create source VerifyAST
+            const verifyAST: VerifyAST = {
                 verify: {
                     expression: 'x > 5',
                     loc: [1, 1]
@@ -261,18 +261,18 @@ describe('L4: Verify Expression Builder', () => {
             const verifyNodes = {} as ExprNodes;
 
             // Should throw an error
-            expect(() => generateVerifyExpression(chain, verifyNodes, [])).toThrow(InternalError);
+            expect(() => buildVerifyTarget(verifyAST, verifyNodes, [])).toThrow(InternalError);
 
             try {
-                generateVerifyExpression(chain, verifyNodes, []);
+                buildVerifyTarget(verifyAST, verifyNodes, []);
             } catch (error) {
                 expect((error as InternalError).code).toBe('MISSING_VERIFY_NODES');
             }
         });
 
         it('should throw when with expressions and nodes count mismatch', () => {
-            // Create source chain with 2 with expressions
-            const chain: SourceChain = {
+            // Create source VerifyAST with 2 with expressions
+            const verifyAST: VerifyAST = {
                 verify: {
                     expression: 'x > min',
                     loc: [1, 1]
@@ -302,10 +302,10 @@ describe('L4: Verify Expression Builder', () => {
             ];
 
             // Should throw an error
-            expect(() => generateVerifyExpression(chain, verifyNodes, withNodes)).toThrow(InternalError);
+            expect(() => buildVerifyTarget(verifyAST, verifyNodes, withNodes)).toThrow(InternalError);
 
             try {
-                generateVerifyExpression(chain, verifyNodes, withNodes);
+                buildVerifyTarget(verifyAST, verifyNodes, withNodes);
             } catch (error) {
                 expect((error as InternalError).code).toBe('WITH_NODES_MISMATCH');
             }
@@ -314,8 +314,8 @@ describe('L4: Verify Expression Builder', () => {
 
     describe('Final Structure Validation', () => {
         it('should throw when verify expression has no root node', () => {
-            // Create source chain
-            const chain: SourceChain = {
+            // Create source VerifyAST
+            const verifyAST: VerifyAST = {
                 verify: {
                     expression: 'x > 5',
                     loc: [1, 1]
@@ -331,18 +331,18 @@ describe('L4: Verify Expression Builder', () => {
             };
 
             // Should throw an error
-            expect(() => generateVerifyExpression(chain, verifyNodes, [])).toThrow(InternalError);
+            expect(() => buildVerifyTarget(verifyAST, verifyNodes, [])).toThrow(InternalError);
 
             try {
-                generateVerifyExpression(chain, verifyNodes, []);
+                buildVerifyTarget(verifyAST, verifyNodes, []);
             } catch (error) {
                 expect((error as InternalError).code).toBe('MISSING_VERIFY_ROOT');
             }
         });
 
         it('should throw when with expression has no root node', () => {
-            // Create source chain
-            const chain: SourceChain = {
+            // Create source VerifyAST
+            const verifyAST: VerifyAST = {
                 verify: {
                     expression: 'x > min',
                     loc: [1, 1]
@@ -367,18 +367,18 @@ describe('L4: Verify Expression Builder', () => {
             ];
 
             // Should throw an error
-            expect(() => generateVerifyExpression(chain, verifyNodes, withNodes)).toThrow(InternalError);
+            expect(() => buildVerifyTarget(verifyAST, verifyNodes, withNodes)).toThrow(InternalError);
 
             try {
-                generateVerifyExpression(chain, verifyNodes, withNodes);
+                buildVerifyTarget(verifyAST, verifyNodes, withNodes);
             } catch (error) {
                 expect((error as InternalError).code).toBe('MISSING_WITH_ROOT');
             }
         });
 
         it('should throw when message template variable is missing', () => {
-            // Create source chain with template referencing non-existent with variable
-            const chain: SourceChain = {
+            // Create source VerifyAST with template referencing non-existent with variable
+            const verifyAST: VerifyAST = {
                 verify: {
                     expression: 'x > 5',
                     loc: [1, 1]
@@ -408,10 +408,10 @@ describe('L4: Verify Expression Builder', () => {
             ];
 
             // Should throw an error
-            expect(() => generateVerifyExpression(chain, verifyNodes, withNodes)).toThrow(UserError);
+            expect(() => buildVerifyTarget(verifyAST, verifyNodes, withNodes)).toThrow(UserError);
 
             try {
-                generateVerifyExpression(chain, verifyNodes, withNodes);
+                buildVerifyTarget(verifyAST, verifyNodes, withNodes);
             } catch (error) {
                 expect((error as UserError).code).toBe('MISSING_TEMPLATE_VARIABLE');
                 expect((error as UserError).message).toContain('min');
@@ -419,8 +419,8 @@ describe('L4: Verify Expression Builder', () => {
         });
 
         it('should throw when node is missing evaluator', () => {
-            // Create source chain
-            const chain: SourceChain = {
+            // Create source VerifyAST
+            const verifyAST: VerifyAST = {
                 verify: {
                     expression: 'x > 5',
                     loc: [1, 1]
@@ -434,18 +434,18 @@ describe('L4: Verify Expression Builder', () => {
             };
 
             // Should throw an error
-            expect(() => generateVerifyExpression(chain, verifyNodes, [])).toThrow(InternalError);
+            expect(() => buildVerifyTarget(verifyAST, verifyNodes, [])).toThrow(InternalError);
 
             try {
-                generateVerifyExpression(chain, verifyNodes, []);
+                buildVerifyTarget(verifyAST, verifyNodes, []);
             } catch (error) {
                 expect((error as InternalError).code).toBe('MISSING_EVALUATOR');
             }
         });
 
         it('should throw when with() references later with() expressions', () => {
-            // Create source chain with two with expressions
-            const chain: SourceChain = {
+            // Create source VerifyAST with two with expressions
+            const verifyAST: VerifyAST = {
                 verify: {
                     expression: 'x > 5',
                     loc: [1, 1]
@@ -490,10 +490,10 @@ describe('L4: Verify Expression Builder', () => {
             ];
 
             // Should throw an error
-            expect(() => generateVerifyExpression(chain, verifyNodes, withNodes)).toThrow(UserError);
+            expect(() => buildVerifyTarget(verifyAST, verifyNodes, withNodes)).toThrow(UserError);
 
             try {
-                generateVerifyExpression(chain, verifyNodes, withNodes);
+                buildVerifyTarget(verifyAST, verifyNodes, withNodes);
             } catch (error) {
                 expect((error as UserError).code).toBe('INVALID_WITH_REFERENCE');
                 expect((error as UserError).message).toContain('which is defined later in the chain');
@@ -503,21 +503,21 @@ describe('L4: Verify Expression Builder', () => {
 
     describe('Error Handling', () => {
         it('should provide placeholder expression on user error', () => {
-            // Create incomplete source chain
-            const chain = {
+            // Create incomplete AST
+            const verifyAST = {
                 verify: {
                     // Missing expression
                     expression: '',  // Empty string, will still fail validation
                     loc: [1, 1]
                 },
                 with: []
-            } as SourceChain;
+            } as VerifyAST;
 
             // Mock console methods
             console.error = vi.fn();
 
             // Should not throw but return placeholder
-            const result = generateVerifyExpression(chain, {} as ExprNodes, [], true);
+            const result = buildVerifyTarget(verifyAST, {} as ExprNodes, [], true);
 
             // Error should be reported
             expect(console.error).toHaveBeenCalled();
@@ -533,8 +533,8 @@ describe('L4: Verify Expression Builder', () => {
         });
 
         it('should provide placeholder expression on internal error', () => {
-            // Create source chain
-            const chain: SourceChain = {
+            // Create source VerifyAST
+            const verifyAST: VerifyAST = {
                 verify: {
                     expression: 'x > 5',
                     loc: [1, 1]
@@ -552,7 +552,7 @@ describe('L4: Verify Expression Builder', () => {
             };
 
             // Should not throw but return placeholder when suppressErrors is true
-            const result = generateVerifyExpression(chain, verifyNodes, [], true);
+            const result = buildVerifyTarget(verifyAST, verifyNodes, [], true);
 
             // Error should be reported
             expect(console.error).toHaveBeenCalled();
@@ -563,8 +563,8 @@ describe('L4: Verify Expression Builder', () => {
         });
 
         it('should extract template variables correctly', () => {
-            // Create source chain with template
-            const chain: SourceChain = {
+            // Create source VerifyAST with template
+            const verifyAST: VerifyAST = {
                 verify: {
                     expression: 'x > min',
                     loc: [1, 1]
@@ -599,7 +599,7 @@ describe('L4: Verify Expression Builder', () => {
             ];
 
             // Should successfully build the expression
-            const result = generateVerifyExpression(chain, verifyNodes, withNodes);
+            const result = buildVerifyTarget(verifyAST, verifyNodes, withNodes);
 
             // Check that both with expressions are included
             expect(result.with).toHaveLength(2);

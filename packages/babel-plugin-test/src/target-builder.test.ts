@@ -1,15 +1,15 @@
 /**
- * Tests for the VerifyExpression builder.
+ * Tests for the VerifyTarget builder.
  */
 
 import { parse } from '@babel/parser';
 import traverse from '@babel/traverse';
 import * as t from '@babel/types';
-import { VerifyExpression } from '@cmdr-dev/testy-core';
+import { VerifyTarget } from '@cmdr-dev/testy-core';
 import { describe, expect, it } from 'vitest';
-import { parseVerifyChain } from '../../babel-plugin/src/chain-parser.js';
-import { generateExpressionNodes } from '../../babel-plugin/src/expr-generator.js';
-import { generateVerifyExpression } from '../../babel-plugin/src/verify-builder.js';
+import { parseVerifyDSL } from '../../babel-plugin/src/dsl-parser.js';
+import { buildExpressionNodes } from '../../babel-plugin/src/expr-generator.js';
+import { buildVerifyTarget } from '../../babel-plugin/src/target-builder.js';
 import { getLogger } from '../../shared/src/index.js';
 
 // Module logger
@@ -20,7 +20,7 @@ const logger = getLogger('test:verify-builder');
 type TraverseFn = (ast: any, visitors: any) => void;
 
 /**
- * Parse a code snippet into an AST and find the first CallExpression.
+ * Parse a javascript source code snippet into a Babel-AST and find the first CallExpression.
  *
  * @param code Code snippet to parse
  * @returns The first CallExpression found
@@ -53,11 +53,11 @@ function parseCode(code: string): t.CallExpression {
 /**
  * Create a simple mock NodePath for a node.
  *
- * @param node AST node
+ * @param node Babel-AST node
  * @returns Mock NodePath
  */
 function createMockPath(node: t.Node): any {
-    // Basic mock of NodePath properties used by the chain parser
+    // Basic mock of NodePath properties used by the VerifyDLS parser
     const mockPath: any = {
         node,
         isCallExpression: () => node.type === 'CallExpression',
@@ -103,41 +103,41 @@ function createMockPath(node: t.Node): any {
  * Process a code snippet through the entire transformation pipeline.
  *
  * @param code Code snippet to process
- * @returns The generated VerifyExpression
+ * @returns The generated VerifyTarget
  */
-function processCode(code: string): VerifyExpression | null {
+function processCode(code: string): VerifyTarget | null {
     try {
-        // Parse code into AST
+        // Parse javascript source code into Babel-sAST
         const callExpr = parseCode(code);
 
         // Create mock NodePath
         const mockPath = createMockPath(callExpr);
 
-        // Parse verify chain
-        const chain = parseVerifyChain(mockPath);
+        // Parse verify DSL
+        const verifyAST = parseVerifyDSL(mockPath);
 
-        if (!chain) {
-            throw new Error('Failed to parse verify chain');
+        if (!verifyAST) {
+            throw new Error('Failed to parse verify DSL');
         }
 
         // Generate expression nodes for the main verification expression
-        const { nodes: verifyNodes } = generateExpressionNodes(chain.verify.expression);
+        const { nodes: verifyNodes } = buildExpressionNodes(verifyAST.verify.expression);
 
         // Generate expression nodes for with expressions
-        const withNodes = chain.with.map(w => {
-            const { nodes } = generateExpressionNodes(w.expression);
+        const withNodes = verifyAST.with.map(w => {
+            const { nodes } = buildExpressionNodes(w.expression);
             return nodes;
         });
 
         // Generate verify expression with all nodes
-        return generateVerifyExpression(chain, verifyNodes, withNodes, true);
+        return buildVerifyTarget(verifyAST, verifyNodes, withNodes, true);
     } catch (error) {
         logger.error('Error processing code:', { error });
         return null;
     }
 }
 
-describe('VerifyExpression Builder', () => {
+describe('VerifyTarget Builder', () => {
     it('should process a basic verification', () => {
         const code = 'verify(x > 5)';
         const expr = processCode(code);
@@ -171,7 +171,7 @@ describe('VerifyExpression Builder', () => {
         expect(expr?.with[0].code).toBe('x');
     });
 
-    it('should process a complete verification chain', () => {
+    it('should process a complete verification DSL', () => {
         const code = 'verify(x > 5).msg("Value #{value} must be greater than #{min}").with("value", x).with("min", 5)';
         const expr = processCode(code);
 

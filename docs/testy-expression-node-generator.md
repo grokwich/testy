@@ -2,7 +2,7 @@
 
 ## Overview
 
-The expression node generator takes a JavaScript expression string and produces a node structure with evaluators. This is a pure function that operates independently of the verification chain context.
+The expression node generator takes a JavaScript expression string and produces a node structure with evaluators. This is a pure function that operates independently of the verification DSL context.
 
 ## Expression Node Structure
 
@@ -21,8 +21,8 @@ type ExprNodes = Record<number, ExprNode>;
 ### 1. Entry Point
 
 ```typescript
-function generateExpressionNodes(expression: string): ExprNodes {
-  // Parse expression into AST
+function buildExpressionNodes(expression: string): ExprNodes {
+  // Parse expression into expression AST
   const ast = parseExpression(expression);
   
   // Build node structure
@@ -292,7 +292,7 @@ try {
 const expr = "user.profile.age >= config.minAge";
 
 // Generated nodes
-const nodes = generateExpressionNodes(expr);
+const nodes = buildExpressionNodes(expr);
 
 // Result
 {
@@ -327,5 +327,5 @@ const nodes = generateExpressionNodes(expr);
 ## See Also
 
 - [Transformation Architecture](./testy-transformation-architecture.md)
-- [Source Chain Parser](./testy-source-chain-parser.md)
-- [Verify Expression Schema](./testy-verify-expr-schema.md)
+- [VerifyDSL Parser](./testy-verify-dsl-parser.md)
+- [Verify Target Schema](./testy-target-schema.md)

@@ -9,23 +9,23 @@ Tests are organized to match the transformation pipeline, with dependencies test
 ```
 packages/babel-plugin-test/
 ├── src/
-│   ├── chain-parser/        # Phase 1: SourceChain parsing tests
+│   ├── dsl-parser/        # Phase 1: VerifyAST parsing tests
 │   ├── expr-generator/      # Phase 2: Expression node generation tests
-│   ├── verify-builder/      # Phase 3: VerifyExpression assembly tests
+│   ├── verify-builder/      # Phase 3: VerifyTarget assembly tests
 │   └── runtime/             # Phase 4: Runtime verification tests
 ```
 
-## 1. Chain Parser Tests
+## 1. VerifyDSL Parser Tests
 
-Tests for extracting SourceChain structures from AST nodes:
+Tests for extracting VerifyAST structures from a source Verify DSL:
 
 ```typescript
-describe('Chain Parser', () => {
-  it('extracts verify expression', () => {
-    const ast = parseCode(`verify(x > 5)`);
-    const sourceChain = parseVerifyChain(ast);
+describe('VerifyDSL Parser', () => {
+  it('extracts verify dsl', () => {
+    const babelAST = parseJavascript(`verify(x > 5)`);
+    const verifyAST = parseVerifyDSL(babelAST);
     
-    expect(sourceChain).toEqual({
+    expect(verifyAST).toEqual({
       verify: {
         expression: 'x > 5',
         loc: [1, 7]
@@ -35,10 +35,10 @@ describe('Chain Parser', () => {
   });
   
   it('extracts message template', () => {
-    const ast = parseCode(`verify(x > 5).msg('Value must be > 5')`);
-    const sourceChain = parseVerifyChain(ast);
+    const babelAST = parseJavascript(`verify(x > 5).msg('Value must be > 5')`);
+    const VerifyAST = parseVerifyDSL(babelAST);
     
-    expect(sourceChain).toEqual({
+    expect(verifyAST).toEqual({
       verify: {
         expression: 'x > 5',
         loc: [1, 7]
@@ -52,13 +52,13 @@ describe('Chain Parser', () => {
   });
   
   it('extracts with expressions', () => {
-    const ast = parseCode(`
+    const babelAST = parseJavascript(`
       verify(x > min)
         .with('min', config.minValue)
     `);
-    const sourceChain = parseVerifyChain(ast);
+    const verifyAST = parseVerifyDSL(babelAST);
     
-    expect(sourceChain).toEqual({
+    expect(verifyAST).toEqual({
       verify: {
         expression: 'x > min',
         loc: [2, 7]
@@ -74,8 +74,8 @@ describe('Chain Parser', () => {
   });
   
   it('handles error cases', () => {
-    const invalidAst = parseCode(`notVerify(x)`);
-    expect(() => parseVerifyChain(invalidAst))
+    const invalidBabelAst = parseJavascript(`notVerify(x)`);
+    expect(() => parseVerifyDSL(invalidBabelAst))
       .toThrow(/Not a verify\(\) call/);
   });
 });
@@ -88,7 +88,7 @@ Tests for generating expression nodes with evaluators:
 ```typescript
 describe('Expression Node Generator', () => {
   it('generates nodes for binary expressions', () => {
-    const nodes = generateExpressionNodes('x > 5');
+    const nodes = buildExpressionNodes('x > 5');
     
     // Check node structure
     expect(Object.keys(nodes)).toHaveLength(3);
@@ -108,7 +108,7 @@ describe('Expression Node Generator', () => {
   });
   
   it('generates nodes for member expressions', () => {
-    const nodes = generateExpressionNodes('user.profile.age');
+    const nodes = buildExpressionNodes('user.profile.age');
     
     // Check node structure
     expect(Object.keys(nodes)).toHaveLength(3);
@@ -137,7 +137,7 @@ describe('Expression Node Generator', () => {
     });
     
     try {
-      const nodes = generateExpressionNodes(
+      const nodes = buildExpressionNodes(
         'await fetch("/testdata").then(r => r.json())'
       );
       
@@ -150,7 +150,7 @@ describe('Expression Node Generator', () => {
   });
   
   it('optimizes constant expressions', () => {
-    const nodes = generateExpressionNodes('1 + 2 > x');
+    const nodes = buildExpressionNodes('1 + 2 > x');
     
     // Check pre-computed constant
     expect(nodes[0].code).toBe('1 + 2');
@@ -159,14 +159,14 @@ describe('Expression Node Generator', () => {
 });
 ```
 
-## 3. VerifyExpression Builder Tests
+## 3. VerifyTarget Builder Tests
 
-Tests for assembling the final VerifyExpression structure:
+Tests for assembling the final VerifyTarget structure:
 
 ```typescript
-describe('VerifyExpression Builder', () => {
+describe('VerifyTarget Builder', () => {
   it('assembles complete structure', () => {
-    const sourceChain = {
+    const VerifyAST = {
       verify: {
         expression: 'x > min',
         loc: [1, 7]
@@ -184,45 +184,45 @@ describe('VerifyExpression Builder', () => {
       ]
     };
     
-    const verifyNodes = generateExpressionNodes(sourceChain.verify.expression);
-    const withNodes = sourceChain.with.map(w => 
-      generateExpressionNodes(w.expression)
+    const verifyNodes = buildExpressionNodes(VerifyAST.verify.expression);
+    const withNodes = VerifyAST.with.map(w => 
+      buildExpressionNodes(w.expression)
     );
     
-    const verifyExpr = generateVerifyExpression(
-      sourceChain,
+    const verifyTarget = buildVerifyTarget(
+      VerifyAST,
       verifyNodes,
       withNodes
     );
     
     // Targeted assertions
-    expect(verifyExpr.verify.code).toBe('x > min');
-    expect(verifyExpr.verify.loc).toEqual([1, 7]);
-    expect(Object.keys(verifyExpr.verify.nodes)).toHaveLength(3);
+    expect(verifyTarget.verify.code).toBe('x > min');
+    expect(verifyTarget.verify.loc).toEqual([1, 7]);
+    expect(Object.keys(verifyTarget.verify.nodes)).toHaveLength(3);
     
-    expect(verifyExpr.msg.template)
+    expect(verifyTarget.msg.template)
       .toBe('Value #{x} must be greater than #{min}');
     
-    expect(verifyExpr.with[0].name).toBe('min');
-    expect(verifyExpr.with[0].code).toBe('config.minValue');
-    expect(Object.keys(verifyExpr.with[0].nodes)).toHaveLength(2);
+    expect(verifyTarget.with[0].name).toBe('min');
+    expect(verifyTarget.with[0].code).toBe('config.minValue');
+    expect(Object.keys(verifyTarget.with[0].nodes)).toHaveLength(2);
     
     // Verify root nodes exist
-    expect(Object.values(verifyExpr.verify.nodes)
+    expect(Object.values(verifyTarget.verify.nodes)
       .some(n => n.parent === null)).toBe(true);
-    expect(Object.values(verifyExpr.with[0].nodes)
+    expect(Object.values(verifyTarget.with[0].nodes)
       .some(n => n.parent === null)).toBe(true);
   });
   
   it('validates template variables', () => {
-    const sourceChain = {
+    const VerifyAST = {
       verify: { expression: 'x > 5', loc: [1, 1] },
       msg: { template: 'Value #{missing}', loc: [2, 1] },
       with: []
     };
-    const verifyNodes = generateExpressionNodes('x > 5');
+    const verifyNodes = buildExpressionNodes('x > 5');
     
-    expect(() => generateVerifyExpression(sourceChain, verifyNodes, []))
+    expect(() => buildVerifyTarget(VerifyAST, verifyNodes, []))
       .toThrow(/Message template variable not found/);
   });
 });
@@ -235,18 +235,18 @@ Tests for runtime verification behavior:
 ```typescript
 describe('Runtime Verification', () => {
   it('evaluates expressions correctly', () => {
-    const verifyExpr = createTestVerifyExpression('x > 5');
+    const verifyTarget = createTestVerifyTarget('x > 5');
     
     // Success case
-    expect(_testy_verify(verifyExpr, { x: 10 })).toBe(true);
+    expect(_testy_verify(verifyTarget, { x: 10 })).toBe(true);
     
     // Failure case
-    expect(() => _testy_verify(verifyExpr, { x: 3 }))
+    expect(() => _testy_verify(verifyTarget, { x: 3 }))
       .toThrow();
   });
   
   it('captures detailed error information', () => {
-    const verifyExpr = createTestVerifyExpression(
+    const verifyTarget = createTestVerifyTarget(
       'user.profile.age > minAge',
       'User age #{age} must be at least #{minAge}',
       [
@@ -261,7 +261,7 @@ describe('Runtime Verification', () => {
     };
     
     try {
-      _testy_verify(verifyExpr, context);
+      _testy_verify(verifyTarget, context);
       fail('Should have thrown');
     } catch (error) {
       // Check error details
@@ -286,7 +286,7 @@ describe('Runtime Verification', () => {
   });
   
   it('handles business rule violations', () => {
-    const verifyExpr = createTestVerifyExpression(
+    const verifyTarget = createTestVerifyTarget(
       'age >= minAge',
       'User age #{age} must be at least #{minAge}',
       [
@@ -301,7 +301,7 @@ describe('Runtime Verification', () => {
     };
     
     try {
-      _testy_verify(verifyExpr, context);
+      _testy_verify(verifyTarget, context);
       fail('Should have thrown');
     } catch (error) {
       // Check error message
@@ -327,7 +327,7 @@ For debugging complex expression trees:
 ```typescript
 describe('Visual Debugging', () => {
   it('visualizes expression tree', () => {
-    const nodes = generateExpressionNodes('user.profile.age > config.minAge');
+    const nodes = buildExpressionNodes('user.profile.age > config.minAge');
     const visualization = visualizeExpressionTree(nodes);
     
     // Tree structure should look like:
@@ -351,12 +351,12 @@ describe('Visual Debugging', () => {
 Common test utilities:
 
 ```typescript
-// Source chain creation
-export function createTestSourceChain(
+// VerifyAST creation
+export function createTestVerifyAST(
   expression: string,
   message?: string,
   withExpressions?: Array<{ name: string; expression: string; }>
-): SourceChain {
+): VerifyAST {
   return {
     verify: {
       expression,
@@ -383,23 +383,23 @@ export function expectNode(
 }
 
 // Complete expression creation
-export function createTestVerifyExpression(
+export function createTestVerifyTarget(
   expression: string,
   message?: string,
   withExpressions?: Array<{ name: string; expression: string; }>
-): VerifyExpression {
-  const sourceChain = createTestSourceChain(
+): VerifyTarget {
+  const VerifyAST = createTestVerifyAST(
     expression,
     message,
     withExpressions
   );
   
-  const verifyNodes = generateExpressionNodes(sourceChain.verify.expression);
-  const withNodes = sourceChain.with.map(w =>
-    generateExpressionNodes(w.expression)
+  const verifyNodes = buildExpressionNodes(VerifyAST.verify.expression);
+  const withNodes = VerifyAST.with.map(w =>
+    buildExpressionNodes(w.expression)
   );
   
-  return generateVerifyExpression(sourceChain, verifyNodes, withNodes);
+  return buildVerifyTarget(VerifyAST, verifyNodes, withNodes);
 }
 ```
 
@@ -407,9 +407,9 @@ export function createTestVerifyExpression(
 
 Coverage requirements by transformation phase:
 
-1. Chain Parser: 100%
-   - AST traversal logic
-   - Chain element extraction
+1. VerifyDSL Parser: 100%
+   - Babel-AST traversal logic
+   - construction of VerifyAST
    - Edge cases and error handling
 
 2. Expression Node Generator: 100%
@@ -418,7 +418,7 @@ Coverage requirements by transformation phase:
    - Evaluator generation
    - Optimization strategies
 
-3. VerifyExpression Builder: 100%
+3. VerifyTarget Builder: 100%
    - Input validation
    - Structure assembly
    - Template validation

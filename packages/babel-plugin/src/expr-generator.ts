@@ -60,7 +60,7 @@ export class NodeGenerationError extends InternalError {
  * @param source Source expression string
  * @returns Object with nodes, node IDs, and root node ID
  */
-export function generateExpressionNodes(source: string): {
+export function buildExpressionNodes(source: string): {
     nodes: ExprNodes;
     rootId: number;
 } {
@@ -107,21 +107,14 @@ export function generateExpressionNodes(source: string): {
 }
 
 /**
- * Parse a source expression into an AST.
+ * Parse a source javascript expression into an Babel-AST.
  *
  * @param source Source expression string
- * @returns AST node
+ * @returns Babel-AST node
  */
 function parseExpression(source: string): t.Expression {
     try {
         logger.debug(`Parse expression: "${source}"`);
-
-        // Special handling for string literals in tests
-        // For the hello string test case, make sure we preserve the exact source format
-        if (source === '"hello"') {
-            // Create a StringLiteral directly
-            return t.stringLiteral('hello');
-        }
 
         // Parse directly as an expression
         const ast = parse(source, {
@@ -129,7 +122,7 @@ function parseExpression(source: string): t.Expression {
             plugins: ['typescript', 'jsx']
         }) as t.File;
 
-        logger.debug(`AST parsed successfully`);
+        logger.debug(`Babel parsed successfully`);
 
         // Simple expression parsing
         if (ast.program.body.length === 1 &&
@@ -582,7 +575,7 @@ function createLogicalEvaluator(
 }
 
 /**
- * Class to generate expression nodes from an AST.
+ * Class to generate expression nodes from a Babel-AST.
  */
 class ExprNodeGenerator {
     private nodes: ExprNodes = {};
@@ -590,9 +583,9 @@ class ExprNodeGenerator {
     private rootId = 0;
 
     /**
-     * Generate expression nodes from an AST.
+     * Generate expression nodes from an Babel-AST.
      *
-     * @param ast AST node
+     * @param ast Babel-AST node
      * @returns Object with nodes and root node ID
      */
     generateNodes(ast: t.Expression): { nodes: ExprNodes; rootId: number } {
@@ -611,9 +604,9 @@ class ExprNodeGenerator {
     }
 
     /**
-     * Process an AST node.
+     * Process an Babel-AST node.
      *
-     * @param node AST node
+     * @param node Babel-AST node
      * @param parentId Parent node ID or null for root
      * @returns Node ID
      */
@@ -662,9 +655,9 @@ class ExprNodeGenerator {
     }
 
     /**
-     * Convert a node to its string representation.
+     * Convert a Babel-AST node to its string representation.
      *
-     * @param node AST node
+     * @param node Babel-AST node
      * @returns String representation
      */
     private nodeToString(node: t.Node): string {
@@ -743,9 +736,9 @@ class ExprNodeGenerator {
     }
 
     /**
-     * Process child nodes of an AST node.
+     * Process child nodes of an Babel-AST node.
      *
-     * @param node AST node
+     * @param node Babel-AST node
      * @param parentId Parent node ID
      */
     private processChildren(node: t.Node, parentId: number): void {

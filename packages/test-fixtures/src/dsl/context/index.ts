@@ -1,7 +1,7 @@
 /**
  * Context chain fixtures
  *
- * Verification chains with context variables.
+ * VerifyDSL's with context variables.
  */
 
 // Export renamed items from with-vars.ts to avoid naming conflicts

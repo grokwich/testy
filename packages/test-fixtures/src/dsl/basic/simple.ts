@@ -1,5 +1,5 @@
 /**
- * Simple verification chain
+ * Simple verification DSL
  *
  * Basic verification with a boolean expression.
  */
@@ -45,9 +45,9 @@ export const compoundVerification = (b:string = 'b') => {
 };
 
 /**
- * Sample verification chains for use in tests.
+ * Sample verification DSL for use in tests.
  */
-export const simpleChains = {
+export const simpleDSL = {
     basic: {
         expression: 'x > 5',
         loc: [1, 10]

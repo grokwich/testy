@@ -10,9 +10,9 @@
             "types": "./dist/index.d.ts",
             "default": "./dist/index.js"
         },
-        "./chains/*": {
-            "types": "./dist/chains/*.d.ts",
-            "default": "./dist/chains/*.js"
+        "./dsl/*": {
+            "types": "./dist/dsl/*.d.ts",
+            "default": "./dist/dsl/*.js"
         }
     },
     "scripts": {

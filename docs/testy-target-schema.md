@@ -1,13 +1,13 @@
-# Testy: Verify Expression Schema
+# Testy: Verify Target Schema
 
 ## Overview
 
-The VerifyExpression is the core data structure that represents a complete verification chain. It combines the verification expression, message template, and associated expressions into a single, optimized structure for runtime evaluation.
+The VerifyTarget is the core data structure that represents a complete verification DSL. It combines the verification expression, message template, and associated expressions into a single, optimized structure for runtime evaluation.
 
 ## Schema Definition
 
 ```typescript
-interface VerifyExpression {
+interface VerifyTarget {
   // Main verification expression
   verify: {
     code: string;              // Source code of expression
@@ -46,7 +46,7 @@ type ExprNodes = Record<number, ExprNode>;
 
 ## Schema Components
 
-### 1. Verify Expression
+### 1. Verify Target
 
 The main verification expression:
 
@@ -183,7 +183,7 @@ Optional configuration flags:
 ## Complete Example
 
 ```typescript
-const verifyExpr: VerifyExpression = {
+const verifyTarget: VerifyTarget = {
   verify: {
     code: "userAge > minAge",
     loc: [1, 7],
@@ -260,6 +260,6 @@ const verifyExpr: VerifyExpression = {
 ## See Also
 
 - [Transformation Architecture](./testy-transformation-architecture.md)
-- [Source Chain Parser](./testy-source-chain-parser.md)
+- [VerifyDSL Parser](./testy-verify-dsl-parser.md)
 - [Expression Node Generator](./testy-expression-node-generator.md)
-- [Verify Expression Builder](./testy-verify-expression-builder.md)
+- [Verify Target Builder](./testy-verify-expression-builder.md)

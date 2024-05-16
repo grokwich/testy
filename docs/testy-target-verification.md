@@ -1,10 +1,10 @@
 # Testy: Runtime Expression Verification
 
-This document details the runtime verification process that evaluates VerifyExpression structures.
+This document details the runtime verification process that evaluates VerifyTarget structures.
 
 ## Overview
 
-The runtime verification system evaluates a VerifyExpression by:
+The runtime verification system evaluates a VerifyTarget by:
 1. Building the evaluation context from with expressions
 2. Evaluating the main expression using parent-based traversal
 3. Handling verification failures with detailed context information
@@ -14,26 +14,26 @@ The runtime verification system evaluates a VerifyExpression by:
 
 ```typescript
 function _testy_verify(
-  verifyExpr: VerifyExpression, 
+  verifyTarget: VerifyTarget, 
   context: Record<string, any> = {}
 ): boolean {
   // Skip if disabled
-  if (verifyExpr.enabled === false) return true;
+  if (verifyTarget.enabled === false) return true;
   
   try {
     // First evaluate with expressions to build context
-    const withContext = buildWithContext(verifyExpr, context);
+    const withContext = buildWithContext(verifyTarget, context);
     
     // Then evaluate main expression
     const result = evaluateExpression(
-      verifyExpr.verify.nodes,
+      verifyTarget.verify.nodes,
       withContext
     );
     
     // Check result
     if (!result) {
       throw new VerificationError({
-        message: formatMessage(verifyExpr, withContext),
+        message: formatMessage(verifyTarget, withContext),
         context: withContext,
         result: false
       });
@@ -64,7 +64,7 @@ function _testy_verify(
         message: 'An unexpected error occurred during verification',
         details: {
           originalError: error,
-          source: verifyExpr?.verify?.code || 'unknown',
+          source: verifyTarget?.verify?.code || 'unknown',
           context
         }
       });
@@ -98,8 +98,8 @@ function reportUnexpectedError(error: InternalError): void {
 
 // Helper to get user-friendly guidance for common errors
 function getErrorGuidance(error: UserError): string {
-  if (error instanceof ChainSyntaxError) {
-    return 'Check the order of your chain methods. The correct order is: verify() → msg() → with() → throws()';
+  if (error instanceof DslSyntaxError) {
+    return 'Check the order of your Verify DSL methods. The correct order is: verify() → msg() → with() → throws()';
   }
   if (error instanceof ExpressionSyntaxError) {
     return 'The expression contains syntax errors. Check for missing parentheses, operators, or typos.';
@@ -206,13 +206,13 @@ The context is built by evaluating with expressions first:
 
 ```typescript
 function buildWithContext(
-  verifyExpr: VerifyExpression,
+  verifyTarget: VerifyTarget,
   outerContext: Record<string, any>
 ): Record<string, any> {
   const context = { ...outerContext };
   
   // Evaluate each with expression
-  for (const withExpr of verifyExpr.with) {
+  for (const withExpr of verifyTarget.with) {
     try {
       const result = evaluateExpression(
         withExpr.nodes,
@@ -286,14 +286,14 @@ function buildEvaluationSteps(
 
 ```typescript
 function formatMessage(
-  verifyExpr: VerifyExpression,
+  verifyTarget: VerifyTarget,
   context: Record<string, any>
 ): string {
-  if (!verifyExpr.msg) {
+  if (!verifyTarget.msg) {
     return 'Verification failed';
   }
   
-  return verifyExpr.msg.template.replace(
+  return verifyTarget.msg.template.replace(
     /#{([^}]+)}/g,
     (_, name) => {
       const value = context[name];
@@ -352,7 +352,7 @@ For mistakes in using the Testy API:
 class UserError extends TestyError {}
 
 // Specific user error types
-class ChainSyntaxError extends UserError {}
+class DslSyntaxError extends UserError {}
 class ExpressionSyntaxError extends UserError {}
 class ContextError extends UserError {}
 ```
@@ -360,16 +360,16 @@ class ContextError extends UserError {}
 **Purpose**: These errors indicate the developer is using Testy incorrectly. They should be reported with clear guidance on how to fix the issue.
 
 **Examples**:
-- Invalid chain method order (e.g., `.with()` after `.throws()`)
+- Invalid DSL method order (e.g., `.with()` after `.throws()`)
 - Invalid JavaScript syntax in verify() expression
 - Invalid context variable names/references
 
 ```typescript
 // Example of throwing a user error
-throw new ChainSyntaxError({
-  code: 'INVALID_CHAIN_ORDER',
-  message: 'msg() must come before with() in verification chain',
-  details: { chainSource: 'verify(x > 5).with("x", 10).msg("Error")' }
+throw new DslSyntaxError({
+  code: 'INVALID_DSL_ORDER',
+  message: 'msg() must come before with() in verification DSL',
+  details: { dslSource: 'verify(x > 5).with("x", 10).msg("Error")' }
 });
 ```
 
@@ -383,7 +383,7 @@ class InternalError extends TestyError {}
 
 // Specific internal error types
 class NodeEvaluationError extends InternalError {}
-class ChainParserError extends InternalError {}
+class DslParserError extends InternalError {}
 class TransformationError extends InternalError {}
 class ContextEvaluationError extends InternalError {}
 ```
@@ -392,14 +392,14 @@ class ContextEvaluationError extends InternalError {}
 
 **Examples**:
 - Failed to evaluate expression node
-- Failed to parse chain structure
+- Failed to parse DSL structure
 - Failed to transform AST
 
 ```typescript
 // Example of throwing an internal error
-throw new ChainParserError({
+throw new DslParserError({
   code: 'PARSER_FAILED',
-  message: 'Failed to parse verification chain',
+  message: 'Failed to parse verification DSL',
   details: { 
     astNode: node,
     originalError: error
@@ -440,7 +440,7 @@ try {
       message: 'An unexpected error occurred during verification',
       details: {
         originalError: error,
-        source: verifyExpr?.verify?.code || 'unknown',
+        source: verifyTarget?.verify?.code || 'unknown',
         context
       }
     });
@@ -467,11 +467,11 @@ throw new VerificationError({
 
 **2. UserError (Developer Mistake)**
 ```typescript
-// Invalid chain: verify().msg().verify()
-throw new ChainSyntaxError({
-  code: 'INVALID_CHAIN_STRUCTURE',
-  message: 'Verification chain cannot contain multiple verify() calls',
-  details: { chainSource: 'verify(x > 5).msg("Error").verify(y < 10)' }
+// Invalid DSL: verify().msg().verify()
+throw new DslSyntaxError({
+  code: 'INVALID_DSL_STRUCTURE',
+  message: 'Verification DSL cannot contain multiple verify() calls',
+  details: { dslSource: 'verify(x > 5).msg("Error").verify(y < 10)' }
 });
 
 // Will be handled by
@@ -480,10 +480,10 @@ reportUserError(error); // Logs with helpful guidance
 
 **3. InternalError (Testy Bug)**
 ```typescript
-// Failed to parse AST correctly
-throw new ChainParserError({
-  code: 'AST_TRAVERSAL_FAILED',
-  message: 'Unable to traverse AST node',
+// Failed to parse DSL correctly
+throw new DslParserError({
+  code: 'BABEL_TRAVERSAL_FAILED',
+  message: 'Unable to traverse Babel-AST node',
   details: { 
     nodeType: node.type,
     source: node.source,
@@ -527,7 +527,7 @@ try {
   
   // 2. Evaluate main expression
   const result = evaluateExpression(
-    verifyExpr.verify.nodes,
+    verifyTarget.verify.nodes,
     withContext
   );
   
@@ -546,11 +546,11 @@ try {
 
   // For all other errors (whether user or internal)
   // we log appropriately but don't break app flow
-  handleNonVerificationError(error, verifyExpr, context);
+  handleNonVerificationError(error, verifyTarget, context);
   return true;
 }
 
-function handleNonVerificationError(error, verifyExpr, context) {
+function handleNonVerificationError(error, verifyTarget, context) {
   if (error instanceof UserError) {
     reportUserError(error);
     return;
@@ -565,7 +565,7 @@ function handleNonVerificationError(error, verifyExpr, context) {
       message: 'An unexpected error occurred during verification',
       details: {
         originalError: error,
-        source: verifyExpr?.verify?.code || 'unknown',
+        source: verifyTarget?.verify?.code || 'unknown',
         context
       }
     });
@@ -577,6 +577,6 @@ function handleNonVerificationError(error, verifyExpr, context) {
 
 ## See Also
 
-- [Verify Expression Schema](./testy-verify-expr-schema.md)
+- [Verify Target Schema](./testy-target-schema.md)
 - [Expression Node Generator](./testy-expression-node-generator.md)
 - [Testing Strategy](./testy-testing-strategy.md)

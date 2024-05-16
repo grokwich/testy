@@ -1,15 +1,15 @@
 /**
- * Babel plugin for Testy verification chains.
+ * Babel plugin for Testy verification DSL.
  *
- * This plugin transforms verification chains into optimized runtime calls.
+ * This plugin transforms verification DSL into optimized runtime calls.
  */
 
 import { declare } from '@babel/helper-plugin-utils';
 import * as t from '@babel/types';
-import { parseVerifyChain } from './chain-parser.js';
-import { generateVerifyExpression } from './verify-builder.js';
+import { parseVerifyDSL } from './dsl-parser.js';
+import { buildVerifyTarget } from './target-builder.js';
 import { getLogger } from '@cmdr-dev/testy-shared';
-import { generateExpressionNodes } from './expr-generator.js';
+import { buildExpressionNodes } from './expr-generator.js';
 
 // Module logger
 const logger = getLogger('babel-plugin:transform');
@@ -43,7 +43,7 @@ const DEFAULT_OPTIONS: PluginOptions = {
 };
 
 /**
- * Babel plugin for Testy verification chains.
+ * Babel plugin for Testy verification DSL.
  */
 export default declare((api: BabelAPI, opts: PluginOptions) => {
     api.assertVersion(7);
@@ -94,7 +94,7 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                 }
             },
 
-            // Process call expressions (potential verify chains)
+            // Process call expressions (potential verify DSLs)
             CallExpression(path: any) {
                 try {
                     // Skip if already processed
@@ -102,32 +102,32 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                         return;
                     }
 
-                    // Parse the verification chain
-                    const chain = parseVerifyChain(path);
+                    // Parse the verification DSL
+                    const verifyAST = parseVerifyDSL(path);
 
-                    // Skip if not a verify chain
-                    if (!chain) {
+                    // Skip if not a verify DSL
+                    if (!verifyAST) {
                         return;
                     }
 
-                    const { nodes: verifyNodes } = generateExpressionNodes(chain.verify.expression)
+                    const { nodes: verifyExprNodes } = buildExpressionNodes(verifyAST.verify.expression)
 
                     // Generate the with expression nodes
-                    const withNodes = chain.with.map(w => {
-                        const { nodes } = generateExpressionNodes(w.expression);
+                    const withExprNodes = verifyAST.with.map(w => {
+                        const { nodes } = buildExpressionNodes(w.expression);
                         return nodes;
                     });
 
-                    // Generate the verify expression
-                    const verifyExpr = generateVerifyExpression(
-                        chain,
-                        verifyNodes,
-                        withNodes,
+                    // Generate the verify target
+                    const verifyTarget = buildVerifyTarget(
+                        verifyAST,
+                        verifyExprNodes,
+                        withExprNodes,
                         true // suppress errors in production
                     );
 
                     // Transform to _testy_verify call
-                    const verifyCall = createVerifyCall(verifyExpr, testyVerifyIdentifier);
+                    const verifyCall = generateVerifyScript(verifyTarget, testyVerifyIdentifier);
 
                     // Mark as processed to avoid re-processing
                     (verifyCall as any).skipProcessing = true;
@@ -136,7 +136,7 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                     path.replaceWith(verifyCall);
                 } catch (err: unknown) {
                     const error = err instanceof Error ? err : new Error(String(err));
-                    logger.error(`Error transforming verify chain: ${error.message}`);
+                    logger.error(`Error transforming verify DSL: ${error.message}`);
                     // Continue with the next chain to avoid breaking the build
                 }
             }
@@ -145,18 +145,18 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
 });
 
 /**
- * Create a _testy_verify call with the given verify expression.
+ * Create the final _testy_verify() call with the given verify target.
  *
- * @param verifyExpr Verify expression to serialize
+ * @param verifyTarget Verify Target to convert to BabelAST.
  * @param testyVerifyId Identifier for the _testy_verify function
- * @returns AST node for the function call
+ * @returns Babel-AST node for the complete Javascript representation.
  */
-function createVerifyCall(
-    verifyExpr: any,
+function generateVerifyScript(
+    verifyTarget: any,
     testyVerifyId: t.Identifier | null
 ): t.CallExpression {
     // Create a object expression representing the verify expression
-    const verifyArg = serializeVerifyExpression(verifyExpr);
+    const verifyArg = targetToBabelAST(verifyTarget);
 
     // Create the function call
     return t.callExpression(
@@ -166,140 +166,170 @@ function createVerifyCall(
 }
 
 /**
- * Serialize a verify expression to an AST object expression.
+ * Convert an instance of VerifyTarget to Babel-AST (Javascript representation).
  *
- * @param verifyExpr Verify expression to serialize
- * @returns AST object expression
+ * @param verifyTarget Verify Target to transform
+ * @returns Babel-AST (Javascript representation) of VerifyTarget.
  */
-function serializeVerifyExpression(verifyExpr: any): t.ObjectExpression {
+function targetToBabelAST(verifyTarget: any): t.ObjectExpression {
     const properties: t.ObjectProperty[] = [];
 
-    // Verify expression
-    properties.push(
-        t.objectProperty(
-            t.identifier('verify'),
-            serializeVerify(verifyExpr.verify)
-        )
-    );
+    // Verify Target
+    properties.push(target_verify_toBabelAST(verifyTarget.verify));
 
     // With expressions
-    properties.push(
-        t.objectProperty(
-            t.identifier('with'),
-            t.arrayExpression(
-                verifyExpr.with.map((w: any) => serializeWith(w))
-            )
-        )
-    );
+    properties.push(target_with_toBabelAST(verifyTarget.with));
 
     // Optional msg
-    if (verifyExpr.msg) {
-        properties.push(
-            t.objectProperty(
-                t.identifier('msg'),
-                t.objectExpression([
-                    t.objectProperty(
-                        t.identifier('template'),
-                        t.stringLiteral(verifyExpr.msg.template)
-                    ),
-                    t.objectProperty(
-                        t.identifier('loc'),
-                        serializeLocation(verifyExpr.msg.loc)
-                    )
-                ])
-            )
-        );
+    if (verifyTarget.msg) {
+        properties.push(target_msg_toBabelAST(verifyTarget.msg));
     }
 
     // Optional throws
-    if (verifyExpr.throws) {
-        properties.push(
-            t.objectProperty(
-                t.identifier('throws'),
-                t.objectExpression([
-                    t.objectProperty(
-                        t.identifier('errorType'),
-                        t.stringLiteral(String(verifyExpr.throws.errorType))
-                    ),
-                    t.objectProperty(
-                        t.identifier('loc'),
-                        serializeLocation(verifyExpr.throws.loc)
-                    )
-                ])
-            )
-        );
+    if (verifyTarget.throws) {
+        properties.push(target_throws_toBabelAST(verifyTarget.throws));
     }
 
     // Optional enabled
-    if (verifyExpr.enabled !== undefined) {
-        properties.push(
-            t.objectProperty(
-                t.identifier('enabled'),
-                t.booleanLiteral(verifyExpr.enabled)
-            )
-        );
+    if (verifyTarget.enabled !== undefined) {
+        properties.push(target_enabled_toBabelAST(verifyTarget.enabled));
     }
 
     return t.objectExpression(properties);
 }
 
 /**
- * Serialize the verify part of a verify expression.
+ * transform target.verify to Babel AST.
  *
- * @param verify Verify object to serialize
- * @returns AST object expression
+ * @param verify Verify object to transform
+ * @returns Babel AST property for verify expression
  */
-function serializeVerify(verify: any): t.ObjectExpression {
-    return t.objectExpression([
-        t.objectProperty(
-            t.identifier('code'),
-            t.stringLiteral(verify.code)
-        ),
-        t.objectProperty(
-            t.identifier('loc'),
-            serializeLocation(verify.loc)
-        ),
-        t.objectProperty(
-            t.identifier('nodes'),
-            serializeNodes(verify.nodes)
-        )
-    ]);
+function target_verify_toBabelAST(verify: any): t.ObjectProperty {
+    return t.objectProperty(
+        t.identifier('verify'),
+        t.objectExpression([
+            t.objectProperty(
+                t.identifier('code'),
+                t.stringLiteral(verify.code)
+            ),
+            t.objectProperty(
+                t.identifier('loc'),
+                target_location_toBabelAST(verify.loc)
+            ),
+            t.objectProperty(
+                t.identifier('nodes'),
+                target_expr_nodes_toBabelAST(verify.nodes)
+            )
+        ])
+    );
 }
 
 /**
- * Serialize a with expression.
+ * transform target.with to Babel AST.
  *
- * @param withExpr With expression to serialize
- * @returns AST object expression
+ * @param withExpressions The with expressions to transform
+ * @returns Babel AST property for with expressions
  */
-function serializeWith(withExpr: any): t.ObjectExpression {
+function target_with_toBabelAST(withExpressions: any[]): t.ObjectProperty {
+    return t.objectProperty(
+        t.identifier('with'),
+        t.arrayExpression(
+            withExpressions.map((w: any) => target_with_item_toBabelAST(w))
+        )
+    );
+}
+
+/**
+  * transform target.msg to Babel AST.
+ *
+ * @param msg Message object to transform
+ * @returns Babel AST property for message
+ */
+function target_msg_toBabelAST(msg: any): t.ObjectProperty {
+    return t.objectProperty(
+        t.identifier('msg'),
+        t.objectExpression([
+            t.objectProperty(
+                t.identifier('template'),
+                t.stringLiteral(msg.template)
+            ),
+            t.objectProperty(
+                t.identifier('loc'),
+                target_location_toBabelAST(msg.loc)
+            )
+        ])
+    );
+}
+
+/**
+  * transform target.enabed flag to Babel AST.
+ *
+ * @param enabled Enabled flag to transform
+ * @returns Babel AST property for enabled flag
+ */
+function target_enabled_toBabelAST(enabled: boolean): t.ObjectProperty {
+    return t.objectProperty(
+        t.identifier('enabled'),
+        t.booleanLiteral(enabled)
+    );
+}
+
+/**
+ * transform target.throws to Babel AST.
+ *
+ * @param throws Throws object to transform
+ * @returns Babel AST property for throws
+ */
+function target_throws_toBabelAST(throws: any): t.ObjectProperty {
+    return t.objectProperty(
+        t.identifier('throws'),
+        t.objectExpression([
+            t.objectProperty(
+                t.identifier('errorType'),
+                t.stringLiteral(String(throws.errorType))
+            ),
+            t.objectProperty(
+                t.identifier('loc'),
+                target_location_toBabelAST(throws.loc)
+            )
+        ])
+    );
+}
+
+/**
+ * transform a single target.with*.item to Babel AST.
+ *
+ * @param withItem With element to transform.
+ * @returns the Babel-AST for a single with item.
+ */
+function target_with_item_toBabelAST(withItem: any): t.ObjectExpression {
     return t.objectExpression([
         t.objectProperty(
             t.identifier('name'),
-            t.stringLiteral(withExpr.name)
+            t.stringLiteral(withItem.name)
         ),
         t.objectProperty(
             t.identifier('code'),
-            t.stringLiteral(withExpr.code)
+            t.stringLiteral(withItem.code)
         ),
         t.objectProperty(
             t.identifier('loc'),
-            serializeLocation(withExpr.loc)
+            target_location_toBabelAST(withItem.loc)
         ),
         t.objectProperty(
             t.identifier('nodes'),
-            serializeNodes(withExpr.nodes)
+            target_expr_nodes_toBabelAST(withItem.nodes)
         )
     ]);
 }
 
 /**
- * Serialize a location tuple.
+ * transform a single Location to Babel AST.
  *
  * @param loc Location tuple [line, column]
- * @returns AST array expression
+ * @returns a Babel-AST location array.
  */
-function serializeLocation(loc: [number, number]): t.ArrayExpression {
+function target_location_toBabelAST(loc: [number, number]): t.ArrayExpression {
     return t.arrayExpression([
         t.numericLiteral(loc[0]),
         t.numericLiteral(loc[1])
@@ -307,19 +337,19 @@ function serializeLocation(loc: [number, number]): t.ArrayExpression {
 }
 
 /**
- * Serialize expression nodes.
+ * transform the full set of Expression Nodes (ExprNodes) to Babel AST.
  *
- * @param nodes Expression nodes
- * @returns AST object expression
+ * @param nodes set of Expression Nodes
+ * @returns Babel-AST (javascript) representation of ExprNodes.
  */
-function serializeNodes(nodes: Record<number, any>): t.ObjectExpression {
+function target_expr_nodes_toBabelAST(nodes: Record<number, any>): t.ObjectExpression {
     const properties: t.ObjectProperty[] = [];
 
     for (const [id, node] of Object.entries(nodes)) {
         properties.push(
             t.objectProperty(
                 t.numericLiteral(parseInt(id, 10)),
-                serializeNode(node)
+                target_expr_node_toBabelAST(node)
             )
         );
     }
@@ -328,12 +358,12 @@ function serializeNodes(nodes: Record<number, any>): t.ObjectExpression {
 }
 
 /**
- * Serialize an expression node.
+ * transform a single Expression Node to Babel AST.
  *
  * @param node Expression node
  * @returns AST object expression
  */
-function serializeNode(node: any): t.ObjectExpression {
+function target_expr_node_toBabelAST(node: any): t.ObjectExpression {
     const properties: t.ObjectProperty[] = [];
 
     // Code

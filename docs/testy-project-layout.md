@@ -47,33 +47,33 @@ packages/core/
 ```
 
 ### Key Components:
-- `SourceChain` interface - Chain parsing output
+- `VerifyAST` interface - DSL parsing output
 - `ExprNode`/`ExprNodes` types - Expression node structure
-- `VerifyExpression` interface - Final verification structure
+- `VerifyTarget` interface - Final verification structure
 - `createVerify` factory function - Creates verification instances
 - `_testy_verify` function - Runtime verification
 
 ## Babel Plugin Package
 
-The babel plugin package handles transformation of verification chains:
+The babel plugin package handles transformation of verification DSL:
 
 ```
 packages/babel-plugin/
 ├── src/
 │   ├── index.ts              # Plugin entry point
-│   ├── chain-parser.ts       # AST to SourceChain parsing
+│   ├── dsl-parser.ts         # DSL to VerifyAST parsing
 │   ├── expr-generator.ts     # Expression node generation
-│   ├── verify-builder.ts     # VerifyExpression assembly
+│   ├── target-builder.ts     # VerifyTarget assembly
 │   └── utils/
-│       ├── ast.ts           # AST utilities
+│       ├── dsl.ts           # DSL utilities
 │       └── evaluator.ts     # Evaluator generation
 ```
 
 ### Key Components:
-- Chain parser (`parseVerifyChain`) - AST to SourceChain conversion
-- Expression generator (`generateExpressionNodes`) - Expression to nodes conversion
-- Verify builder (`generateVerifyExpression`) - Final structure assembly
-- Babel plugin visitor - Chain identification and replacement
+- VerifyDLS parser (`parseVerifyDSL`) - DSL to VerifyAST conversion
+- Expression generator (`buildExpressionNodes`) - Expression to nodes conversion
+- Verify builder (`buildVerifyTarget`) - Final structure assembly
+- Babel plugin visitor - DSL identification and replacement
 
 ## Testing Infrastructure
 
@@ -82,9 +82,9 @@ The test packages provide comprehensive testing:
 ```
 packages/babel-plugin-test/
 ├── src/
-│   ├── chain-parser/        # Phase 1: SourceChain parsing tests
+│   ├── dsl-parser/        # Phase 1: VerifyAST parsing tests
 │   ├── expr-generator/      # Phase 2: Expression node generation tests
-│   ├── verify-builder/      # Phase 3: VerifyExpression assembly tests
+│   ├── verify-builder/      # Phase 3: VerifyTarget assembly tests
 │   ├── runtime/             # Phase 4: Runtime verification tests
 │   ├── test-runner.ts       # Test execution framework
 │   └── fixtures/            # Test cases
@@ -95,7 +95,6 @@ packages/babel-plugin-test/
 packages/test-utils/
 ├── src/
 │   ├── index.ts         # Testing utilities
-│   ├── ast-utils.ts     # AST testing helpers
 │   └── expr-utils.ts    # Expression testing helpers
 ```
 
@@ -118,13 +117,13 @@ Project documentation is organized by topic:
 ```
 docs/
 ├── testy-transformation-architecture.md  # Overall architecture
-├── testy-source-chain-parser.md         # Chain parsing process
+├── testy-verify-dsl-parser.md         # DSL parsing process
 ├── testy-expression-node-generator.md   # Node generation process
 ├── testy-verify-expression-builder.md   # Final assembly process
-├── testy-verify-expr-schema.md          # Core schema definitions
+├── testy-target-schema.md          # Core schema definitions
 ├── testy-verify-expr-schema-examples.md # Schema examples
-├── testy-runtime-verification.md        # Runtime verification details
-├── testy-client-api.md                  # Factory function and chain API
+├── testy-target-verification.md        # Runtime verification details
+├── testy-client-api.md                  # Factory function and verify API
 ├── testy-testing-strategy.md            # Testing approach
 ├── testy-development-plan.md            # Implementation plan
 └── testy-project-layout.md              # Project structure
@@ -167,20 +166,20 @@ Key configuration files:
 
 1. **Factory Function and Client API** (`packages/core/src/index.ts`)
    - Implements `createVerify` factory function
-   - Defines verification chain methods
+   - Defines verification DSL methods
    - Provides configuration options
 
-2. **Chain Parsing Layer** (`packages/babel-plugin/src/chain-parser.ts`)
+2. **DSL Parsing Layer** (`packages/babel-plugin/src/dsl-parser.ts`)
    - Traverses Babel AST
-   - Extracts chain information
-   - Produces SourceChain structure
+   - Extracts VerifyDSL information
+   - Produces VerifyAST structure
 
 3. **Expression Generation Layer** (`packages/babel-plugin/src/expr-generator.ts`)
    - Parses expressions into nodes
    - Establishes parent relationships
    - Generates evaluator functions
 
-4. **Verify Expression Assembly** (`packages/babel-plugin/src/verify-builder.ts`)
+4. **Verify Target Assembly** (`packages/babel-plugin/src/target-builder.ts`)
    - Validates inputs
    - Combines components
    - Produces final structure
@@ -216,9 +215,9 @@ These settings ensure:
 
 Tests are organized by transformation phase:
 
-1. **Chain Parsing Tests**
-   - AST traversal
-   - Chain extraction
+1. **DSL Parsing Tests**
+   - Parse DSL (from Babel AST)
+   - VerifyAST extraction
    - Error handling
 
 2. **Expression Generation Tests**

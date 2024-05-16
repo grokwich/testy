@@ -7,20 +7,20 @@
 
 import { describe, it, expect } from 'vitest';
 import {
-    SourceChain,
+    VerifyAST,
     ExprNode,
     ExprNodes,
-    VerifyExpression,
+    VerifyTarget,
     VerifyConfig,
-    VerifyChain,
+    VerifyDSL,
     VerificationError
 } from './types.js';
 import { createVerify } from './index.js';
 
 describe('L1: Core Types and Structures', () => {
-    describe('SourceChain', () => {
-        it('should create a valid SourceChain with required properties', () => {
-            const chain: SourceChain = {
+    describe('VerifyAST', () => {
+        it('should create a valid VerifyAST with required properties', () => {
+            const verifyAST: VerifyAST = {
                 verify: {
                     expression: 'x > 5',
                     loc: [1, 10]
@@ -28,14 +28,14 @@ describe('L1: Core Types and Structures', () => {
                 with: []
             };
 
-            expect(chain).toBeDefined();
-            expect(chain.verify.expression).toBe('x > 5');
-            expect(chain.verify.loc).toEqual([1, 10]);
-            expect(chain.with).toBeInstanceOf(Array);
+            expect(verifyAST).toBeDefined();
+            expect(verifyAST.verify.expression).toBe('x > 5');
+            expect(verifyAST.verify.loc).toEqual([1, 10]);
+            expect(verifyAST.with).toBeInstanceOf(Array);
         });
 
         it('should support optional message property', () => {
-            const chain: SourceChain = {
+            const verifyAST: VerifyAST = {
                 verify: {
                     expression: 'x > 5',
                     loc: [1, 10]
@@ -47,12 +47,12 @@ describe('L1: Core Types and Structures', () => {
                 with: []
             };
 
-            expect(chain.msg).toBeDefined();
-            expect(chain.msg?.template).toBe('Value must be greater than 5');
+            expect(verifyAST.msg).toBeDefined();
+            expect(verifyAST.msg?.template).toBe('Value must be greater than 5');
         });
 
         it('should support with expressions', () => {
-            const chain: SourceChain = {
+            const verifyAST: VerifyAST = {
                 verify: {
                     expression: 'x > 5',
                     loc: [1, 10]
@@ -66,13 +66,13 @@ describe('L1: Core Types and Structures', () => {
                 ]
             };
 
-            expect(chain.with.length).toBe(1);
-            expect(chain.with[0].name).toBe('x');
-            expect(chain.with[0].expression).toBe('userData.value');
+            expect(verifyAST.with.length).toBe(1);
+            expect(verifyAST.with[0].name).toBe('x');
+            expect(verifyAST.with[0].expression).toBe('userData.value');
         });
 
         it('should support throws property', () => {
-            const chain: SourceChain = {
+            const verifyAST: VerifyAST = {
                 verify: {
                     expression: 'validateEmail(email)',
                     loc: [1, 10]
@@ -84,8 +84,8 @@ describe('L1: Core Types and Structures', () => {
                 with: []
             };
 
-            expect(chain.throws).toBeDefined();
-            expect(chain.throws?.errorType).toBe('ValidationError');
+            expect(verifyAST.throws).toBeDefined();
+            expect(verifyAST.throws?.errorType).toBe('ValidationError');
         });
     });
 
@@ -133,8 +133,8 @@ describe('L1: Core Types and Structures', () => {
         });
     });
 
-    describe('VerifyExpression', () => {
-        it('should create a valid VerifyExpression', () => {
+    describe('VerifyTarget', () => {
+        it('should create a valid VerifyTarget', () => {
             const nodes: ExprNodes = {
                 1: {
                     code: 'x > 5',
@@ -143,7 +143,7 @@ describe('L1: Core Types and Structures', () => {
                 }
             };
 
-            const expr: VerifyExpression = {
+            const expr: VerifyTarget = {
                 verify: {
                     code: 'x > 5',
                     loc: [1, 10],
@@ -174,7 +174,7 @@ describe('L1: Core Types and Structures', () => {
                 }
             };
 
-            const expr: VerifyExpression = {
+            const expr: VerifyTarget = {
                 verify: {
                     code: 'x > 5',
                     loc: [1, 10],
@@ -218,25 +218,25 @@ describe('L1: Core Types and Structures', () => {
             expect(verify.config.enabled).toBe(true);
         });
 
-        it('should create a verification chain', () => {
+        it('should create a verification DSL', () => {
             const verify = createVerify({
                 name: 'testVerify',
                 enabled: true
             });
 
-            const chain = verify(true);
+            const dsl = verify(true);
 
-            expect(chain).toBeDefined();
-            expect(typeof chain.msg).toBe('function');
-            expect(typeof chain.with).toBe('function');
-            expect(typeof chain.throws).toBe('function');
+            expect(dsl).toBeDefined();
+            expect(typeof dsl.msg).toBe('function');
+            expect(typeof dsl.with).toBe('function');
+            expect(typeof dsl.throws).toBe('function');
 
-            // Test chaining
-            const fullChain = verify(true)
+            // Test call-chaing
+            const fullDSL = verify(true)
                 .msg('Test message')
                 .with('x', 10);
 
-            expect(fullChain).toBeDefined();
+            expect(fullDSL).toBeDefined();
         });
     });
 

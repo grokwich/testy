@@ -13,13 +13,13 @@ import traverse from '@babel/traverse';
 import * as t from '@babel/types';
 import {
     VerificationError,
-    VerifyExpression,
+    VerifyTarget,
     _testy_verify
 } from '@cmdr-dev/testy-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { parseVerifyChain } from '../../babel-plugin/src/chain-parser.js';
-import { generateExpressionNodes } from '../../babel-plugin/src/expr-generator.js';
-import { generateVerifyExpression } from '../../babel-plugin/src/verify-builder.js';
+import { parseVerifyDSL } from '../../babel-plugin/src/dsl-parser.js';
+import { buildExpressionNodes } from '../../babel-plugin/src/expr-generator.js';
+import { buildVerifyTarget } from '../../babel-plugin/src/target-builder.js';
 import { getTestLogger } from '../../test-utils/src/index.js';
 import { LogLevel } from '../../shared/src/index.js';
 
@@ -29,8 +29,8 @@ const testLogger = getTestLogger('runtime-test');
 // Add type declaration to make traverseLib callable
 type TraverseFn = (ast: any, visitors: any) => void;
 
-// Reuse the helper functions from verify-builder.test.ts
-function parseCode(code: string): t.CallExpression {
+// Reuse the helper functions from target-builder.test.ts
+function parseSourceCode(code: string): t.CallExpression {
     const ast = parse(code, {
         sourceType: 'module',
         plugins: ['typescript'],
@@ -56,7 +56,7 @@ function parseCode(code: string): t.CallExpression {
 }
 
 function createMockPath(node: t.Node): any {
-    // Basic mock of NodePath properties used by the chain parser
+    // Basic mock of NodePath properties used by the VerifyDLS parser
     const mockPath: any = {
         node,
         isCallExpression: () => node.type === 'CallExpression',
@@ -98,32 +98,32 @@ function createMockPath(node: t.Node): any {
     return mockPath;
 }
 
-function processCode(code: string): VerifyExpression | null {
+function processCode(code: string): VerifyTarget | null {
     try {
-        // Parse code into AST
-        const callExpr = parseCode(code);
+        // Parse code into Babel-AST
+        const callExpr = parseSourceCode(code);
 
         // Create mock NodePath
         const mockPath = createMockPath(callExpr);
 
-        // Parse verify chain
-        const chain = parseVerifyChain(mockPath);
+        // Parse verify DSL
+        const verifyAST = parseVerifyDSL(mockPath);
 
-        if (!chain) {
-            throw new Error('Failed to parse verify chain');
+        if (!verifyAST) {
+            throw new Error('Failed to parse verify DSL');
         }
 
         // Generate expression nodes for the main verification expression
-        const { nodes: verifyNodes } = generateExpressionNodes(chain.verify.expression);
+        const { nodes: verifyNodes } = buildExpressionNodes(verifyAST.verify.expression);
 
         // Generate expression nodes for with expressions
-        const withNodes = chain.with.map(w => {
-            const { nodes } = generateExpressionNodes(w.expression);
+        const withNodes = verifyAST.with.map(w => {
+            const { nodes } = buildExpressionNodes(w.expression);
             return nodes;
         });
 
         // Generate verify expression with all nodes
-        return generateVerifyExpression(chain, verifyNodes, withNodes, true);
+        return buildVerifyTarget(verifyAST, verifyNodes, withNodes, true);
     } catch (error) {
         testLogger.error('Error processing code:', { error });
         return null;
@@ -244,7 +244,7 @@ describe('L5: Runtime Verification', () => {
             } catch (err: unknown) {
                 const error = err as VerificationError;
                 expect(error).toBeInstanceOf(VerificationError);
-                expect(error.verifyExpr).toBe(expr);
+                expect(error.verifyTarget).toBe(expr);
                 expect(error.context).toEqual({ x: 3 });
                 expect(error.result).toBe(false);
             }

@@ -1,5 +1,5 @@
 /**
- * Simple test cases for the testy verification chains.
+ * Simple test cases for the testy verification DSL.
  * This file is used by the integration test to check the Babel plugin.
  */
 

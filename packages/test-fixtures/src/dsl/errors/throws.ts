@@ -1,7 +1,7 @@
 /**
- * Verification chains with throws
+ * VerifyDSL's with throws
  *
- * These fixtures demonstrate chains with expected errors.
+ * These fixtures demonstrate call-chains with expected errors.
  */
 
 import { createVerify } from '@cmdr-dev/testy-core';
@@ -45,7 +45,7 @@ export const expectSpecificError = () => {
 };
 
 /**
- * Sample verification chains with throws for use in tests.
+ * Sample verification DSL with throws for use in tests.
  */
 export const throwsChains = {
     basic: {

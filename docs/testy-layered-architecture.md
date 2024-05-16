@@ -2,7 +2,7 @@
 
 ## Overview
 
-Testy implements a verification chain system using a layered transformation approach. The system transforms code like `verify(x > 5).msg("Error message")` into optimized runtime verification functions that maintain detailed error reporting and contextual information.
+Testy implements a verification DSL system using a layered transformation approach. The system transforms code like `verify(x > 5).msg("Error message")` into optimized runtime verification functions that maintain detailed error reporting and contextual information.
 
 This document outlines the layered architecture, the responsibilities of each layer, and how they interact to provide the complete verification system.
 
@@ -13,7 +13,7 @@ Testy's architecture is divided into distinct layers, each with specific respons
 ```mermaid
 flowchart TD
     A[Source Code\nverify(x > 5).msg("Error")] --> B[Layer 1: Core Types]
-    B --> C[Layer 2: Chain Parsing]
+    B --> C[Layer 2: DSL Parsing]
     C --> D[Layer 3: Expression Generation]
     D --> E[Layer 4: Verify Builder]
     E --> F[Layer 5: Runtime Verification]
@@ -26,7 +26,7 @@ flowchart TD
 **Purpose**: Define the fundamental types and utilities used throughout the system.
 
 **Key Components**:
-- Type definitions (`SourceChain`, `ExprNode`, `VerifyExpression`)
+- Type definitions (`VerifyAST`, `ExprNode`, `VerifyTarget`)
 - Utility functions
 - Factory methods
 
@@ -35,42 +35,44 @@ flowchart TD
 - `@cmdr-dev/testy-shared`
 
 **Documentation**:
-- [Core Schema Definitions](./testy-verify-expr-schema.md)
+- [Core Schema Definitions](./testy-target-schema.md)
 - [Schema Examples](./testy-verify-expr-schema-examples.md)
 
 **Test Coverage**:
 - `L1-types.test.ts`: Type validations
 - `L1-utils.test.ts`: Utility functions
 
-### Layer 2: Chain Parsing
+### Layer 2: DSL Parsing
 
-**Purpose**: Transform Babel AST of verification chains into `SourceChain` structures.
+**Purpose**: Transform Babel AST of verification DSL into `VerifyAST` structures.
 
-**Input**: Babel AST of verify chain (`verify(x > 5).msg("Error")`)  
-**Output**: `SourceChain` object with expression details
+**Input**: Babel AST of verify DSL (`verify(x > 5).msg("Error")`)  
+**Output**: `VerifyAST` object with expression details
 
 **Key Components**:
-- Chain parser (`parseVerifyChain`)
-- AST traversal utilities
+- VerifyDLS parser (`parseVerifyDSL`)
+- Babel AST traversal utilities
 
 **Packages**:
-- `@cmdr-dev/testy-babel-plugin` (`chain-parser.ts`)
+- `@cmdr-dev/testy-babel-plugin` (`dsl-parser.ts`)
 
 **Documentation**:
-- [Chain Parsing Process](./testy-source-chain-parser.md)
+- [DSL Parsing Process](./testy-verify-dsl-parser.md)
 
 **Test Coverage**:
-- `L2-chain-parser.test.ts`: Chain parsing
+- `L2-dsl-parser.test.ts`: DSL parsing
 
 ### Layer 3: Expression Generation
 
-**Purpose**: Convert parsed chains into expression nodes with parent-child relationships.
+**Purpose**: 
+Build expression nodes from VerifyAST verify()/with() source expressions.
+A set of Expression Nodes are built for the verify() expression and each of the with() expressions.
 
-**Input**: `SourceChain` object  
-**Output**: Expression nodes with parent references
+**Input**: `VerifyAST` object  
+**Output**: Expression nodes with parent references.
 
 **Key Components**:
-- Expression generator (`generateExpressionNodes`)
+- Expression generator (`buildExpressionNodes`)
 - Parent-child relationship establishment
 - Evaluator function generation
 
@@ -83,20 +85,20 @@ flowchart TD
 **Test Coverage**:
 - `L3-expr-gen.test.ts`: Expression generation
 
-### Layer 4: Verify Expression Builder
+### Layer 4: Verify Target Builder
 
 **Purpose**: Assemble the complete verification expression structure.
 
-**Input**: `SourceChain` and expression nodes  
-**Output**: Complete `VerifyExpression` with nodes, context, and metadata
+**Input**: `VerifyAST` and expression nodes  
+**Output**: Complete `VerifyTarget` with nodes, context, and metadata
 
 **Key Components**:
-- Verify builder (`generateVerifyExpression`)
+- Verify builder (`buildVerifyTarget`)
 - Source location tracking
 - Error type handling
 
 **Packages**:
-- `@cmdr-dev/testy-babel-plugin` (`verify-builder.ts`)
+- `@cmdr-dev/testy-babel-plugin` (`target-builder.ts`)
 
 **Documentation**:
 - [Verification Expression Building](./testy-verify-expression-builder.md)
@@ -108,7 +110,7 @@ flowchart TD
 
 **Purpose**: Evaluate verification expressions at runtime.
 
-**Input**: `VerifyExpression` object  
+**Input**: `VerifyTarget` object  
 **Output**: Boolean result or thrown error
 
 **Key Components**:
@@ -121,7 +123,7 @@ flowchart TD
 - `@cmdr-dev/testy-core` (`verify.ts`)
 
 **Documentation**:
-- [Runtime Verification](./testy-runtime-verification.md)
+- [Runtime Verification](./testy-target-verification.md)
 
 **Test Coverage**:
 - `L5-runtime.test.ts`: Runtime verification
@@ -130,7 +132,7 @@ flowchart TD
 
 **Purpose**: Full end-to-end integration of the transformation pipeline.
 
-**Input**: Source code with verification chains  
+**Input**: Source code with verification DSL  
 **Output**: Transformed code with verification calls
 
 **Key Components**:
@@ -157,7 +159,7 @@ Here's an example of how a verification expression transforms through the layers
    verify(x > 5).msg("Value #{x} must be greater than 5").with("x", x);
    ```
 
-2. **After Layer 2 (Chain Parsing)**:
+2. **After Layer 2 (DSL Parsing)**:
    ```js
    {
      verify: { expression: "x > 5", loc: [1, 10] },
@@ -169,7 +171,7 @@ Here's an example of how a verification expression transforms through the layers
 3. **After Layer 3 (Expression Generation)**:
    ```js
    {
-     // SourceChain from Layer 2
+     // VerifyAST from Layer 2
      // Added expression nodes with parent-child relationships
      nodes: {
        1: { code: "x > 5", parent: null, ... },
@@ -243,8 +245,8 @@ Each layer must be tested independently to ensure correct behavior before integr
    - Verify factory methods
 
 2. **Layer 2 Tests**
-   - Test AST to SourceChain conversion
-   - Verify chain parsing with different configurations
+   - Test DSL to VerifyAST conversion
+   - Verify DSL parsing with different configurations
    - Test error handling during parsing
 
 3. **Layer 3 Tests**
@@ -253,7 +255,7 @@ Each layer must be tested independently to ensure correct behavior before integr
    - Validate evaluator function creation
 
 4. **Layer 4 Tests** 
-   - Test complete VerifyExpression assembly
+   - Test complete VerifyTarget assembly
    - Verify location tracking
    - Test error type handling
 
@@ -275,7 +277,7 @@ Each layer depends on the outputs of previous layers, creating a clear dependenc
 | Layer | Inputs From | Outputs To |
 |-------|-------------|------------|
 | Layer 1: Core Types | None | All layers |
-| Layer 2: Chain Parsing | Layer 1 | Layer 3, 4 |
+| Layer 2: DSL Parsing | Layer 1 | Layer 3, 4 |
 | Layer 3: Expression Generation | Layer 1, 2 | Layer 4 |
 | Layer 4: Verify Builder | Layer 1, 2, 3 | Layer 5, 6 |
 | Layer 5: Runtime | Layer 1, 4 | None |
@@ -302,9 +304,9 @@ The layered architecture enables clean extension points at each layer:
    - More utility functions
 
 2. **Layer 2 Extensions**
-   - Support for more complex chain methods
-   - Extended AST parsing capabilities
-   - Custom chain patterns
+   - Support for more complex DSL methods
+   - Extended DSL parsing capabilities
+   - Custom call-chain patterns
 
 3. **Layer 3 Extensions**
    - Advanced expression optimizations

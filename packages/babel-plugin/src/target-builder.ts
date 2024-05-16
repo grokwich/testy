@@ -1,11 +1,11 @@
 /**
- * VerifyExpression builder for Testy verification system.
+ * VerifyTarget builder for Testy verification system.
  *
- * This module is responsible for assembling SourceChain and expression
- * nodes into the final VerifyExpression structure.
+ * This module is responsible for assembling VerifyAST and expression
+ * nodes into the final VerifyTarget structure.
  */
 
-import { SourceChain } from './chain-parser.js';
+import { VerifyAST } from './dsl-parser.js';
 import { ExprNodes, ExprNode, TestyError, UserError, InternalError } from './expr-generator.js';
 
 // Re-export error types for tests
@@ -22,8 +22,8 @@ class VerifyBuilderError extends TestyError {
     }
 }
 
-// Define VerifyExpression locally to avoid import issues
-export interface VerifyExpression {
+// Define VerifyTarget locally to avoid import issues
+export interface VerifyTarget {
     verify: {
         code: string;
         loc: [number, number];
@@ -53,46 +53,46 @@ const logger = getLogger('babel-plugin:verify-builder');
 
 
 /**
- * Generate a VerifyExpression from a SourceChain and expression nodes.
+ * Generate a VerifyTarget from a VerifyAST and expression nodes.
  *
- * @param sourceChain SourceChain from chain parser
+ * @param VerifyAST VerifyAST from VerifyDLS parser
  * @param verifyExprNodes Expression nodes for verify expression
  * @param withExprNodes Expression nodes for with expressions
  * @param suppressErrors Whether to suppress errors or throw them (default: false)
- * @returns Final VerifyExpression structure
+ * @returns Final VerifyTarget structure
  */
-export function generateVerifyExpression(
-    sourceChain: SourceChain,
+export function buildVerifyTarget(
+    VerifyAST: VerifyAST,
     verifyExprNodes: ExprNodes,
     withExprNodes: ExprNodes[],
     suppressErrors: boolean = false
-): VerifyExpression {
+): VerifyTarget {
     try {
-        logger.debug('Generating VerifyExpression');
+        logger.debug('Generating VerifyTarget');
         // Validate inputs
-        validateInputs(sourceChain, verifyExprNodes, withExprNodes);
+        validateInputs(VerifyAST, verifyExprNodes, withExprNodes);
 
-        // Build verify expression
-        const verifyExpr: VerifyExpression = {
+        // Build verify target
+        const verifyTarget: VerifyTarget = {
             verify: {
-                code: sourceChain.verify.expression,
-                loc: sourceChain.verify.loc,
+                code: VerifyAST.verify.expression,
+                loc: VerifyAST.verify.loc,
                 nodes: verifyExprNodes
             },
             with: []
         };
 
         // Add message if present
-        if (sourceChain.msg) {
-            verifyExpr.msg = {
-                template: sourceChain.msg.template,
-                loc: sourceChain.msg.loc
+        if (VerifyAST.msg) {
+            verifyTarget.msg = {
+                template: VerifyAST.msg.template,
+                loc: VerifyAST.msg.loc
             };
         }
 
         // Add with expressions
-        sourceChain.with.forEach((withItem, index) => {
-            verifyExpr.with.push({
+        VerifyAST.with.forEach((withItem, index) => {
+            verifyTarget.with.push({
                 name: withItem.name,
                 code: withItem.expression,
                 loc: withItem.loc,
@@ -101,48 +101,48 @@ export function generateVerifyExpression(
         });
 
         // Add throws if present
-        if (sourceChain.throws) {
-            verifyExpr.throws = {
-                errorType: sourceChain.throws.errorType,
-                loc: sourceChain.throws.loc
+        if (VerifyAST.throws) {
+            verifyTarget.throws = {
+                errorType: VerifyAST.throws.errorType,
+                loc: VerifyAST.throws.loc
             };
         }
 
         // Add enabled flag if present
-        if (sourceChain.enabled !== undefined) {
-            verifyExpr.enabled = sourceChain.enabled;
+        if (VerifyAST.enabled !== undefined) {
+            verifyTarget.enabled = VerifyAST.enabled;
         }
 
         // Final validation of the complete structure
-        validateFinalStructure(verifyExpr);
+        validateFinalStructure(verifyTarget);
 
-        logger.debug('VerifyExpression generated successfully');
-        return verifyExpr;
+        logger.debug('VerifyTarget generated successfully');
+        return verifyTarget;
     } catch (err: unknown) {
         // Handle builder errors based on type and configuration
-        return handleBuilderError(err, sourceChain, suppressErrors);
+        return handleBuilderError(err, VerifyAST, suppressErrors);
     }
 }
 
 /**
  * Validate inputs to the builder.
  *
- * @param sourceChain SourceChain to validate
+ * @param VerifyAST VerifyAST to validate
  * @param verifyExprNodes Verify expression nodes
  * @param withExprNodes With expression nodes
  * @throws Error if inputs are invalid
  */
 function validateInputs(
-    sourceChain: SourceChain,
+    VerifyAST: VerifyAST,
     verifyExprNodes: ExprNodes,
     withExprNodes: ExprNodes[]
 ): void {
-    // Verify expression is required
-    if (!sourceChain.verify || !sourceChain.verify.expression) {
+    // Verify AST is required
+    if (!VerifyAST.verify || !VerifyAST.verify.expression) {
         throw new UserError({
             code: 'MISSING_VERIFICATION_EXPRESSION',
             message: 'Missing verification expression',
-            details: { sourceChain }
+            details: { VerifyAST }
         });
     }
 
@@ -152,21 +152,21 @@ function validateInputs(
             code: 'MISSING_VERIFY_NODES',
             message: 'Missing verify expression nodes',
             details: {
-                sourceChain,
+                VerifyAST,
                 verifyExprNodes
             }
         });
     }
 
     // With expression nodes must match with expressions
-    if (sourceChain.with.length !== withExprNodes.length) {
+    if (VerifyAST.with.length !== withExprNodes.length) {
         throw new InternalError({
             code: 'WITH_NODES_MISMATCH',
             message: 'With expression nodes count mismatch',
             details: {
-                sourceWithCount: sourceChain.with.length,
+                sourceWithCount: VerifyAST.with.length,
                 nodesWithCount: withExprNodes.length,
-                sourceChain,
+                VerifyAST,
                 withExprNodes
             }
         });
@@ -174,18 +174,18 @@ function validateInputs(
 }
 
 /**
- * Validate the final VerifyExpression structure.
+ * Validate the final VerifyTarget structure.
  *
- * @param verifyExpr VerifyExpression to validate
+ * @param verifyTarget VerifyTarget to validate
  * @throws Error if structure is invalid
  */
-function validateFinalStructure(verifyExpr: VerifyExpression): void {
+function validateFinalStructure(verifyTarget: VerifyTarget): void {
     // Template variables must match with expression names
-    if (verifyExpr.msg) {
-        const templateVars = extractTemplateVariables(verifyExpr.msg.template);
+    if (verifyTarget.msg) {
+        const templateVars = extractTemplateVariables(verifyTarget.msg.template);
 
         for (const variable of templateVars) {
-            const found = verifyExpr.with.some(w => w.name === variable);
+            const found = verifyTarget.with.some(w => w.name === variable);
 
             if (!found) {
                 throw new UserError({
@@ -193,8 +193,8 @@ function validateFinalStructure(verifyExpr: VerifyExpression): void {
                     message: `Message template variable not found: ${variable}`,
                     details: {
                         variable,
-                        template: verifyExpr.msg.template,
-                        withVariables: verifyExpr.with.map(w => w.name)
+                        template: verifyTarget.msg.template,
+                        withVariables: verifyTarget.with.map(w => w.name)
                     }
                 });
             }
@@ -202,10 +202,10 @@ function validateFinalStructure(verifyExpr: VerifyExpression): void {
     }
 
     // All nodes must have evaluators
-    validateAllNodesHaveEvaluators(verifyExpr);
+    validateAllNodesHaveEvaluators(verifyTarget);
 
     // Check for invalid structure and cycles
-    validateExpressionStructure(verifyExpr);
+    validateExpressionStructure(verifyTarget);
 }
 
 /**
@@ -232,12 +232,12 @@ function extractTemplateVariables(template: string): string[] {
 /**
  * Validate all nodes have evaluator functions.
  *
- * @param verifyExpr VerifyExpression to validate
+ * @param verifyTarget VerifyTarget to validate
  * @throws Error if any node is missing an evaluator
  */
-function validateAllNodesHaveEvaluators(verifyExpr: VerifyExpression): void {
+function validateAllNodesHaveEvaluators(verifyTarget: VerifyTarget): void {
     // Check verify expression nodes
-    Object.entries(verifyExpr.verify.nodes).forEach(([id, node]) => {
+    Object.entries(verifyTarget.verify.nodes).forEach(([id, node]) => {
         if (!node.eval) {
             throw new InternalError({
                 code: 'MISSING_EVALUATOR',
@@ -248,7 +248,7 @@ function validateAllNodesHaveEvaluators(verifyExpr: VerifyExpression): void {
     });
 
     // Check with expression nodes
-    verifyExpr.with.forEach(withExpr => {
+    verifyTarget.with.forEach(withExpr => {
         Object.entries(withExpr.nodes).forEach(([id, node]) => {
             if (!node.eval) {
                 throw new InternalError({
@@ -268,54 +268,55 @@ function validateAllNodesHaveEvaluators(verifyExpr: VerifyExpression): void {
 /**
  * Validate node structure and with() references
  *
- * @param verifyExpr VerifyExpression to validate
+ * @param verifyTarget VerifyTarget to validate
  * @throws Error if structure is invalid
  */
-function validateExpressionStructure(verifyExpr: VerifyExpression): void {
+function validateExpressionStructure(verifyTarget: VerifyTarget): void {
     // Validate verify expression has a root node
-    const verifyRootNode = findRootNode(verifyExpr.verify.nodes);
+    const verifyExpr = verifyTarget.verify
+    const verifyRootNode = findRootNode(verifyExpr.nodes);
     if (!verifyRootNode) {
         throw new InternalError({
             code: 'MISSING_VERIFY_ROOT',
-            message: 'Verify expression missing root node',
-            details: { verifyExpr }
+            message: 'Verify expression missing',
+            details: { verifyTarget }
         });
     }
 
     // Validate each with() expression has a root node
-    verifyExpr.with.forEach(withExpr => {
+    verifyTarget.with.forEach(withExpr => {
         const withRootNode = findRootNode(withExpr.nodes);
         if (!withRootNode) {
             throw new InternalError({
                 code: 'MISSING_WITH_ROOT',
-                message: `With expression ${withExpr.name} missing root node`,
-                details: { withExpr }
+                message: `With expression ${withExpr.name} missing`,
+                details: { verifyTarget }
             });
         }
     });
 
     // Validate with() reference ordering
-    validateWithReferences(verifyExpr);
+    validateWithReferences(verifyTarget);
 }
 
 /**
  * Validate that with() expressions only reference previous with() expressions
  * This enforces a topological ordering which inherently prevents cycles
  *
- * @param verifyExpr VerifyExpression to validate
+ * @param verifyTarget VerifyTarget to validate
  * @throws UserError if a with() references a later with()
  */
-function validateWithReferences(verifyExpr: VerifyExpression): void {
+function validateWithReferences(verifyTarget: VerifyTarget): void {
     // Build map of with() variable names to their position
     const withPositions = new Map<string, number>();
-    verifyExpr.with.forEach((w, idx) => {
+    verifyTarget.with.forEach((w, idx) => {
         withPositions.set(w.name, idx);
     });
 
     // For each with expression, find all references to other with variables
     // and validate they only reference previous with() expressions
-    for (let i = 0; i < verifyExpr.with.length; i++) {
-        const withExpr = verifyExpr.with[i];
+    for (let i = 0; i < verifyTarget.with.length; i++) {
+        const withExpr = verifyTarget.with[i];
         const withCode = withExpr.code;
 
         // Check for references to other with variables in the code
@@ -325,7 +326,7 @@ function validateWithReferences(verifyExpr: VerifyExpression): void {
 
             // Check if this with() refers to the other with() variable
             // This is a simple check looking for the variable name in the code
-            // A more advanced implementation would use AST parsing to find all references
+            // Implements the constraint that a with() variable _must_ only reference previous with() variables.
             if (withCode.includes(otherWithName) && otherWithPos >= i) {
                 throw new UserError({
                     code: 'INVALID_WITH_REFERENCE',
@@ -346,16 +347,16 @@ function validateWithReferences(verifyExpr: VerifyExpression): void {
  * Handle errors during building.
  *
  * @param error Error that occurred
- * @param sourceChain Source chain being processed
+ * @param VerifyAST AST being processed
  * @param suppressErrors Whether to suppress errors
  * @returns Placeholder expression if errors are suppressed
  * @throws Original error if not suppressed
  */
 function handleBuilderError(
     error: unknown,
-    sourceChain: SourceChain,
+    VerifyAST: VerifyAST,
     suppressErrors: boolean
-): VerifyExpression {
+): VerifyTarget {
     if (!suppressErrors) {
         // Rethrow the error if we're not suppressing
         if (error instanceof TestyError) {
@@ -366,9 +367,9 @@ function handleBuilderError(
         const wrappedError = error instanceof Error ? error : new Error(String(error));
         throw new InternalError({
             code: 'BUILDER_FAILED',
-            message: `Failed to generate VerifyExpression: ${wrappedError.message}`,
+            message: `Failed to generate VerifyTarget: ${wrappedError.message}`,
             details: {
-                sourceChain,
+                VerifyAST,
                 originalError: wrappedError
             }
         });
@@ -389,7 +390,7 @@ function handleBuilderError(
                 message: 'An unexpected error occurred during expression building',
                 details: {
                     originalError: error,
-                    sourceChain
+                    VerifyAST
                 }
             });
 
@@ -408,9 +409,9 @@ function handleBuilderError(
 /**
  * Create a placeholder expression that will pass verification.
  *
- * @returns Simple VerifyExpression that always returns true
+ * @returns Simple VerifyTarget that always returns true
  */
-function createPlaceholderExpression(): VerifyExpression {
+function createPlaceholderExpression(): VerifyTarget {
     // Create a minimal expression that will pass verification
     return {
         verify: {

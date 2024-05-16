@@ -3,9 +3,9 @@
  */
 
 /**
- * Source chain structure produced by parsing verify() chains.
+ * Javascript source containing the VerifyDSL, when parsed, produces a VerifyAST.
  */
-export interface SourceChain {
+export interface VerifyAST {
     /**
      * Main verification expression.
      */
@@ -108,7 +108,7 @@ export type ExprNodes = Record<number, ExprNode>;
 /**
  * Complete verification expression structure.
  */
-export interface VerifyExpression {
+export interface VerifyTarget {
     /**
      * Main verification expression.
      */
@@ -191,30 +191,30 @@ export interface VerifyExpression {
 }
 
 /**
- * Chain method interface for verify() chains.
+ *  Fluent Verify DSL.
  */
-export interface VerifyChain {
+export interface VerifyDSL {
     /**
      * Set custom error message template.
      * @param template Message template with #{var} placeholders
-     * @returns Chain for further method calls
+     * @returns VerifyDSL for further method calls
      */
-    msg(template: string): VerifyChain;
+    msg(template: string): VerifyDSL;
 
     /**
      * Define context variable.
      * @param name Variable name
      * @param value Expression to evaluate
-     * @returns Chain for further method calls
+     * @returns VerifyDSL for further method calls
      */
-    with(name: string, value: any): VerifyChain;
+    with(name: string, value: any): VerifyDSL;
 
     /**
      * Specify expected error type.
      * @param errorType Expected error constructor
-     * @returns Chain for further method calls
+     * @returns VerifyDSL for further method calls
      */
-    throws(errorType: any): VerifyChain;
+    throws(errorType: any): VerifyDSL;
 }
 
 /**
@@ -339,7 +339,7 @@ export class VerificationError extends TestyError {
     /**
      * Verification expression that failed
      */
-    verifyExpr?: VerifyExpression;
+    verifyTarget?: VerifyTarget;
 
     /**
      * Constructor.
@@ -359,7 +359,7 @@ export class VerificationError extends TestyError {
         context?: Record<string, any>;
         result?: boolean;
         error?: Error;
-        verifyExpr?: VerifyExpression;
+        verifyTarget?: VerifyTarget;
         code?: string;
     }) {
         super(details.message, { code: details.code || 'VERIFICATION_FAILED', ...details });
@@ -371,7 +371,7 @@ export class VerificationError extends TestyError {
         this.evaluationSteps = details.evaluationSteps;
         this.context = details.context;
         this.result = details.result;
-        this.verifyExpr = details.verifyExpr;
+        this.verifyTarget = details.verifyTarget;
 
         if (details.error) {
             this.originalError = details.error;
@@ -394,16 +394,16 @@ export class UserError extends TestyError {
 }
 
 /**
- * Error for invalid chain syntax
+ * Error for Invalid DSL syntax
  */
-export class ChainSyntaxError extends UserError {
+export class DslSyntaxError extends UserError {
     constructor(details: {
         code: string;
         message: string;
         details?: Record<string, any>;
     }) {
         super(details);
-        this.name = 'ChainSyntaxError';
+        this.name = 'DslSyntaxError';
     }
 }
 
@@ -464,16 +464,16 @@ export class NodeEvaluationError extends InternalError {
 }
 
 /**
- * Error for chain parser failures
+ * Error for VerifyDLS parser failures
  */
-export class ChainParserError extends InternalError {
+export class DslParserError extends InternalError {
     constructor(details: {
         code: string;
         message: string;
         details?: Record<string, any>;
     }) {
         super(details);
-        this.name = 'ChainParserError';
+        this.name = 'DslParserError';
     }
 }
 

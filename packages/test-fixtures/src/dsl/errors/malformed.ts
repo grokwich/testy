@@ -1,7 +1,7 @@
 /**
- * Malformed verification chains
+ * Malformed verification DSL
  *
- * These fixtures demonstrate problematic or malformed chains.
+ * These fixtures demonstrate problematic or malformed call-chains.
  */
 
 import { createVerify } from '@cmdr-dev/testy-core';
@@ -12,7 +12,7 @@ export const malVerify = createVerify({ name: 'verify', enabled: true });
  * Verification with a missing with argument.
  */
 export const missingWithArg = () => {
-    // @ts-expect-error Intentionally malformed chain
+    // @ts-expect-error Intentionally malformed call-chain
     malVerify(x > 5).with("x");
 };
 
@@ -33,7 +33,7 @@ export const circularReference = () => {
 };
 
 /**
- * Sample malformed verification chains for use in tests.
+ * Sample malformed verification DSL for use in tests.
  */
 export const malformedChains = {
     missingArg: {

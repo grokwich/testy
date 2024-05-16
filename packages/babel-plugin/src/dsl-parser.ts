@@ -1,8 +1,7 @@
 /**
- * Chain parser for Testy verification chains.
+ * VerifyDLS parser for Testy verification DSL.
  *
- * This module is responsible for extracting verification chains from the AST,
- * converting them to SourceChain structures.
+ * This module is responsible for parsing/transforming the Babel AST to build the VerifyAST.
  */
 
 import * as t from '@babel/types';
@@ -10,10 +9,10 @@ import { NodePath } from '@babel/traverse';
 import { getLogger, LogLevel } from '@cmdr-dev/testy-shared';
 
 // Module logger
-const logger = getLogger('babel-plugin:chain-parser');
+const logger = getLogger('babel-plugin:dsl-parser');
 
-// Define SourceChain type locally to avoid module resolution issues
-export interface SourceChain {
+// Define VerifyAST type locally to avoid module resolution issues
+export interface VerifyAST {
     verify: {
         expression: string;
         loc: [number, number];
@@ -35,12 +34,12 @@ export interface SourceChain {
 }
 
 /**
- * Parse a verify() chain call into a SourceChain structure.
+ * Parse a verify() DSL call-chain into a VerifyAST structure.
  *
- * @param path Root path of the chain (usually a CallExpression)
- * @returns SourceChain structure or null if not a valid chain
+ * @param path Root path of the DSL call-chain (usually a CallExpression)
+ * @returns VerifyAST structure or null if not a valid DSL expression
  */
-export function parseVerifyChain(path: NodePath): SourceChain | null {
+export function parseVerifyDSL(path: NodePath): VerifyAST | null {
     try {
         // Verify we're starting with a valid verify call
         if (!isValidVerifyCall(path)) {
@@ -48,24 +47,24 @@ export function parseVerifyChain(path: NodePath): SourceChain | null {
             return null;
         }
 
-        // Extract chain components
-        const chain = extractChain(path);
+        // Extract verifyAST
+        const verifyAST = parseDSL(path);
 
-        if (!chain) {
-            logger.debug('Failed to extract chain');
+        if (!verifyAST) {
+            logger.debug('Failed to extract VerifyAST');
             return null;
         }
 
         // Debug logging
-        logger.debug('Extracted chain', { chain });
+        logger.debug('Extracted verifyChain', { verifyAST });
 
-        // Validate chain structure
-        validateChain(chain);
+        // Validate AST structure
+        validateVerifyAST(verifyAST);
 
-        return chain;
+        return verifyAST;
     } catch (err: unknown) {
         const error = err instanceof Error ? err : new Error(String(err));
-        logger.error(`Error parsing verify chain: ${error.message}`);
+        logger.error(`Error parsing verify DSL: ${error.message}`);
         return null;
     }
 }
@@ -88,24 +87,26 @@ function isValidVerifyCall(path: NodePath): boolean {
         return true;
     }
 
-    // Named instance like assert() or testy()
+    // Does this function start the DSL?
+    // Either the function must be (testy) verify(), or an alias of verify(), such as assert() or testy().
+    // WARN: For now we are hardcoding the possible names to verify, assert, testy, expect.
+    // WARN: But we must generalize this to handle any verify() alias name!!
     if (callee.isIdentifier()) {
         // Handling imported verify functions is more complex and would need scope analysis
         // This is a simplified version
         const name = callee.node.name;
         return ['assert', 'testy', 'expect'].includes(name);
     }
-
     return false;
 }
 
 /**
- * Check if a path is a verification chain method (.msg(), .with(), .throws()).
+ * Check if a path is a verification DSL method (.msg(), .with(), .throws()).
  *
  * @param path Path to check
- * @returns Whether it's a chain method
+ * @returns Whether it's a DSL method
  */
-function isChainMethod(path: NodePath): boolean {
+function isDslMethod(path: NodePath): boolean {
     if (!path.isCallExpression()) {
         return false;
     }
@@ -128,12 +129,12 @@ function isChainMethod(path: NodePath): boolean {
 }
 
 /**
- * Extract a SourceChain from a chain root path.
+ * Extract a VerifyAST from a chain root path.
  *
  * @param rootPath Root path of the chain
- * @returns SourceChain structure or null if invalid
+ * @returns VerifyAST structure or null if invalid
  */
-function extractChain(rootPath: NodePath): SourceChain | null {
+function parseDSL(rootPath: NodePath): VerifyAST | null {
     if (!rootPath.isCallExpression()) {
         return null;
     }
@@ -144,66 +145,66 @@ function extractChain(rootPath: NodePath): SourceChain | null {
         throw new Error('Missing verification expression');
     }
 
-    const verifyExpr = args[0];
+    const verifyTarget = args[0];
 
-    if (!verifyExpr) {
+    if (!verifyTarget) {
         throw new Error('Missing verification expression');
     }
 
-    // Create basic chain with the verify expression
-    const chain: SourceChain = {
+    // Create basic VerifyAST instance with the verify expression
+    const verifyAST: VerifyAST = {
         verify: {
-            expression: verifyExpr.toString(),
-            loc: getLocation(verifyExpr)
+            expression: verifyTarget.toString(),
+            loc: getLocation(verifyTarget)
         },
         with: []
     };
 
-    // Find and traverse all chain methods
-    findAllChainMethods(rootPath, chain);
+    // Find and traverse all dsl methods, and enrich verifyAST.
+    findAllDslMethods(rootPath, verifyAST);
 
-    return chain;
+    return verifyAST;
 }
 
 /**
- * Find all chain methods and extract their information into the chain object
+ * Find all DSL methods and extract their information into the VerifyAST object.
  *
  * @param rootPath The verify call path
- * @param chain The chain object to update
+ * @param verifyAST The VerifyAST object to update
  */
-function findAllChainMethods(rootPath: NodePath, chain: SourceChain): void {
+function findAllDslMethods(rootPath: NodePath, verifyAST: VerifyAST): void {
     // Start by finding the parent scope to search in
     let scope = rootPath.scope;
     let currentPath = rootPath;
 
-    // This will use a different approach - follow the chain by looking for
+    // This will use a different approach - follow the call-chain by looking for
     // member expressions and call expressions in the parent paths
-    traverseChain(rootPath, (node: NodePath) => {
-        if (isChainMethod(node)) {
-            extractChainMethod(node, chain);
+    traverseCallChain(rootPath, (node: NodePath) => {
+        if (isDslMethod(node)) {
+            parseDSLMethod(node, verifyAST);
         }
     });
 }
 
 /**
- * Traverse up a chain from the verify call, looking at each call expression
- * in the chain. This handles the structure verify().method1().method2()
+ * Traverse up a call-chain from the verify call, looking at each call expression
+ * in the call-chain. This handles the structure verify().method1().method2()
  *
  * @param startPath Starting path (usually the verify call)
  * @param visitor Function to call on each chain node
  */
-function traverseChain(startPath: NodePath, visitor: (path: NodePath) => void): void {
+function traverseCallChain(startPath: NodePath, visitor: (path: NodePath) => void): void {
     let currentPath: NodePath | null = startPath.parentPath;
 
     // Start traversing parent paths looking for chain methods
     while (currentPath) {
-        if (isChainMethod(currentPath)) {
+        if (isDslMethod(currentPath)) {
             visitor(currentPath);
             currentPath = currentPath.parentPath;
         } else {
             // If it's not a chain method, check if it's part of a chained expression
             if (currentPath.isExpressionStatement()) {
-                // End of the chain (the whole verify().method1().method2() expression)
+                // End of the call.chain (the whole verify().method1().method2() expression)
                 break;
             } else {
                 // Continue traversing up if it might be part of a larger expression
@@ -217,9 +218,9 @@ function traverseChain(startPath: NodePath, visitor: (path: NodePath) => void): 
  * Extract information from a chain method call.
  *
  * @param path Method call path
- * @param chain Chain to update
+ * @param verifyAST Chain to update
  */
-function extractChainMethod(path: NodePath, chain: SourceChain): void {
+function parseDSLMethod(path: NodePath, verifyAST: VerifyAST): void {
     if (!path.isCallExpression()) {
         return;
     }
@@ -245,7 +246,7 @@ function extractChainMethod(path: NodePath, chain: SourceChain): void {
                 throw new Error('msg() requires a string literal argument');
             }
 
-            chain.msg = {
+            verifyAST.msg = {
                 template: args[0].node.value,
                 loc: getLocation(args[0])
             };
@@ -256,7 +257,7 @@ function extractChainMethod(path: NodePath, chain: SourceChain): void {
                 throw new Error('with() requires a string name and value');
             }
 
-            chain.with.push({
+            verifyAST.with.push({
                 name: args[0].node.value,
                 expression: args[1].toString(),
                 loc: getLocation(args[1])
@@ -268,7 +269,7 @@ function extractChainMethod(path: NodePath, chain: SourceChain): void {
                 throw new Error('throws() requires an error type argument');
             }
 
-            chain.throws = {
+            verifyAST.throws = {
                 errorType: args[0].toString(),
                 loc: getLocation(args[0])
             };
@@ -277,17 +278,19 @@ function extractChainMethod(path: NodePath, chain: SourceChain): void {
 }
 
 /**
- * Validate chain structure and method order.
+ * Validate VerifyAST structure and method order.
  *
- * @param chain Chain to validate
- * @throws Error if chain is invalid
+ * @param verifyAST VerifyAST to validate
+ * @throws Error if AST is invalid
  */
-function validateChain(chain: SourceChain): void {
-    // Chain must have a verify expression
-    if (!chain.verify || !chain.verify.expression) {
+function validateVerifyAST(verifyAST: VerifyAST): void {
+    // call-chain must start with a verify() expression
+    if (!verifyAST.verify || !verifyAST.verify.expression) {
         throw new Error('Missing verification expression');
     }
 
+    // TODO:
+    // Is any of this needed here?...
     // Validate order: verify -> msg? -> with* -> throws?
     // This is implicitly handled by how we process the chain
 

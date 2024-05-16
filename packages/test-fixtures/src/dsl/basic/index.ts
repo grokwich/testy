@@ -1,7 +1,7 @@
 /**
- * Basic chain fixtures
+ * Basic DSL fixtures
  *
- * Simple verification chains for testing fundamentals.
+ * Simple verification DSL for testing fundamentals.
  */
 
 // Export renamed items from simple.ts to avoid naming conflicts
@@ -12,7 +12,7 @@ export {
     stringVerification,
     negatedVerification,
     compoundVerification,
-    simpleChains,
+    simpleDSL,
     simpleNodes
 } from './simple.js';
 

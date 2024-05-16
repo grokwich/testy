@@ -1,5 +1,5 @@
 /**
- * Verification chains with object contexts
+ * VerifyDSL's with object contexts
  *
  * These fixtures demonstrate chains with object context variables.
  */
@@ -48,7 +48,7 @@ export const arrayProperty = () => {
 };
 
 /**
- * Sample verification chains with object context for use in tests.
+ * Sample verification DSL with object context for use in tests.
  */
 export const objectChains = {
     simple: {

@@ -1,5 +1,5 @@
 /**
- * Verification chains with context variables
+ * VerifyDSL's with context variables
  *
  * These fixtures demonstrate chains with context variables.
  */
@@ -43,7 +43,7 @@ export const messageWithContext = () => {
 };
 
 /**
- * Sample verification chains with context variables for use in tests.
+ * Sample verification DSL with context variables for use in tests.
  */
 export const varChains = {
     singleVar: {

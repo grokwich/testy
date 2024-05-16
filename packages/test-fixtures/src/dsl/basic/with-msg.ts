@@ -1,5 +1,5 @@
 /**
- * Verification chains with messages
+ * VerifyDSL's with messages
  *
  * These fixtures demonstrate chains with message templates.
  */
@@ -26,7 +26,7 @@ export const templateMessage = () => {
 };
 
 /**
- * Sample verification chains with messages for use in tests.
+ * Sample verification DSL with messages for use in tests.
  */
 export const messageChains = {
     simple: {

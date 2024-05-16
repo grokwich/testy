@@ -9,7 +9,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 describe('Testy Babel Plugin Integration', () => {
-    it('should transform verification chains correctly', () => {
+    it('should transform verification DSL correctly', () => {
         // Load the fixture file
         const fixturePath = path.resolve(__dirname, './fixtures/simple.ts');
         const code = fs.readFileSync(fixturePath, 'utf8');

@@ -2,21 +2,21 @@
 
 ## Overview
 
-The transformation system converts verify() method chains into optimized VerifyExpression structures through a series of focused, functional transformations. Each transformation step produces an immutable data structure that feeds into the next step.
+The transformation system converts verify() method chains into optimized VerifyTarget structures through a series of focused, functional transformations. Each transformation step produces an immutable data structure that feeds into the next step.
 
 ## Transformation Pipeline
 
 ```mermaid
 graph TD
-    A[AST Node] --> B[SourceChain]
+    A[VerifyDSL] --> B[VerifyAST]
     B --> C[Expression Nodes]
-    C --> D[VerifyExpression]
+    C --> D[VerifyTarget]
     
-    subgraph "Phase 1: Chain Parsing"
+    subgraph "Phase 1: DSL Parsing"
         B
     end
     
-    subgraph "Phase 2: Node Generation"
+    subgraph "Phase 2: Expression Node Generation"
         C
     end
     
@@ -25,39 +25,39 @@ graph TD
     end
 ```
 
-### Phase 1: Chain Parsing
+### Phase 1: DSL Parsing
 - Input: Babel AST node representing a verify() call chain
-- Output: SourceChain structure
-- Responsibility: Extract chain information from AST
-- See: `docs/testy-source-chain-parser.md`
+- Output: VerifyAST structure
+- Responsibility: Extract AST information from source DSL
+- See: `docs/testy-verify-dsl-parser.md`
 
 ### Phase 2: Node Generation
-- Input: Expression strings from SourceChain
+- Input: Expression strings from VerifyAST
 - Output: Expression nodes with evaluators
 - Responsibility: Parse expressions into node structures
 - See: `docs/testy-expression-node-generator.md`
 
 ### Phase 3: Final Assembly
-- Input: SourceChain and expression nodes
-- Output: Complete VerifyExpression
+- Input: VerifyAST and expression nodes
+- Output: Complete VerifyTarget
 - Responsibility: Combine and validate final structure
 - See: `docs/testy-verify-expression-builder.md`
 
 ## Core Functions
 
 ```typescript
-// Phase 1: Parse verify chain from AST
-function parseVerifyChain(astNode: BabelNodePath): SourceChain;
+// Phase 1: Parse verify DSL (from Babel AST).
+function parseVerifyDSL(astNode: BabelNodePath): VerifyAST;
 
 // Phase 2: Generate expression nodes
-function generateExpressionNodes(expression: string): ExprNodes;
+function buildExpressionNodes(expression: string): ExprNodes;
 
 // Phase 3: Build final structure
-function generateVerifyExpression(
-  sourceChain: SourceChain,
+function buildVerifyTarget(
+  VerifyAST: VerifyAST,
   verifyExprNodes: ExprNodes,
   withExprNodes: ExprNodes[]
-): VerifyExpression;
+): VerifyTarget;
 ```
 
 ## Orchestration
@@ -65,26 +65,26 @@ function generateVerifyExpression(
 The transformation is orchestrated through a simple functional pipeline:
 
 ```typescript
-function transformVerifyCall(astNode: BabelNodePath): VerifyExpression {
+function transformVerifyCall(astNode: BabelNodePath): VerifyTarget {
   try {
-    // Phase 1: Parse chain
-    const sourceChain = parseVerifyChain(astNode);
-    if (!sourceChain) {
+    // Phase 1: Parse the Verify DSL
+    const verifyAST = parseVerifyDSL(astNode);
+    if (!verifyAST) {
       throw new UserError({
-        code: 'INVALID_CHAIN',
-        message: 'Invalid verification chain structure',
+        code: 'INVALID_DSL',
+        message: 'Invalid verification DSL structure',
         details: { node: astNode.toString() }
       });
     }
     
     // Phase 2: Generate nodes
-    const verifyExprNodes = generateExpressionNodes(sourceChain.verify.expression);
-    const withExprNodes = sourceChain.with.map(w => 
-      generateExpressionNodes(w.expression)
+    const verifyExprNodes = buildExpressionNodes(verifyAST.verify.expression);
+    const withExprNodes = verifyAST.with.map(w => 
+      buildExpressionNodes(w.expression)
     );
     
     // Phase 3: Assemble final structure
-    return generateVerifyExpression(sourceChain, verifyExprNodes, withExprNodes);
+    return buildVerifyTarget(verifyAST, verifyExprNodes, withExprNodes);
   } catch (error) {
     // Handle errors according to type
     handleTransformationError(error, astNode);
@@ -141,7 +141,7 @@ function handleTransformationError(error, astNode) {
 - Error handling is explicit and consistent
 
 ### 3. Separation of Concerns
-- Chain parsing is separate from expression parsing
+- DSL parsing is separate from expression parsing
 - Node generation is independent of chain structure
 - Final assembly validates the complete structure
 
@@ -161,11 +161,11 @@ Represents a legitimate verification failure during runtime. These errors bubble
 Represents developer mistakes in using the Testy API.
 
 ```typescript
-// Invalid chain structure
+// Invalid DSL structure
 throw new UserError({
-  code: 'INVALID_CHAIN_STRUCTURE',
-  message: 'Verification chain cannot contain multiple verify() calls',
-  details: { chainSource: 'verify(x > 5).msg("Error").verify(y < 10)' }
+  code: 'INVALID_DSL_STRUCTURE',
+  message: 'Verification DSL chain cannot contain multiple verify() calls',
+  details: { dslSource: 'verify(x > 5).msg("Error").verify(y < 10)' }
 });
 
 // Invalid expression syntax
@@ -185,8 +185,8 @@ Represents bugs in Testy's implementation.
 
 ```typescript
 // AST traversal failure
-throw new ChainParserError({
-  code: 'AST_TRAVERSAL_FAILED',
+throw new DslParserError({
+  code: 'BABEL_TRAVERSAL_FAILED',
   message: 'Unable to traverse AST node',
   details: { 
     nodeType: node.type,
@@ -231,16 +231,16 @@ try {
 
 ## Phase-Specific Error Handling
 
-### Phase 1: Chain Parsing
-- **UserError**: Invalid chain structure, missing required elements, duplicate names
-- **InternalError**: AST traversal issues, unexpected node types
+### Phase 1: DSL Parsing
+- **UserError**: Invalid DSL structure, missing required elements, duplicate names
+- **InternalError**: Babel AST traversal issues, unexpected node types
 
 ### Phase 2: Node Generation
 - **UserError**: Invalid expression syntax, unsupported operations
-- **InternalError**: AST parsing failures, evaluator generation issues
+- **InternalError**: Babel AST parsing failures, evaluator generation issues
 
 ### Phase 3: Final Assembly
-- **UserError**: Inconsistent chain structure, missing required components
+- **UserError**: Inconsistent DSL chain structure, missing required components
 - **InternalError**: Node reference issues, missing evaluators
 
 ## Extension Points
@@ -251,8 +251,8 @@ The architecture supports several extension points:
    - Add new expression patterns
    - Custom evaluator generation
 
-2. **Chain Elements**
-   - New chain methods
+2. **DSL Elements**
+   - New DSL methods
    - Additional metadata
    - Custom validations
 
@@ -270,7 +270,7 @@ The transformation pipeline is designed for memory efficiency:
 
 ## See Also
 
-- [Source Chain Parser](./testy-source-chain-parser.md)
+- [VerifyDSL Parser](./testy-verify-dsl-parser.md)
 - [Expression Node Generator](./testy-expression-node-generator.md)
-- [Verify Expression Builder](./testy-verify-expression-builder.md)
-- [Verify Expression Schema](./testy-verify-expr-schema.md)
+- [Verify Target Builder](./testy-verify-expression-builder.md)
+- [Verify Target Schema](./testy-target-schema.md)

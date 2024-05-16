@@ -1,10 +1,10 @@
-# Testy: Source Chain Parser
+# Testy: VerifyDSL Parser
 
-This document outlines the process of extracting information from verification chains in the source code to create a SourceChain structure.
+This document outlines the process of extracting information from verification DSL in the source code to create a VerifyAST structure.
 
 ## Overview
 
-The source chain parser examines AST nodes to extract information from verification chains like:
+The VeriryDSL parser visits Babel AST nodes to extract information for building the VerifyAST:
 
 ```javascript
 verify(x > 5)
@@ -13,12 +13,12 @@ verify(x > 5)
   .throws(ValidationError);
 ```
 
-It converts these chains into a unified data structure for later processing stages.
+It converts these DSL call-chains into a unified data structure for later processing stages.
 
-## SourceChain Structure
+## VerifyAST Structure
 
 ```typescript
-interface SourceChain {
+interface VerifyAST {
   verify: {
     expression: string;    // Expression to verify
     loc: [number, number]; // Source location [line, column]
@@ -40,12 +40,12 @@ interface SourceChain {
 }
 ```
 
-## Chain Extraction Process
+## DSL Parsing Process
 
 ### 1. Entry Point
 
 ```typescript
-function parseVerifyChain(path: NodePath): SourceChain | null {
+function parseVerifyDSL(path: NodePath): VerifyAST | null {
   try {
     // Check if path is a valid verify call
     if (!isValidVerifyCall(path)) {
@@ -56,13 +56,13 @@ function parseVerifyChain(path: NodePath): SourceChain | null {
       });
     }
     
-    // Extract chain components
-    const chain = extractChain(path);
+    // Extract VerifyAST
+    const verifyAST = parseDSL(path);
     
     // Validate structure
-    validateChain(chain);
+    validateVerifyAST(verifyAST);
     
-    return chain;
+    return verifyAST;
   } catch (error) {
     // Handle errors according to type
     if (error instanceof VerificationError) {
@@ -77,9 +77,9 @@ function parseVerifyChain(path: NodePath): SourceChain | null {
       if (error instanceof InternalError) {
         unexpectedError = error;
       } else {
-        unexpectedError = new ChainParserError({
-          code: 'CHAIN_PARSING_FAILED',
-          message: 'Failed to parse verification chain',
+        unexpectedError = new DslParserError({
+          code: 'DSL_PARSING_FAILED',
+          message: 'Failed to parse verification DSL',
           details: {
             path: path.toString(),
             originalError: error
@@ -112,10 +112,10 @@ function isValidVerifyCall(path: NodePath): boolean {
 }
 ```
 
-### 3. Chain Extraction
+### 3. VerifyAST extraction
 
 ```typescript
-function extractChain(callExprPath: NodePath): SourceChain {
+function parseDSL(callExprPath: NodePath): VerifyAST {
   // Get verify expression
   const args = callExprPath.get('arguments');
   
@@ -127,8 +127,8 @@ function extractChain(callExprPath: NodePath): SourceChain {
     });
   }
   
-  // Create basic chain structure
-  const chain: SourceChain = {
+  // Create basic verifyAST structure
+  const verifyAST: VerifyAST = {
     verify: {
       expression: args[0].toString(),
       loc: getSourceLocation(args[0])
@@ -136,34 +136,34 @@ function extractChain(callExprPath: NodePath): SourceChain {
     with: []
   };
   
-  // Find chain methods
-  findChainMethods(callExprPath, chain);
+  // Find DSL methods
+  findDslMethods(callExprPath, verifyAST);
   
-  return chain;
+  return verifyAST;
 }
 ```
 
-### 4. Chain Method Processing
+### 4. VerifyDSL Method Processing
 
 ```typescript
-function findChainMethods(rootPath: NodePath, chain: SourceChain): void {
+function findDslMethods(rootPath: NodePath, verifyAST: VerifyAST): void {
   let currentPath = rootPath;
   
-  // Follow the chain
+  // Follow the call-chain
   while (true) {
     const parentPath = currentPath.parentPath;
     
     if (!parentPath || !parentPath.isCallExpression() || 
-        !isChainMethodCall(parentPath)) {
+        !isDslMethodCall(parentPath)) {
       break;
     }
     
-    processChainMethod(parentPath, chain);
+    processDslMethod(parentPath, verifyAST);
     currentPath = parentPath;
   }
 }
 
-function processChainMethod(methodPath: NodePath, chain: SourceChain): void {
+function processDslMethod(methodPath: NodePath, verifyAST: VerifyAST): void {
   const callee = methodPath.get('callee');
   
   if (!callee.isMemberExpression()) {
@@ -181,13 +181,13 @@ function processChainMethod(methodPath: NodePath, chain: SourceChain): void {
   
   switch (methodName) {
     case 'msg':
-      processMsgMethod(args, chain);
+      processMsgMethod(args, verifyAST);
       break;
     case 'with':
-      processWithMethod(args, chain);
+      processWithMethod(args, verifyAST);
       break;
     case 'throws':
-      processThrowsMethod(args, chain);
+      processThrowsMethod(args, verifyAST);
       break;
   }
 }
@@ -196,7 +196,7 @@ function processChainMethod(methodPath: NodePath, chain: SourceChain): void {
 ### 5. Method-Specific Processing
 
 ```typescript
-function processMsgMethod(args: NodePath[], chain: SourceChain): void {
+function processMsgMethod(args: NodePath[], verifyAST: VerifyAST): void {
   if (args.length < 1 || !args[0].isStringLiteral()) {
     throw new UserError({
       code: 'INVALID_MSG_ARGS',
@@ -205,13 +205,13 @@ function processMsgMethod(args: NodePath[], chain: SourceChain): void {
     });
   }
   
-  chain.msg = {
+  verifyAST.msg = {
     template: args[0].node.value,
     loc: getSourceLocation(args[0])
   };
 }
 
-function processWithMethod(args: NodePath[], chain: SourceChain): void {
+function processWithMethod(args: NodePath[], verifyAST: VerifyAST): void {
   if (args.length < 2 || !args[0].isStringLiteral()) {
     throw new UserError({
       code: 'INVALID_WITH_ARGS',
@@ -223,7 +223,7 @@ function processWithMethod(args: NodePath[], chain: SourceChain): void {
   const name = args[0].node.value;
   
   // Check for duplicate names
-  const duplicate = chain.with.find(w => w.name === name);
+  const duplicate = verifyAST.with.find(w => w.name === name);
   if (duplicate) {
     throw new UserError({
       code: 'DUPLICATE_WITH_NAME',
@@ -236,14 +236,14 @@ function processWithMethod(args: NodePath[], chain: SourceChain): void {
     });
   }
   
-  chain.with.push({
+  verifyAST.with.push({
     name,
     expression: args[1].toString(),
     loc: getSourceLocation(args[1])
   });
 }
 
-function processThrowsMethod(args: NodePath[], chain: SourceChain): void {
+function processThrowsMethod(args: NodePath[], verifyAST: VerifyAST): void {
   if (args.length < 1) {
     throw new UserError({
       code: 'INVALID_THROWS_ARGS',
@@ -252,32 +252,32 @@ function processThrowsMethod(args: NodePath[], chain: SourceChain): void {
     });
   }
   
-  chain.throws = {
+  verifyAST.throws = {
     errorType: args[0].toString(),
     loc: getSourceLocation(args[0])
   };
 }
 ```
 
-### 6. Chain Validation
+### 6. VerifyAST Validation
 
 ```typescript
-function validateChain(chain: SourceChain): void {
-  // Verify expression is required
-  if (!chain.verify || !chain.verify.expression) {
+function validateVerifyAST(verifyAST: VerifyAST): void {
+  // verifyAST is required
+  if (!verifyAST.verify || !verifyAST.verify.expression) {
     throw new UserError({
       code: 'MISSING_VERIFICATION_EXPRESSION',
       message: 'Missing verification expression',
-      details: { chain }
+      details: { verifyAST }
     });
   }
   
   // Template variables must be in with expressions
-  if (chain.msg) {
-    const templateVars = extractTemplateVariables(chain.msg.template);
+  if (verifyAST.msg) {
+    const templateVars = extractTemplateVariables(verifyAST.msg.template);
     
     for (const variable of templateVars) {
-      const found = chain.with.some(w => w.name === variable);
+      const found = verifyAST.with.some(w => w.name === variable);
       
       if (!found) {
         throw new UserError({
@@ -285,8 +285,8 @@ function validateChain(chain: SourceChain): void {
           message: `Message template variable not found: ${variable}`,
           details: { 
             variable,
-            template: chain.msg.template,
-            withVariables: chain.with.map(w => w.name)
+            template: verifyAST.msg.template,
+            withVariables: verifyAST.with.map(w => w.name)
           }
         });
       }
@@ -302,7 +302,7 @@ function extractTemplateVariables(template: string): string[] {
 
 ## Error Handling
 
-The source chain parser follows Testy's three-tier error handling approach:
+The source DSL parser follows Testy's three-tier error handling approach:
 
 ### 1. VerificationError
 
@@ -310,17 +310,17 @@ Not typically thrown during parsing, but will be passed through if encountered.
 
 ### 2. UserError
 
-For developer mistakes in the chain structure:
+For developer mistakes in the DSL structure:
 
 ```typescript
 // Missing verification expression
 throw new UserError({
   code: 'MISSING_VERIFICATION_EXPRESSION',
   message: 'Missing verification expression',
-  details: { chain }
+  details: { verifySource }
 });
 
-// Invalid chain method arguments
+// Invalid DSL method arguments
 throw new UserError({
   code: 'INVALID_MSG_ARGS',
   message: 'Message template must be a string',
@@ -341,14 +341,14 @@ For bugs in the parser implementation:
 
 ```typescript
 // AST traversal errors
-throw new ChainParserError({
-  code: 'AST_TRAVERSAL_FAILED',
+throw new DslParserError({
+  code: 'BABEL_TRAVERSAL_FAILED',
   message: 'Failed to traverse AST',
   details: { node, originalError: error }
 });
 
 // Unexpected node types
-throw new ChainParserError({
+throw new DslParserError({
   code: 'UNEXPECTED_NODE_TYPE',
   message: `Unexpected node type: ${node.type}`,
   details: { node, expectedType: 'CallExpression' }
@@ -365,10 +365,10 @@ verify(user.age > 18)
   .with("min", 18);
 
 // Parsing process
-const callExprPath = findVerifyCall(ast);
-const chain = parseVerifyChain(callExprPath);
+const callExprPath = findVerifyCall(babelAST);
+const verifyAST = parseVerifyDSL(callExprPath);
 
-// Resulting SourceChain
+// Resulting VerifyAST
 {
   verify: {
     expression: "user.age > 18",
@@ -397,4 +397,4 @@ const chain = parseVerifyChain(callExprPath);
 
 - [Layered Architecture](./testy-layered-architecture.md)
 - [Expression Node Generator](./testy-expression-node-generator.md)
-- [Verify Expression Schema](./testy-verify-expr-schema.md)
+- [Verify Target Schema](./testy-target-schema.md)

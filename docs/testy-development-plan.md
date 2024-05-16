@@ -6,17 +6,17 @@ This document outlines the implementation plan for the Testy verification system
 
 ### 1.1 Core Types Implementation
 - Implement essential types needed for transformation:
-  - `SourceChain` interface in `packages/core/src/types.ts`
+  - `VerifyAST` interface in `packages/core/src/types.ts`
   - `ExprNode`/`ExprNodes` types in `packages/core/src/types.ts`
-  - `VerifyExpression` schema in `packages/core/src/types.ts`
+  - `VerifyTarget` schema in `packages/core/src/types.ts`
   - Helper utilities (propAccess, etc.) in `packages/core/src/utils.ts`
 
-### 1.2 Chain Parser Implementation
-- Implement Babel visitor to extract verify() chains
-- Create AST traversal logic in `packages/babel-plugin/src/chain-parser.ts`
-- Build SourceChain generation with proper location tracking
-- Add validation for chain structure
-- Implement as documented in `testy-source-chain-parser.md`
+### 1.2 VerifyDSL Parser Implementation
+- Implement Babel-AST processor to extract the verify-DSL call-chain
+- Create DSL traversal logic in `packages/babel-plugin/src/dsl-parser.ts`
+- Build VerifyAST generation with proper location tracking
+- Add validation for DSL structure
+- Implement as documented in `testy-verify-dsl-parser.md`
 
 ### 1.3 Expression Node Generator
 - Implement expression parsing in `packages/babel-plugin/src/expr-generator.ts`
@@ -25,8 +25,8 @@ This document outlines the implementation plan for the Testy verification system
 - Add basic optimizations (constant folding, etc.)
 - Implement as documented in `testy-expression-node-generator.md`
 
-### 1.4 VerifyExpression Builder
-- Implement assembly logic in `packages/babel-plugin/src/verify-builder.ts`
+### 1.4 VerifyTarget Builder
+- Implement assembly logic in `packages/babel-plugin/src/target-builder.ts`
 - Create validation rules for the final structure
 - Build error handling for malformed chains
 - Implement as documented in `testy-verify-expression-builder.md`
@@ -44,11 +44,11 @@ This document outlines the implementation plan for the Testy verification system
 - Create context building from with expressions
 - Implement expression evaluation with parent references
 - Add error handling and message formatting
-- Implement as documented in `testy-runtime-verification.md`
+- Implement as documented in `testy-target-verification.md`
 
 ### 2.2 Factory Function Implementation
 - Implement `createVerify` in `packages/core/src/index.ts`
-- Create verification chain methods (verify, msg, with, throws)
+- Create verification DSL methods (verify, msg, with, throws)
 - Add configuration options (name, enabled, formatter, reporter)
 - Implement auto-creation feature
 - Implement as documented in `testy-client-api.md`
@@ -65,9 +65,9 @@ This document outlines the implementation plan for the Testy verification system
 ### 3.1 Plugin Implementation
 - Update plugin entry point in `packages/babel-plugin/src/index.ts`
 - Integrate transformation pipeline components:
-  - parseVerifyChain
-  - generateExpressionNodes
-  - generateVerifyExpression
+  - parseVerifyDSL
+  - buildExpressionNodes
+  - buildVerifyTarget
 - Implement code generation for `_testy_verify` calls
 - Implement as documented in `testy-transformation-architecture.md`
 
@@ -90,30 +90,30 @@ This document outlines the implementation plan for the Testy verification system
 ## Deliverables
 
 ### Core Package
-- `types.ts`: Core type definitions (SourceChain, ExprNode, VerifyExpression)
+- `types.ts`: Core type definitions (VerifyAST, ExprNode, VerifyTarget)
 - `verify.ts`: Runtime verification (_testy_verify implementation)
-- `index.ts`: Factory function and public API (createVerify, VerifyChain)
+- `index.ts`: Factory function and public API (createVerify, VerifyDSL)
 - `utils.ts`: Helper utilities (propAccess, formatMessage)
 
 ### Babel Plugin Package
-- `chain-parser.ts`: Chain extraction (parseVerifyChain)
-- `expr-generator.ts`: Expression node generation (generateExpressionNodes)
-- `verify-builder.ts`: VerifyExpression assembly (generateVerifyExpression)
+- `dsl-parser.ts`: DSL extraction (parseVerifyDSL)
+- `expr-generator.ts`: Expression node generation (buildExpressionNodes)
+- `target-builder.ts`: VerifyTarget assembly (buildVerifyTarget)
 - `index.ts`: Plugin integration (visitor pattern implementation)
 
 ### Test Package
-- Chain parser tests (AST to SourceChain)
+- DSL parser tests (VerifyDSL to VerifyAST)
 - Expression node generator tests (strings to ExprNodes)
-- VerifyExpression builder tests (assembly and validation)
+- VerifyTarget builder tests (assembly and validation)
 - Runtime tests (evaluation and error handling)
 - End-to-end tests (source to runtime verification)
 
 ## Implementation Notes
 
 ### Naming Conventions
-- Use `SourceChain` for parsed chain data
+- Use `VerifyAST` for parsed DSL
 - Use `ExprNode`/`ExprNodes` for expression nodes
-- Use `VerifyExpression` for the final structure
+- Use `VerifyTarget` for the final structure
 
 ### Directory Structure
 Follow the project layout documented in `testy-project-layout.md`:

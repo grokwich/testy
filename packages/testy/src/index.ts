@@ -8,13 +8,13 @@
 export {
     createVerify,
     VerifyFunction,
-    VerifyChain,
+    VerifyDSL,
     VerifyConfig,
-    VerifyExpression,
+    VerifyTarget,
     VerificationError,
     ExprNode,
     ExprNodes,
-    SourceChain,
+    VerifyAST,
     Formatter,
     Reporter
 } from '@cmdr-dev/testy-core';
@@ -42,7 +42,7 @@ export interface PluginOptions {
 }
 
 /**
- * Babel plugin for testy verification chains.
+ * Babel plugin for testy verification DSL.
  * @param api Babel API
  * @param opts Plugin options
  * @returns Babel plugin visitor

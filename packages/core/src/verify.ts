@@ -3,7 +3,7 @@
  */
 
 import {
-    VerifyExpression,
+    VerifyTarget,
     VerificationError,
     TestyError,
     UserError,
@@ -18,33 +18,33 @@ import { getLogger, LogLevel } from '@cmdr-dev/testy-shared';
 const logger = getLogger('core:verify');
 
 /**
- * Evaluates a VerifyExpression and throws an error if verification fails.
+ * Evaluates a VerifyTarget and throws an error if verification fails.
  *
- * @param verifyExpr The VerifyExpression to evaluate
+ * @param verifyTarget The VerifyTarget to evaluate
  * @param context Optional context object with values
  * @returns true if verification succeeds, never returns false (throws instead)
  * @throws VerificationError if verification fails
  */
-export function _testy_verify(verifyExpr: VerifyExpression, context: Record<string, any> = {}): boolean {
+export function _testy_verify(verifyTarget: VerifyTarget, context: Record<string, any> = {}): boolean {
     // Skip if disabled
-    if (verifyExpr.enabled === false) {
+    if (verifyTarget.enabled === false) {
         return true;
     }
 
     try {
         // First evaluate with expressions to build context
-        const withContext = buildWithContext(verifyExpr, context);
+        const withContext = buildWithContext(verifyTarget, context);
 
         // Then evaluate main expression
-        const result = evaluateExpression(verifyExpr.verify.nodes, withContext);
+        const result = evaluateExpression(verifyTarget.verify.nodes, withContext);
 
         // Check result
         if (!result) {
             throw new VerificationError({
-                message: formatErrorMessage(verifyExpr, withContext),
+                message: formatErrorMessage(verifyTarget, withContext),
                 context: withContext,
                 result: false,
-                verifyExpr
+                verifyTarget
             });
         }
 
@@ -74,7 +74,7 @@ export function _testy_verify(verifyExpr: VerifyExpression, context: Record<stri
                 message: `An unexpected error occurred during verification: ${wrappedError.message}`,
                 details: {
                     originalError: wrappedError,
-                    source: verifyExpr?.verify?.code || 'unknown',
+                    source: verifyTarget?.verify?.code || 'unknown',
                     context
                 }
             });
@@ -89,15 +89,15 @@ export function _testy_verify(verifyExpr: VerifyExpression, context: Record<stri
 /**
  * Build context from with expressions.
  *
- * @param verifyExpr The VerifyExpression
+ * @param verifyTarget The VerifyTarget
  * @param outerContext Outer context object
  * @returns Combined context object
  */
-function buildWithContext(verifyExpr: VerifyExpression, outerContext: Record<string, any>): Record<string, any> {
+function buildWithContext(verifyTarget: VerifyTarget, outerContext: Record<string, any>): Record<string, any> {
     const context = { ...outerContext };
 
     // Evaluate each with expression
-    for (const withExpr of verifyExpr.with) {
+    for (const withExpr of verifyTarget.with) {
         try {
             const result = evaluateExpression(withExpr.nodes, context);
             context[withExpr.name] = result;
@@ -224,18 +224,18 @@ function evaluateNode(
 }
 
 /**
- * Format error message from VerifyExpression and context.
+ * Format error message from VerifyTarget and context.
  *
- * @param verifyExpr The VerifyExpression
+ * @param verifyTarget The VerifyTarget
  * @param context Context object
  * @returns Formatted error message
  */
-function formatErrorMessage(verifyExpr: VerifyExpression, context: Record<string, any>): string {
-    if (!verifyExpr.msg) {
+function formatErrorMessage(verifyTarget: VerifyTarget, context: Record<string, any>): string {
+    if (!verifyTarget.msg) {
         return "Verification failed";
     }
 
-    return formatMessage(verifyExpr.msg.template, context);
+    return formatMessage(verifyTarget.msg.template, context);
 }
 
 /**
@@ -277,7 +277,7 @@ function getErrorGuidance(error: UserError): string {
     const errorName = error.constructor.name;
 
     switch (errorName) {
-        case 'ChainSyntaxError':
+        case 'DslSyntaxError':
             return 'Check the order of your chain methods. The correct order is: verify() → msg() → with() → throws()';
         case 'ExpressionSyntaxError':
             return 'The expression contains syntax errors. Check for missing parentheses, operators, or typos.';

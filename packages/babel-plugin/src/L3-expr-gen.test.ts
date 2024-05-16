@@ -2,7 +2,7 @@
  * Layer 3 Tests: Expression Node Generation
  *
  * These tests verify the expression node generator's ability to:
- * 1. Parse expressions into AST
+ * 1. Parse source javascript expressions into Babel-AST
  * 2. Generate expression nodes with parent-child relationships
  * 3. Create evaluator functions
  * 4. Handle error cases
@@ -10,7 +10,7 @@
 
 import { describe, it, expect } from 'vitest';
 import {
-    generateExpressionNodes,
+    buildExpressionNodes,
     generateExpressionEvaluator,
     ExpressionSyntaxError,
     NodeEvaluationError,
@@ -21,7 +21,7 @@ describe('L3: Expression Node Generation', () => {
     describe('Basic Expressions', () => {
         it('should generate nodes for simple identifier', () => {
             const expr = 'x';
-            const { nodes, rootId } = generateExpressionNodes(expr);
+            const { nodes, rootId } = buildExpressionNodes(expr);
 
             expect(nodes).toBeDefined();
             expect(rootId).toBeDefined();
@@ -33,7 +33,7 @@ describe('L3: Expression Node Generation', () => {
 
         it('should generate nodes for numeric literal', () => {
             const expr = '42';
-            const { nodes, rootId } = generateExpressionNodes(expr);
+            const { nodes, rootId } = buildExpressionNodes(expr);
 
             expect(nodes).toBeDefined();
             expect(rootId).toBeDefined();
@@ -43,7 +43,7 @@ describe('L3: Expression Node Generation', () => {
 
         it('should generate nodes for string literal', () => {
             const expr = '"hello"';
-            const { nodes, rootId } = generateExpressionNodes(expr);
+            const { nodes, rootId } = buildExpressionNodes(expr);
 
             expect(nodes).toBeDefined();
             expect(rootId).toBeDefined();
@@ -53,7 +53,7 @@ describe('L3: Expression Node Generation', () => {
 
         it('should generate nodes for boolean literal', () => {
             const expr = 'true';
-            const { nodes, rootId } = generateExpressionNodes(expr);
+            const { nodes, rootId } = buildExpressionNodes(expr);
 
             expect(nodes).toBeDefined();
             expect(rootId).toBeDefined();
@@ -65,7 +65,7 @@ describe('L3: Expression Node Generation', () => {
     describe('Binary Operations', () => {
         it('should generate nodes for comparison expression', () => {
             const expr = 'x > 5';
-            const { nodes, rootId } = generateExpressionNodes(expr);
+            const { nodes, rootId } = buildExpressionNodes(expr);
 
             expect(nodes).toBeDefined();
             expect(rootId).toBeDefined();
@@ -90,7 +90,7 @@ describe('L3: Expression Node Generation', () => {
 
         it('should generate nodes for arithmetic expression', () => {
             const expr = 'a + b * c';
-            const { nodes, rootId } = generateExpressionNodes(expr);
+            const { nodes, rootId } = buildExpressionNodes(expr);
 
             expect(nodes).toBeDefined();
             expect(rootId).toBeDefined();
@@ -109,7 +109,7 @@ describe('L3: Expression Node Generation', () => {
 
         it('should generate nodes for logical expression', () => {
             const expr = 'a && b || c';
-            const { nodes, rootId } = generateExpressionNodes(expr);
+            const { nodes, rootId } = buildExpressionNodes(expr);
 
             expect(nodes).toBeDefined();
             expect(rootId).toBeDefined();
@@ -130,7 +130,7 @@ describe('L3: Expression Node Generation', () => {
     describe('Member Expressions', () => {
         it('should generate nodes for object property access', () => {
             const expr = 'obj.prop';
-            const { nodes, rootId } = generateExpressionNodes(expr);
+            const { nodes, rootId } = buildExpressionNodes(expr);
 
             expect(nodes).toBeDefined();
             expect(rootId).toBeDefined();
@@ -146,7 +146,7 @@ describe('L3: Expression Node Generation', () => {
 
         it('should generate nodes for nested property access', () => {
             const expr = 'user.profile.age';
-            const { nodes, rootId } = generateExpressionNodes(expr);
+            const { nodes, rootId } = buildExpressionNodes(expr);
 
             expect(nodes).toBeDefined();
             expect(rootId).toBeDefined();
@@ -165,7 +165,7 @@ describe('L3: Expression Node Generation', () => {
 
         it('should generate nodes for computed property access', () => {
             const expr = 'arr[idx]';
-            const { nodes, rootId } = generateExpressionNodes(expr);
+            const { nodes, rootId } = buildExpressionNodes(expr);
 
             expect(nodes).toBeDefined();
             expect(rootId).toBeDefined();
@@ -184,7 +184,7 @@ describe('L3: Expression Node Generation', () => {
     describe('Function Calls', () => {
         it('should generate nodes for simple function call', () => {
             const expr = 'getData()';
-            const { nodes, rootId } = generateExpressionNodes(expr);
+            const { nodes, rootId } = buildExpressionNodes(expr);
 
             expect(nodes).toBeDefined();
             expect(rootId).toBeDefined();
@@ -200,7 +200,7 @@ describe('L3: Expression Node Generation', () => {
 
         it('should generate nodes for function call with arguments', () => {
             const expr = 'calculate(x, y, 10)';
-            const { nodes, rootId } = generateExpressionNodes(expr);
+            const { nodes, rootId } = buildExpressionNodes(expr);
 
             expect(nodes).toBeDefined();
             expect(rootId).toBeDefined();
@@ -221,7 +221,7 @@ describe('L3: Expression Node Generation', () => {
 
         it('should generate nodes for method call', () => {
             const expr = 'obj.method(param)';
-            const { nodes, rootId } = generateExpressionNodes(expr);
+            const { nodes, rootId } = buildExpressionNodes(expr);
 
             expect(nodes).toBeDefined();
             expect(rootId).toBeDefined();
@@ -240,7 +240,7 @@ describe('L3: Expression Node Generation', () => {
     describe('Complex Expressions', () => {
         it('should generate nodes for complex nested expression', () => {
             const expr = 'obj.value > getMinimum() && checkPermission(user, "read")';
-            const { nodes, rootId } = generateExpressionNodes(expr);
+            const { nodes, rootId } = buildExpressionNodes(expr);
 
             expect(nodes).toBeDefined();
             expect(rootId).toBeDefined();
@@ -253,7 +253,7 @@ describe('L3: Expression Node Generation', () => {
 
         it('should handle conditional expressions', () => {
             const expr = 'isAdmin ? user.permissions.all : user.permissions.limited';
-            const { nodes, rootId } = generateExpressionNodes(expr);
+            const { nodes, rootId } = buildExpressionNodes(expr);
 
             expect(nodes).toBeDefined();
             expect(rootId).toBeDefined();
@@ -274,7 +274,7 @@ describe('L3: Expression Node Generation', () => {
     describe('Expression Evaluation', () => {
         it('should evaluate simple expressions', () => {
             const expr = 'x + y';
-            const { nodes, rootId } = generateExpressionNodes(expr);
+            const { nodes, rootId } = buildExpressionNodes(expr);
 
             const evaluator = generateExpressionEvaluator(nodes, rootId);
             const result = evaluator({ x: 5, y: 10 });
@@ -284,7 +284,7 @@ describe('L3: Expression Node Generation', () => {
 
         it('should evaluate comparison expressions', () => {
             const expr = 'age >= minAge';
-            const { nodes, rootId } = generateExpressionNodes(expr);
+            const { nodes, rootId } = buildExpressionNodes(expr);
 
             const evaluator = generateExpressionEvaluator(nodes, rootId);
 
@@ -295,7 +295,7 @@ describe('L3: Expression Node Generation', () => {
 
         it('should evaluate member expressions', () => {
             const expr = 'user.profile.age';
-            const { nodes, rootId } = generateExpressionNodes(expr);
+            const { nodes, rootId } = buildExpressionNodes(expr);
 
             const evaluator = generateExpressionEvaluator(nodes, rootId);
             const result = evaluator({
@@ -311,7 +311,7 @@ describe('L3: Expression Node Generation', () => {
 
         it('should evaluate function calls', () => {
             const expr = 'getData() + 5';
-            const { nodes, rootId } = generateExpressionNodes(expr);
+            const { nodes, rootId } = buildExpressionNodes(expr);
 
             const evaluator = generateExpressionEvaluator(nodes, rootId);
             const result = evaluator({
@@ -323,7 +323,7 @@ describe('L3: Expression Node Generation', () => {
 
         it('should evaluate complex expressions', () => {
             const expr = 'obj.value > getMinimum() && checkPermission(user, "read")';
-            const { nodes, rootId } = generateExpressionNodes(expr);
+            const { nodes, rootId } = buildExpressionNodes(expr);
 
             const evaluator = generateExpressionEvaluator(nodes, rootId);
 
@@ -362,13 +362,13 @@ describe('L3: Expression Node Generation', () => {
     describe('Error Handling', () => {
         it('should throw ExpressionSyntaxError for invalid syntax', () => {
             expect(() => {
-                generateExpressionNodes('x >');
+                buildExpressionNodes('x >');
             }).toThrow(ExpressionSyntaxError);
         });
 
         it('should throw NodeEvaluationError when accessing property of null', () => {
             const expr = 'user.profile.age';
-            const { nodes, rootId } = generateExpressionNodes(expr);
+            const { nodes, rootId } = buildExpressionNodes(expr);
 
             const evaluator = generateExpressionEvaluator(nodes, rootId);
 
@@ -379,7 +379,7 @@ describe('L3: Expression Node Generation', () => {
 
         it('should throw NodeEvaluationError when calling non-function', () => {
             const expr = 'getData()';
-            const { nodes, rootId } = generateExpressionNodes(expr);
+            const { nodes, rootId } = buildExpressionNodes(expr);
 
             const evaluator = generateExpressionEvaluator(nodes, rootId);
 
@@ -392,7 +392,7 @@ describe('L3: Expression Node Generation', () => {
             // This would need to be mocked in a real scenario
             // For now, we'll just verify our existing error throwing works
             expect(() => {
-                generateExpressionNodes('function test() {}');
+                buildExpressionNodes('function test() {}');
             }).toThrow(ExpressionSyntaxError);
         });
     });

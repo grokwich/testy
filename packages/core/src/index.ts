@@ -5,7 +5,7 @@
  */
 
 // Import types we need to reference in this file
-import { VerifyChain, VerifyConfig } from './types.js';
+import { VerifyDSL, VerifyConfig } from './types.js';
 import { getLogger } from '@cmdr-dev/testy-shared';
 
 // Export all types from types.js
@@ -21,7 +21,7 @@ const logger = getLogger('core');
  * Type definition for a verification function.
  */
 export interface VerifyFunction {
-    (expression: any): VerifyChain;
+    (expression: any): VerifyDSL;
     config: VerifyConfig;
 }
 
@@ -42,7 +42,7 @@ const verifyInstances: Record<string, VerifyFunction> = {};
  * Create a verification instance with custom configuration.
  *
  * @param config Configuration options
- * @returns Verification function with chain methods
+ * @returns Verify function instance with the given config.
  */
 export function createVerify(config: VerifyConfig): VerifyFunction {
     const verifyConfig: VerifyConfig = {
@@ -51,15 +51,14 @@ export function createVerify(config: VerifyConfig): VerifyFunction {
     };
 
     /**
-     * Verification function that initiates a verification chain.
+     * Verification function that initiates a verification DSL.
      *
      * @param expression Expression to verify
-     * @returns Verification chain
+     * @returns VerifyDSL
      */
-    const verify = function(expression: any): VerifyChain {
-        // Start a new chain
-        const chain = new VerifyChainImpl(verifyConfig, expression);
-        return chain;
+    const verify = function(expression: any): VerifyDSL {
+        const verifyDSL = new VerifyDSLImpl(verifyConfig, expression);
+        return verifyDSL;
     } as VerifyFunction;
 
     // Store instance by name
@@ -72,9 +71,9 @@ export function createVerify(config: VerifyConfig): VerifyFunction {
 }
 
 /**
- * Implementation of the verification chain.
+ * Implementation of the verification DSL.
  */
-class VerifyChainImpl implements VerifyChain {
+class VerifyDSLImpl implements VerifyDSL {
     private config: VerifyConfig;
     private expression: any;
     private message?: string;
@@ -82,7 +81,7 @@ class VerifyChainImpl implements VerifyChain {
     private expectedError?: any;
 
     /**
-     * Create a new verification chain.
+     * Create a new verification DSL.
      *
      * @param config Verification configuration
      * @param expression Expression to verify
@@ -96,9 +95,9 @@ class VerifyChainImpl implements VerifyChain {
      * Set a custom error message template.
      *
      * @param template Message template with #{var} placeholders
-     * @returns Chain for further method calls
+     * @returns VerifyDSL for further method calls
      */
-    msg(template: string): VerifyChain {
+    msg(template: string): VerifyDSL {
         this.message = template;
         return this;
     }
@@ -108,9 +107,9 @@ class VerifyChainImpl implements VerifyChain {
      *
      * @param name Variable name
      * @param value Expression to evaluate
-     * @returns Chain for further method calls
+     * @returns VerifyDSL for further method calls
      */
-    with(name: string, value: any): VerifyChain {
+    with(name: string, value: any): VerifyDSL {
         this.withValues.push({ name, value });
         return this;
     }
@@ -119,9 +118,9 @@ class VerifyChainImpl implements VerifyChain {
      * Specify expected error type.
      *
      * @param errorType Expected error constructor
-     * @returns Chain for further method calls
+     * @returns VerifyDSL for further method calls
      */
-    throws(errorType: any): VerifyChain {
+    throws(errorType: any): VerifyDSL {
         this.expectedError = errorType;
         return this;
     }

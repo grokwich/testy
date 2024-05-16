@@ -45,31 +45,31 @@ assert(user.age >= 18)
 - **formatter** (optional): Custom error message formatter
 - **reporter** (optional): Custom error reporting handler
 
-## Verification Chain API
+## Verification DSL
 
-The verification chain provides a fluent interface for building verifications. Each verification instance returns a chain that supports the following methods:
+The verification DSL provides a fluent interface for building verifications. Each verification DSL builder method results it self, supporting method chaining:
 
-### Chain Methods
+### VerifyDSL Methods
 
 ```typescript
-interface VerifyChain {
+interface VerifyDSL {
   // Set custom error message template
-  msg(template: string): VerifyChain;
+  msg(template: string): VerifyDSL;
   
   // Define context variables
-  with(name: string, value: any): VerifyChain;
+  with(name: string, value: any): VerifyDSL;
   
   // Specify expected error type
-  throws(errorType: any): VerifyChain;
+  throws(errorType: any): VerifyDSL;
 }
 ```
 
-### Chain Grammar
+### VerifyDSL Grammar
 
-Verification chains must follow this grammar:
+Verification method chains must follow this grammar:
 
 ```
-verify_chain = verify(<expression>) -> msg(<template>)? -> with(<name>, <value>)* -> throws(<type>)?
+verify_dsl = verify(<expression>) -> msg(<template>)? -> with(<name>, <value>)* -> throws(<type>)?
 ```
 
 Where:
@@ -114,7 +114,7 @@ assert(divideByZero)
   .throws(DivisionError);
 ```
 
-### Chain Examples
+### VerifyDSL Examples
 
 1. **Basic Verification**
    ```typescript
@@ -175,5 +175,5 @@ Context:
 
 ## See Also
 
-- [Runtime Verification](./testy-runtime-verification.md)
-- [Verify Expression Schema](./testy-verify-expr-schema.md)
+- [Runtime Verification](./testy-target-verification.md)
+- [Verify Target Schema](./testy-target-schema.md)
