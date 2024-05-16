@@ -4,9 +4,9 @@
  * These fixtures demonstrate chains with object context variables.
  */
 
-import { createVerify } from '@cmdr-dev/testy-core';
+import { createTesty } from '@cmdr-dev/testy-core';
 
-export const objVerify = createVerify({ name: 'testy', enabled: true });
+export const objTesty = createTesty({ name: 'testy', enabled: true });
 
 /**
  * Example object for use in tests
@@ -26,14 +26,14 @@ export const userObj = {
  * Verification with simple object property.
  */
 export const simpleObjectProperty = () => {
-    objVerify(userObj.age >= 18).with("user", userObj);
+    objTesty(userObj.age >= 18).with("user", userObj);
 };
 
 /**
  * Verification with nested object property.
  */
 export const nestedObjectProperty = () => {
-    objVerify(userObj.settings.theme === 'dark')
+    objTesty(userObj.settings.theme === 'dark')
         .with("user", userObj)
         .with("theme", userObj.settings.theme);
 };
@@ -42,7 +42,7 @@ export const nestedObjectProperty = () => {
  * Verification with array property.
  */
 export const arrayProperty = () => {
-    objVerify(userObj.roles.includes('admin'))
+    objTesty(userObj.roles.includes('admin'))
         .with("user", userObj)
         .with("roles", userObj.roles);
 };
@@ -52,7 +52,7 @@ export const arrayProperty = () => {
  */
 export const objectChains = {
     simple: {
-        verify: {
+        testy: {
             expression: 'user.age >= 18',
             loc: [1, 10]
         },
@@ -65,7 +65,7 @@ export const objectChains = {
         ]
     },
     nested: {
-        verify: {
+        testy: {
             expression: 'user.settings.theme === "dark"',
             loc: [1, 10]
         },
@@ -83,7 +83,7 @@ export const objectChains = {
         ]
     },
     array: {
-        verify: {
+        testy: {
             expression: 'user.roles.includes("admin")',
             loc: [1, 10]
         },

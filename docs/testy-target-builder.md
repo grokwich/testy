@@ -20,9 +20,9 @@ function buildTestyTarget(
     
     // Build verify target
     const testyTarget: TestyTarget = {
-      verify: {
-        code: TestyAST.verify.expression,
-        loc: TestyAST.verify.loc,
+      testy: {
+        code: TestyAST.testy.expression,
+        loc: TestyAST.testy.loc,
         nodes: testyExprNodes
       },
       with: []
@@ -82,7 +82,7 @@ function validateInputs(
   withExprNodes: ExprNodes[]
 ): void {
   // Verify ASTs is required
-  if (!TestyAST.verify || !TestyAST.verify.expression) {
+  if (!TestyAST.testy || !TestyAST.testy.expression) {
     throw new UserError({
       code: 'MISSING_VERIFICATION_EXPRESSION',
       message: 'Missing verification expression',
@@ -94,7 +94,7 @@ function validateInputs(
   if (!testyExprNodes || Object.keys(testyExprNodes).length === 0) {
     throw new InternalError({
       code: 'MISSING_VERIFY_NODES',
-      message: 'Missing verify expression nodes',
+      message: 'Missing testy expression nodes',
       details: { 
         TestyAST,
         testyExprNodes
@@ -123,7 +123,7 @@ function validateInputs(
 ```typescript
 function validateFinalStructure(testyTarget: TestyTarget): void {
   // Verify Target must have a root node
-  const verifyRootNode = findRootNode(testyTarget.verify.nodes);
+  const verifyRootNode = findRootNode(testyTarget.testy.nodes);
   if (!verifyRootNode) {
     throw new InternalError({
       code: 'MISSING_VERIFY_ROOT',
@@ -177,8 +177,8 @@ function validateFinalStructure(testyTarget: TestyTarget): void {
 
 ```typescript
 function validateAllNodesHaveEvaluators(testyTarget: TestyTarget): void {
-  // Check verify expression nodes
-  Object.entries(testyTarget.verify.nodes).forEach(([id, node]) => {
+  // Check testy expression nodes
+  Object.entries(testyTarget.testy.nodes).forEach(([id, node]) => {
     if (!node.eval) {
       throw new InternalError({
         code: 'MISSING_EVALUATOR',
@@ -211,8 +211,8 @@ function validateAllNodesHaveEvaluators(testyTarget: TestyTarget): void {
 
 ```typescript
 function checkForNodeCycles(testyTarget: TestyTarget): void {
-  // Check verify expression nodes
-  checkNodesForCycles(testyTarget.verify.nodes);
+  // Check testy expression nodes
+  checkNodesForCycles(testyTarget.testy.nodes);
   
   // Check with expression nodes
   testyTarget.with.forEach(withExpr => {
@@ -304,7 +304,7 @@ For bugs in the builder implementation:
 // Missing nodes for expressions
 throw new InternalError({
   code: 'MISSING_VERIFY_NODES',
-  message: 'Missing verify expression nodes',
+  message: 'Missing testy expression nodes',
   details: { 
     TestyAST,
     testyExprNodes
@@ -370,7 +370,7 @@ function handleBuilderError(error, TestyAST) {
 function createPlaceholderExpression(): TestyTarget {
   // Create a minimal expression that will pass verification
   return {
-    verify: {
+    testy: {
       code: 'true',
       loc: [0, 0],
       nodes: {
@@ -391,7 +391,7 @@ function createPlaceholderExpression(): TestyTarget {
 ```typescript
 // Input
 const TestyAST = {
-  verify: {
+  testy: {
     expression: "user.age >= minAge",
     loc: [1, 8]
   },
@@ -413,7 +413,7 @@ const TestyAST = {
   ]
 };
 
-const testyExprNodes = { ... };  // Generated nodes for verify expression
+const testyExprNodes = { ... };  // Generated nodes for testy expression
 const withExprNodes = [{ ... }, { ... }];  // Generated nodes for with expressions
 
 // Build verify target
@@ -425,7 +425,7 @@ const testyTarget = buildTestyTarget(
 
 // Result
 {
-  verify: {
+  testy: {
     code: "user.age >= minAge",
     loc: [1, 8],
     nodes: { ... }
@@ -454,6 +454,6 @@ const testyTarget = buildTestyTarget(
 ## See Also
 
 - [Transformation Architecture](./testy-transformation-architecture.md)
-- [TestyDSL Parser](./testy-verify-dsl-parser.md) 
+- [TestyDSL Parser](./testy-testy-dsl-parser.md) 
 - [Expression Node Generator](./testy-expression-node-generator.md)
 - [Verify Target Schema](./testy-target-schema.md)

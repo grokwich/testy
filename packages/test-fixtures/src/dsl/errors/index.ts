@@ -6,7 +6,7 @@
 
 // Export renamed items from throws.ts to avoid naming conflicts
 export {
-    errVerify,
+    errTesty,
     ValidationError,
     validateEmail,
     expectError,
@@ -16,7 +16,7 @@ export {
 
 // Export renamed items from malformed.ts to avoid naming conflicts
 export {
-    malVerify,
+    malTesty,
     missingWithArg,
     invalidMessage,
     circularReference,

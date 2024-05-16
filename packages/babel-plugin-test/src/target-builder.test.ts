@@ -13,7 +13,7 @@ import { buildTestyTarget } from '../../babel-plugin/src/target-builder.js';
 import { getLogger } from '../../shared/src/index.js';
 
 // Module logger
-const logger = getLogger('test:verify-builder');
+const logger = getLogger('test:testy-builder');
 
 
 // Add type declaration to make traverse callable
@@ -113,15 +113,15 @@ function processCode(code: string): TestyTarget | null {
         // Create mock NodePath
         const mockPath = createMockPath(callExpr);
 
-        // Parse verify DSL
+        // Parse testy DSL
         const testyAST = parseTestyDSL(mockPath);
 
         if (!testyAST) {
-            throw new Error('Failed to parse verify DSL');
+            throw new Error('Failed to parse testy DSL');
         }
 
         // Generate expression nodes for the main verification expression
-        const { nodes: verifyNodes } = buildExpressionNodes(testyAST.verify.expression);
+        const { nodes: testyNodes } = buildExpressionNodes(testyAST.testy.expression);
 
         // Generate expression nodes for with expressions
         const withNodes = testyAST.with.map(w => {
@@ -129,8 +129,8 @@ function processCode(code: string): TestyTarget | null {
             return nodes;
         });
 
-        // Generate verify expression with all nodes
-        return buildTestyTarget(testyAST, verifyNodes, withNodes, true);
+        // Generate testy expression with all nodes
+        return buildTestyTarget(testyAST, testyNodes, withNodes, true);
     } catch (error) {
         logger.error('Error processing code:', { error });
         return null;
@@ -139,44 +139,44 @@ function processCode(code: string): TestyTarget | null {
 
 describe('TestyTarget Builder', () => {
     it('should process a basic verification', () => {
-        const code = 'verify(x > 5)';
+        const code = 'testy(x > 5)';
         const expr = processCode(code);
 
         expect(expr).not.toBeNull();
-        expect(expr?.verify.code).toBe('x > 5');
+        expect(expr?.testy.code).toBe('x > 5');
         expect(expr?.with).toHaveLength(0);
         expect(expr?.msg).toBeUndefined();
         expect(expr?.throws).toBeUndefined();
     });
 
     it('should process a verification with message', () => {
-        const code = 'verify(x > 5).msg("Value must be greater than 5")';
+        const code = 'testy(x > 5).msg("Value must be greater than 5")';
         const expr = processCode(code);
 
         expect(expr).not.toBeNull();
-        expect(expr?.verify.code).toBe('x > 5');
+        expect(expr?.testy.code).toBe('x > 5');
         expect(expr?.with).toHaveLength(0);
         expect(expr?.msg).toBeDefined();
         expect(expr?.msg?.template).toBe('Value must be greater than 5');
     });
 
     it('should process a verification with context', () => {
-        const code = 'verify(x > 5).with("value", x)';
+        const code = 'testy(x > 5).with("value", x)';
         const expr = processCode(code);
 
         expect(expr).not.toBeNull();
-        expect(expr?.verify.code).toBe('x > 5');
+        expect(expr?.testy.code).toBe('x > 5');
         expect(expr?.with).toHaveLength(1);
         expect(expr?.with[0].name).toBe('value');
         expect(expr?.with[0].code).toBe('x');
     });
 
     it('should process a complete verification DSL', () => {
-        const code = 'verify(x > 5).msg("Value #{value} must be greater than #{min}").with("value", x).with("min", 5)';
+        const code = 'testy(x > 5).msg("Value #{value} must be greater than #{min}").with("value", x).with("min", 5)';
         const expr = processCode(code);
 
         expect(expr).not.toBeNull();
-        expect(expr?.verify.code).toBe('x > 5');
+        expect(expr?.testy.code).toBe('x > 5');
         expect(expr?.with).toHaveLength(2);
         expect(expr?.msg).toBeDefined();
         expect(expr?.msg?.template).toBe('Value #{value} must be greater than #{min}');
@@ -187,7 +187,7 @@ describe('TestyTarget Builder', () => {
     });
 
     it('should process a verification with throws', () => {
-        const code = 'verify(validateEmail("invalid")).throws(ValidationError)';
+        const code = 'testy(validateEmail("invalid")).throws(ValidationError)';
         const expr = processCode(code);
 
         expect(expr).not.toBeNull();
@@ -197,13 +197,13 @@ describe('TestyTarget Builder', () => {
 
     // Test node structure
     it('should create expression nodes with parent references', () => {
-        const code = 'verify(x > 5)';
+        const code = 'testy(x > 5)';
         const expr = processCode(code);
 
         expect(expr).not.toBeNull();
 
         // Get the nodes
-        const nodes = expr?.verify.nodes || {};
+        const nodes = expr?.testy.nodes || {};
 
         // Should have at least 3 nodes (x, 5, x > 5)
         expect(Object.keys(nodes).length).toBeGreaterThanOrEqual(3);

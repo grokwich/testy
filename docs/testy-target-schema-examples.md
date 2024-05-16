@@ -8,13 +8,13 @@ This document provides examples of the TestyTarget structure for various verific
 
 Original code:
 ```typescript
-verify(x > 5);
+testy(x > 5);
 ```
 
 Generated structure:
 ```typescript
 {
-  verify: {
+  testy: {
     code: "x > 5",
     loc: [1, 7],
     nodes: {
@@ -44,14 +44,14 @@ Generated structure:
 
 Original code:
 ```typescript
-verify(x > 5)
+testy(x > 5)
   .msg('Value must be greater than 5');
 ```
 
 Generated structure:
 ```typescript
 {
-  verify: {
+  testy: {
     code: "x > 5",
     loc: [1, 7],
     nodes: {
@@ -87,13 +87,13 @@ Generated structure:
 
 Original code:
 ```typescript
-verify(user.age >= minAge);
+testy(user.age >= minAge);
 ```
 
 Generated structure:
 ```typescript
 {
-  verify: {
+  testy: {
     code: "user.age >= minAge",
     loc: [1, 7],
     nodes: {
@@ -128,7 +128,7 @@ Generated structure:
 
 Original code:
 ```typescript
-verify(user.profile.age >= minAge)
+testy(user.profile.age >= minAge)
   .msg('User age #{age} must be at least #{required}')
   .with('age', user.profile.age)
   .with('required', config.minAge);
@@ -137,7 +137,7 @@ verify(user.profile.age >= minAge)
 Generated structure:
 ```typescript
 {
-  verify: {
+  testy: {
     code: "user.profile.age >= minAge",
     loc: [1, 7],
     nodes: {
@@ -223,13 +223,13 @@ Generated structure:
 
 Original code:
 ```typescript
-verify(getData() > threshold);
+testy(getData() > threshold);
 ```
 
 Generated structure:
 ```typescript
 {
-  verify: {
+  testy: {
     code: "getData() > threshold",
     loc: [1, 7],
     nodes: {
@@ -264,14 +264,14 @@ Generated structure:
 
 Original code:
 ```typescript
-verify(response.status === 200)
+testy(response.status === 200)
   .with('response', await fetch('/api'));
 ```
 
 Generated structure:
 ```typescript
 {
-  verify: {
+  testy: {
     code: "response.status === 200",
     loc: [1, 7],
     nodes: {
@@ -321,13 +321,13 @@ Generated structure:
 
 Original code:
 ```typescript
-verify(user.profile.age > user.profile.minAge);
+testy(user.profile.age > user.profile.minAge);
 ```
 
 Generated structure (with node reuse):
 ```typescript
 {
-  verify: {
+  testy: {
     code: "user.profile.age > user.profile.minAge",
     loc: [1, 7],
     nodes: {
@@ -367,13 +367,13 @@ Generated structure (with node reuse):
 
 Original code:
 ```typescript
-verify(1 + 2 > value);
+testy(1 + 2 > value);
 ```
 
 Generated structure (with constant folding):
 ```typescript
 {
-  verify: {
+  testy: {
     code: "1 + 2 > value",
     loc: [1, 7],
     nodes: {
@@ -403,4 +403,4 @@ Generated structure (with constant folding):
 
 - [Verify Target Schema](./testy-target-schema.md)
 - [Expression Node Generator](./testy-expression-node-generator.md)
-- [Verify Target Builder](./testy-verify-expression-builder.md)
+- [Verify Target Builder](./testy-testy-expression-builder.md)

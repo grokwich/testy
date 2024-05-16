@@ -15,7 +15,7 @@ describe('L2: DSL Parsing (Simple)', () => {
     it('should correctly represent a basic TestyAST structure', () => {
         // Create a TestyAST manually (what we expect from parsing)
         const testyAST: TestyAST = {
-            verify: {
+            testy: {
                 expression: 'x > 5',
                 loc: [1, 10]
             },
@@ -24,14 +24,14 @@ describe('L2: DSL Parsing (Simple)', () => {
 
         // Basic validation
         expect(testyAST).toBeDefined();
-        expect(testyAST.verify.expression).toBe('x > 5');
+        expect(testyAST.testy.expression).toBe('x > 5');
         expect(testyAST.with).toEqual([]);
     });
 
     it('should correctly represent an AST with message', () => {
         // ast with message
         const testyAST: TestyAST = {
-            verify: {
+            testy: {
                 expression: 'x > 5',
                 loc: [1, 10]
             },
@@ -44,7 +44,7 @@ describe('L2: DSL Parsing (Simple)', () => {
 
         // Validation
         expect(testyAST).toBeDefined();
-        expect(testyAST.verify.expression).toBe('x > 5');
+        expect(testyAST.testy.expression).toBe('x > 5');
         expect(testyAST.msg).toBeDefined();
         expect(testyAST.msg?.template).toBe('Value must be greater than 5');
         expect(testyAST.with).toEqual([]);
@@ -53,7 +53,7 @@ describe('L2: DSL Parsing (Simple)', () => {
     it('should correctly represent an AST with context variables', () => {
         // ast with context
         const testyAST: TestyAST = {
-            verify: {
+            testy: {
                 expression: 'x > min',
                 loc: [1, 10]
             },
@@ -73,7 +73,7 @@ describe('L2: DSL Parsing (Simple)', () => {
 
         // Validation
         expect(testyAST).toBeDefined();
-        expect(testyAST.verify.expression).toBe('x > min');
+        expect(testyAST.testy.expression).toBe('x > min');
         expect(testyAST.with).toHaveLength(2);
         expect(testyAST.with[0].name).toBe('x');
         expect(testyAST.with[0].expression).toBe('value');
@@ -84,7 +84,7 @@ describe('L2: DSL Parsing (Simple)', () => {
     it('should correctly represent an AST with throws', () => {
         // ast with throws
         const testyAST: TestyAST = {
-            verify: {
+            testy: {
                 expression: 'validateEmail(email)',
                 loc: [1, 10]
             },
@@ -97,7 +97,7 @@ describe('L2: DSL Parsing (Simple)', () => {
 
         // Validation
         expect(testyAST).toBeDefined();
-        expect(testyAST.verify.expression).toBe('validateEmail(email)');
+        expect(testyAST.testy.expression).toBe('validateEmail(email)');
         expect(testyAST.throws).toBeDefined();
         expect(testyAST.throws?.errorType).toBe('ValidationError');
     });
@@ -105,7 +105,7 @@ describe('L2: DSL Parsing (Simple)', () => {
     it('should correctly represent a complex AST', () => {
         // Complex call-chain
         const testyAST: TestyAST = {
-            verify: {
+            testy: {
                 expression: 'x > min && x < max',
                 loc: [1, 10]
             },
@@ -138,7 +138,7 @@ describe('L2: DSL Parsing (Simple)', () => {
 
         // Validation
         expect(testyAST).toBeDefined();
-        expect(testyAST.verify.expression).toBe('x > min && x < max');
+        expect(testyAST.testy.expression).toBe('x > min && x < max');
         expect(testyAST.msg).toBeDefined();
         expect(testyAST.msg?.template).toBe('Value must be between #{min} and #{max}');
         expect(testyAST.with).toHaveLength(3);
@@ -154,7 +154,7 @@ describe('L2: Source Text to TestyAST Transformation', () => {
     it('should transform source code text to TestyAST structure', () => {
         // Source code with a verification DSL
         const js_source = `
-            verify(x > 5)
+            testy(x > 5)
                 .msg("Value must be greater than 5")
                 .with("x", value)
         `;
@@ -186,7 +186,7 @@ describe('L2: Source Text to TestyAST Transformation', () => {
 
         // Verify the call-chain structure
         expect(testyAST).toBeDefined();
-        expect(testyAST?.verify.expression).toBe('x > 5');
+        expect(testyAST?.testy.expression).toBe('x > 5');
         expect(testyAST?.msg).toBeDefined();
         expect(testyAST?.msg?.template).toBe('Value must be greater than 5');
         expect(testyAST?.with).toHaveLength(1);
@@ -197,7 +197,7 @@ describe('L2: Source Text to TestyAST Transformation', () => {
     it('should transform DSL code with complex expressions', () => {
         // Source with complex expressions
         const source = `
-            verify(obj.value > getMinimum() && checkPermission(user, 'read'))
+            testy(obj.value > getMinimum() && checkPermission(user, 'read'))
                 .msg("Value #{objValue} must be greater than #{min} with permission")
                 .with("objValue", obj.value)
                 .with("min", getMinimum())
@@ -215,8 +215,8 @@ describe('L2: Source Text to TestyAST Transformation', () => {
 
         // Verify the complex AST structure
         expect(testyAST).toBeDefined();
-        expect(testyAST?.verify.expression).toContain('obj.value > getMinimum()');
-        expect(testyAST?.verify.expression).toContain('checkPermission');
+        expect(testyAST?.testy.expression).toContain('obj.value > getMinimum()');
+        expect(testyAST?.testy.expression).toContain('checkPermission');
         expect(testyAST?.msg).toBeDefined();
         expect(testyAST?.msg?.template).toContain('#{objValue}');
         expect(testyAST?.msg?.template).toContain('#{min}');
@@ -233,11 +233,11 @@ describe('L2: Source Text to TestyAST Transformation', () => {
         // Source with common patterns seen in real code
         const js_source = `
             function validateUser(user) {
-                verify(user.age >= 18)
+                testy(user.age >= 18)
                     .msg("User must be at least 18 years old, but was #{age}")
                     .with("age", user.age);
 
-                verify(user.email.includes('@'))
+                testy(user.email.includes('@'))
                     .msg("Invalid email format: #{email}")
                     .with("email", user.email);
             }
@@ -252,9 +252,9 @@ describe('L2: Source Text to TestyAST Transformation', () => {
         const testyAST = parseTestyDSL(callExprPath);
         console.debug('TestyAST result:', testyAST);
 
-        // verify DSL structure
+        // testy DSL structure
         expect(testyAST).toBeDefined();
-        expect(testyAST?.verify.expression).toBe('user.age >= 18');
+        expect(testyAST?.testy.expression).toBe('user.age >= 18');
         expect(testyAST?.msg).toBeDefined();
         expect(testyAST?.msg?.template).toContain('at least 18 years old');
         expect(testyAST?.with).toHaveLength(1);

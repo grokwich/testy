@@ -2,7 +2,7 @@
 
 ## Overview
 
-Testy implements a verification DSL system using a layered transformation approach. The system transforms code like `verify(x > 5).msg("Error message")` into optimized runtime verification functions that maintain detailed error reporting and contextual information.
+Testy implements a verification DSL system using a layered transformation approach. The system transforms code like `testy(x > 5).msg("Error message")` into optimized runtime verification functions that maintain detailed error reporting and contextual information.
 
 This document outlines the layered architecture, the responsibilities of each layer, and how they interact to provide the complete verification system.
 
@@ -12,7 +12,7 @@ Testy's architecture is divided into distinct layers, each with specific respons
 
 ```mermaid
 flowchart TD
-    A[Source Code\nverify(x > 5).msg("Error")] --> B[Layer 1: Core Types]
+    A[Source Code\ntesty(x > 5).msg("Error")] --> B[Layer 1: Core Types]
     B --> C[Layer 2: DSL Parsing]
     C --> D[Layer 3: Expression Generation]
     D --> E[Layer 4: Verify Builder]
@@ -36,7 +36,7 @@ flowchart TD
 
 **Documentation**:
 - [Core Schema Definitions](./testy-target-schema.md)
-- [Schema Examples](./testy-verify-expr-schema-examples.md)
+- [Schema Examples](./testy-testy-expr-schema-examples.md)
 
 **Test Coverage**:
 - `L1-types.test.ts`: Type validations
@@ -46,7 +46,7 @@ flowchart TD
 
 **Purpose**: Transform Babel AST of verification DSL into `TestyAST` structures.
 
-**Input**: Babel AST of verify DSL (`verify(x > 5).msg("Error")`)  
+**Input**: Babel AST of testy DSL (`testy(x > 5).msg("Error")`)  
 **Output**: `TestyAST` object with expression details
 
 **Key Components**:
@@ -57,7 +57,7 @@ flowchart TD
 - `@cmdr-dev/testy-babel-plugin` (`dsl-parser.ts`)
 
 **Documentation**:
-- [DSL Parsing Process](./testy-verify-dsl-parser.md)
+- [DSL Parsing Process](./testy-testy-dsl-parser.md)
 
 **Test Coverage**:
 - `L2-dsl-parser.test.ts`: DSL parsing
@@ -65,8 +65,8 @@ flowchart TD
 ### Layer 3: Expression Generation
 
 **Purpose**: 
-Build expression nodes from TestyAST verify()/with() source expressions.
-A set of Expression Nodes are built for the verify() expression and each of the with() expressions.
+Build expression nodes from TestyAST testy()/with() source expressions.
+A set of Expression Nodes are built for the testy() expression and each of the with() expressions.
 
 **Input**: `TestyAST` object  
 **Output**: Expression nodes with parent references.
@@ -101,10 +101,10 @@ A set of Expression Nodes are built for the verify() expression and each of the 
 - `@cmdr-dev/testy-babel-plugin` (`target-builder.ts`)
 
 **Documentation**:
-- [Verification Expression Building](./testy-verify-expression-builder.md)
+- [Verification Expression Building](./testy-testy-expression-builder.md)
 
 **Test Coverage**:
-- `L4-verify-build.test.ts`: Verification expression building
+- `L4-testy-build.test.ts`: Verification expression building
 
 ### Layer 5: Runtime Verification
 
@@ -120,7 +120,7 @@ A set of Expression Nodes are built for the verify() expression and each of the 
 - Error handling
 
 **Packages**:
-- `@cmdr-dev/testy-core` (`verify.ts`)
+- `@cmdr-dev/testy-core` (`testy.ts`)
 
 **Documentation**:
 - [Runtime Verification](./testy-target-verification.md)
@@ -156,13 +156,13 @@ Here's an example of how a verification expression transforms through the layers
 
 1. **Original Code**:
    ```js
-   verify(x > 5).msg("Value #{x} must be greater than 5").with("x", x);
+   testy(x > 5).msg("Value #{x} must be greater than 5").with("x", x);
    ```
 
 2. **After Layer 2 (DSL Parsing)**:
    ```js
    {
-     verify: { expression: "x > 5", loc: [1, 10] },
+     testy: { expression: "x > 5", loc: [1, 10] },
      msg: { template: "Value #{x} must be greater than 5", loc: [1, 20] },
      with: [{ name: "x", expression: "x", loc: [1, 30] }]
    }
@@ -184,7 +184,7 @@ Here's an example of how a verification expression transforms through the layers
 4. **After Layer 4 (Verify Builder)**:
    ```js
    {
-     verify: {
+     testy: {
        code: "x > 5",
        loc: [1, 10],
        nodes: { ... }
@@ -212,7 +212,7 @@ Here's an example of how a verification expression transforms through the layers
    import { __testy_eval } from '@cmdr-dev/testy-core';
    
    __testy_eval({
-     verify: { code: "x > 5", loc: [1, 10], nodes: {...} },
+     testy: { code: "x > 5", loc: [1, 10], nodes: {...} },
      msg: { template: "Value #{x} must be greater than 5", loc: [1, 20] },
      with: [{ name: "x", code: "x", loc: [1, 30], nodes: {...} }]
    });
@@ -246,11 +246,11 @@ Each layer must be tested independently to ensure correct behavior before integr
 
 2. **Layer 2 Tests**
    - Test DSL to TestyAST conversion
-   - Verify DSL parsing with different configurations
+   - Testy DSL parsing with different configurations
    - Test error handling during parsing
 
 3. **Layer 3 Tests**
-   - Verify expression node generation
+   - Testy expression node generation
    - Test parent-child relationships
    - Validate evaluator function creation
 

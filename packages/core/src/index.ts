@@ -5,14 +5,14 @@
  */
 
 // Import types we need to reference in this file
-import { TestyDSL, VerifyConfig } from './types.js';
+import { TestyDSL, TestyConfig } from './types.js';
 import { getLogger } from '@cmdr-dev/testy-shared';
 
 // Export all types from types.js
 export * from './types.js';
 
 // Export runtime verification
-export { __testy_eval } from './verify.js';
+export { __testy_eval } from './testy.js';
 
 // Module logger
 const logger = getLogger('core');
@@ -20,32 +20,32 @@ const logger = getLogger('core');
 /**
  * Type definition for a verification function.
  */
-export interface VerifyFunction {
+export interface TestyFunction {
     (expression: any): TestyDSL;
-    config: VerifyConfig;
+    config: TestyConfig;
 }
 
 /**
- * Default configuration for verification instances.
+ * Default configuration for testy instances.
  */
-const DEFAULT_CONFIG: VerifyConfig = {
+const DEFAULT_CONFIG: TestyConfig = {
     name: "default",
     enabled: true
 };
 
 /**
- * Map of registered verification instances.
+ * Map of registered testy instances.
  */
-const verifyInstances: Record<string, VerifyFunction> = {};
+const verifyInstances: Record<string, TestyFunction> = {};
 
 /**
- * Create a verification instance with custom configuration.
+ * Create a testy instance with custom configuration.
  *
  * @param config Configuration options
  * @returns Verify function instance with the given config.
  */
-export function createVerify(config: VerifyConfig): VerifyFunction {
-    const verifyConfig: VerifyConfig = {
+export function createTesty(config: TestyConfig): TestyFunction {
+    const testyConfig: TestyConfig = {
         ...DEFAULT_CONFIG,
         ...config
     };
@@ -56,25 +56,25 @@ export function createVerify(config: VerifyConfig): VerifyFunction {
      * @param expression Expression to verify
      * @returns TestyDSL
      */
-    const verify = function(expression: any): TestyDSL {
-        const testyDSL = new TestyDSLImpl(verifyConfig, expression);
+    const testy = function(expression: any): TestyDSL {
+        const testyDSL = new TestyDSLImpl(testyConfig, expression);
         return testyDSL;
-    } as VerifyFunction;
+    } as TestyFunction;
 
     // Store instance by name
-    verifyInstances[verifyConfig.name] = verify;
+    verifyInstances[testyConfig.name] = testy;
 
-    // Add config to verify function
-    verify.config = verifyConfig;
+    // Add config to testy function
+    testy.config = testyConfig;
 
-    return verify;
+    return testy;
 }
 
 /**
  * Implementation of the verification DSL.
  */
 class TestyDSLImpl implements TestyDSL {
-    private config: VerifyConfig;
+    private config: TestyConfig;
     private expression: any;
     private message?: string;
     private withValues: Array<{ name: string; value: any }> = [];
@@ -86,7 +86,7 @@ class TestyDSLImpl implements TestyDSL {
      * @param config Verification configuration
      * @param expression Expression to verify
      */
-    constructor(config: VerifyConfig, expression: any) {
+    constructor(config: TestyConfig, expression: any) {
         this.config = config;
         this.expression = expression;
     }
@@ -185,4 +185,4 @@ class TestyDSLImpl implements TestyDSL {
 export * from './utils.js';
 
 // Note: We don't create default instances to avoid polluting global space
-// Applications should create their own instances using createVerify()
+// Applications should create their own instances using createTesty()

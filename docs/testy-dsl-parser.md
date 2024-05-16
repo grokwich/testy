@@ -7,7 +7,7 @@ This document outlines the process of extracting information from verification D
 The VeriryDSL parser visits Babel AST nodes to extract information for building the TestyAST:
 
 ```javascript
-verify(x > 5)
+testy(x > 5)
   .msg("Value must be greater than 5")
   .with("x", value)
   .throws(ValidationError);
@@ -19,7 +19,7 @@ It converts these DSL call-chains into a unified data structure for later proces
 
 ```typescript
 interface TestyAST {
-  verify: {
+  testy: {
     expression: string;    // Expression to verify
     loc: [number, number]; // Source location [line, column]
   };
@@ -51,7 +51,7 @@ function parseTestyDSL(path: NodePath): TestyAST | null {
     if (!isValidVerifyCall(path)) {
       throw new UserError({
         code: 'NOT_A_VERIFY_CALL',
-        message: 'Not a verify() call',
+        message: 'Not a testy() call',
         details: { path: path.toString() }
       });
     }
@@ -116,7 +116,7 @@ function isValidVerifyCall(path: NodePath): boolean {
 
 ```typescript
 function parseDSL(callExprPath: NodePath): TestyAST {
-  // Get verify expression
+  // Get testy expression
   const args = callExprPath.get('arguments');
   
   if (!args.length) {
@@ -129,7 +129,7 @@ function parseDSL(callExprPath: NodePath): TestyAST {
   
   // Create basic testyAST structure
   const testyAST: TestyAST = {
-    verify: {
+    testy: {
       expression: args[0].toString(),
       loc: getSourceLocation(args[0])
     },
@@ -264,7 +264,7 @@ function processThrowsMethod(args: NodePath[], testyAST: TestyAST): void {
 ```typescript
 function validateTestyAST(testyAST: TestyAST): void {
   // testyAST is required
-  if (!testyAST.verify || !testyAST.verify.expression) {
+  if (!testyAST.testy || !testyAST.testy.expression) {
     throw new UserError({
       code: 'MISSING_VERIFICATION_EXPRESSION',
       message: 'Missing verification expression',
@@ -359,7 +359,7 @@ throw new DslParserError({
 
 ```typescript
 // Original source code
-verify(user.age > 18)
+testy(user.age > 18)
   .msg("User must be at least #{min} years old, but was #{age}")
   .with("age", user.age)
   .with("min", 18);
@@ -370,7 +370,7 @@ const testyAST = parseTestyDSL(callExprPath);
 
 // Resulting TestyAST
 {
-  verify: {
+  testy: {
     expression: "user.age > 18",
     loc: [1, 8]
   },

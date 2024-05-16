@@ -9,7 +9,7 @@ export interface TestyAST {
     /**
      * Main verification expression.
      */
-    verify: {
+    testy: {
         /**
          * Expression source code.
          */
@@ -112,7 +112,7 @@ export interface TestyTarget {
     /**
      * Main verification expression.
      */
-    verify: {
+    testy: {
         /**
          * Source code of expression.
          */
@@ -191,7 +191,7 @@ export interface TestyTarget {
 }
 
 /**
- *  Fluent Verify DSL.
+ *  Fluent Testy DSL.
  */
 export interface TestyDSL {
     /**
@@ -218,11 +218,11 @@ export interface TestyDSL {
 }
 
 /**
- * Configuration options for createVerify().
+ * Configuration options for createTesty().
  */
-export interface VerifyConfig {
+export interface TestyConfig {
     /**
-     * Name of this verification instance.
+     * Name of this testy instance.
      */
     name: string;
 

@@ -9,7 +9,7 @@ The TestyTarget is the core data structure that represents a complete verificati
 ```typescript
 interface TestyTarget {
   // Main verification expression
-  verify: {
+  testy: {
     code: string;              // Source code of expression
     loc: [number, number];     // [line, column]
     nodes: ExprNodes;          // Expression nodes with evaluators
@@ -52,7 +52,7 @@ The main verification expression:
 
 ```typescript
 {
-  verify: {
+  testy: {
     code: "userAge > minAge",
     loc: [1, 7],
     nodes: {
@@ -184,7 +184,7 @@ Optional configuration flags:
 
 ```typescript
 const testyTarget: TestyTarget = {
-  verify: {
+  testy: {
     code: "userAge > minAge",
     loc: [1, 7],
     nodes: {
@@ -260,6 +260,6 @@ const testyTarget: TestyTarget = {
 ## See Also
 
 - [Transformation Architecture](./testy-transformation-architecture.md)
-- [TestyDSL Parser](./testy-verify-dsl-parser.md)
+- [TestyDSL Parser](./testy-testy-dsl-parser.md)
 - [Expression Node Generator](./testy-expression-node-generator.md)
-- [Verify Target Builder](./testy-verify-expression-builder.md)
+- [Verify Target Builder](./testy-testy-expression-builder.md)

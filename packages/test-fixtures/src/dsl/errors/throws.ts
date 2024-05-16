@@ -4,9 +4,9 @@
  * These fixtures demonstrate call-chains with expected errors.
  */
 
-import { createVerify } from '@cmdr-dev/testy-core';
+import { createTesty } from '@cmdr-dev/testy-core';
 
-export const errVerify = createVerify({ name: 'testy', enabled: true });
+export const errTesty = createTesty({ name: 'testy', enabled: true });
 
 /**
  * Custom error class for testing
@@ -32,14 +32,14 @@ export function validateEmail(email: string): boolean {
  * Verification expecting an error.
  */
 export const expectError = () => {
-    errVerify(validateEmail('invalid-email')).throws(ValidationError);
+    errTesty(validateEmail('invalid-email')).throws(ValidationError);
 };
 
 /**
  * Verification expecting a specific error type.
  */
 export const expectSpecificError = () => {
-    errVerify(() => {
+    errTesty(() => {
         throw new TypeError('Type error');
     }).throws(TypeError);
 };
@@ -49,7 +49,7 @@ export const expectSpecificError = () => {
  */
 export const throwsChains = {
     basic: {
-        verify: {
+        testy: {
             expression: 'validateEmail("invalid")',
             loc: [1, 10]
         },
@@ -60,7 +60,7 @@ export const throwsChains = {
         with: []
     },
     withMessage: {
-        verify: {
+        testy: {
             expression: 'validateEmail(email)',
             loc: [1, 10]
         },
@@ -81,7 +81,7 @@ export const throwsChains = {
         ]
     },
     specificError: {
-        verify: {
+        testy: {
             expression: '() => { throw new TypeError("Type error"); }',
             loc: [1, 10]
         },

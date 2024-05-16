@@ -2,7 +2,7 @@
 
 ## Overview
 
-The transformation system converts verify() method chains into optimized TestyTarget structures through a series of focused, functional transformations. Each transformation step produces an immutable data structure that feeds into the next step.
+The transformation system converts testy() method chains into optimized TestyTarget structures through a series of focused, functional transformations. Each transformation step produces an immutable data structure that feeds into the next step.
 
 ## Transformation Pipeline
 
@@ -26,10 +26,10 @@ graph TD
 ```
 
 ### Phase 1: DSL Parsing
-- Input: Babel AST node representing a verify() call chain
+- Input: Babel AST node representing a testy() call chain
 - Output: TestyAST structure
 - Responsibility: Extract AST information from source DSL
-- See: `docs/testy-verify-dsl-parser.md`
+- See: `docs/testy-testy-dsl-parser.md`
 
 ### Phase 2: Node Generation
 - Input: Expression strings from TestyAST
@@ -41,12 +41,12 @@ graph TD
 - Input: TestyAST and expression nodes
 - Output: Complete TestyTarget
 - Responsibility: Combine and validate final structure
-- See: `docs/testy-verify-expression-builder.md`
+- See: `docs/testy-testy-expression-builder.md`
 
 ## Core Functions
 
 ```typescript
-// Phase 1: Parse verify DSL (from Babel AST).
+// Phase 1: Parse testy DSL (from Babel AST).
 function parseTestyDSL(astNode: BabelNodePath): TestyAST;
 
 // Phase 2: Generate expression nodes
@@ -67,7 +67,7 @@ The transformation is orchestrated through a simple functional pipeline:
 ```typescript
 function transformVerifyCall(astNode: BabelNodePath): TestyTarget {
   try {
-    // Phase 1: Parse the Verify DSL
+    // Phase 1: Parse the Testy DSL
     const testyAST = parseTestyDSL(astNode);
     if (!testyAST) {
       throw new UserError({
@@ -78,7 +78,7 @@ function transformVerifyCall(astNode: BabelNodePath): TestyTarget {
     }
     
     // Phase 2: Generate nodes
-    const testyExprNodes = buildExpressionNodes(testyAST.verify.expression);
+    const testyExprNodes = buildExpressionNodes(testyAST.testy.expression);
     const withExprNodes = testyAST.with.map(w => 
       buildExpressionNodes(w.expression)
     );
@@ -164,8 +164,8 @@ Represents developer mistakes in using the Testy API.
 // Invalid DSL structure
 throw new UserError({
   code: 'INVALID_DSL_STRUCTURE',
-  message: 'Verification DSL chain cannot contain multiple verify() calls',
-  details: { dslSource: 'verify(x > 5).msg("Error").verify(y < 10)' }
+  message: 'Verification DSL chain cannot contain multiple testy() calls',
+  details: { dslSource: 'testy(x > 5).msg("Error").testy(y < 10)' }
 });
 
 // Invalid expression syntax
@@ -270,7 +270,7 @@ The transformation pipeline is designed for memory efficiency:
 
 ## See Also
 
-- [TestyDSL Parser](./testy-verify-dsl-parser.md)
+- [TestyDSL Parser](./testy-testy-dsl-parser.md)
 - [Expression Node Generator](./testy-expression-node-generator.md)
-- [Verify Target Builder](./testy-verify-expression-builder.md)
+- [Verify Target Builder](./testy-testy-expression-builder.md)
 - [Verify Target Schema](./testy-target-schema.md)

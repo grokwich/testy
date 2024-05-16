@@ -4,23 +4,23 @@
  * These fixtures demonstrate problematic or malformed call-chains.
  */
 
-import { createVerify } from '@cmdr-dev/testy-core';
+import { createTesty } from '@cmdr-dev/testy-core';
 
-export const malVerify = createVerify({ name: 'testy', enabled: true });
+export const malTesty = createTesty({ name: 'testy', enabled: true });
 
 /**
  * Verification with a missing with argument.
  */
 export const missingWithArg = () => {
     // @ts-expect-error Intentionally malformed call-chain
-    malVerify(x > 5).with("x");
+    malTesty(x > 5).with("x");
 };
 
 /**
  * Verification with an invalid message template.
  */
 export const invalidMessage = () => {
-    malVerify(true).msg("Missing closing brace: #{x");
+    malTesty(true).msg("Missing closing brace: #{x");
 };
 
 /**
@@ -29,7 +29,7 @@ export const invalidMessage = () => {
 export const circularReference = () => {
     const obj: any = {};
     obj.self = obj;
-    malVerify(true).with("circular", obj);
+    malTesty(true).with("circular", obj);
 };
 
 /**
@@ -37,7 +37,7 @@ export const circularReference = () => {
  */
 export const malformedChains = {
     missingArg: {
-        verify: {
+        testy: {
             expression: 'x > 5',
             loc: [1, 10]
         },
@@ -51,7 +51,7 @@ export const malformedChains = {
         ]
     },
     invalidMsg: {
-        verify: {
+        testy: {
             expression: 'true',
             loc: [1, 10]
         },
@@ -62,7 +62,7 @@ export const malformedChains = {
         with: []
     },
     invalidExpr: {
-        verify: {
+        testy: {
             // Invalid expression syntax
             expression: 'if (x > 5) { return true; }',
             loc: [1, 10]
@@ -70,7 +70,7 @@ export const malformedChains = {
         with: []
     },
     unreferencedVariable: {
-        verify: {
+        testy: {
             expression: 'x > 5',
             loc: [1, 10]
         },

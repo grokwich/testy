@@ -106,15 +106,15 @@ function processCode(code: string): TestyTarget | null {
         // Create mock NodePath
         const mockPath = createMockPath(callExpr);
 
-        // Parse verify DSL
+        // Parse testy DSL
         const testyAST = parseTestyDSL(mockPath);
 
         if (!testyAST) {
-            throw new Error('Failed to parse verify DSL');
+            throw new Error('Failed to parse testy DSL');
         }
 
         // Generate expression nodes for the main verification expression
-        const { nodes: verifyNodes } = buildExpressionNodes(testyAST.verify.expression);
+        const { nodes: testyNodes } = buildExpressionNodes(testyAST.testy.expression);
 
         // Generate expression nodes for with expressions
         const withNodes = testyAST.with.map(w => {
@@ -122,8 +122,8 @@ function processCode(code: string): TestyTarget | null {
             return nodes;
         });
 
-        // Generate verify expression with all nodes
-        return buildTestyTarget(testyAST, verifyNodes, withNodes, true);
+        // Generate testy expression with all nodes
+        return buildTestyTarget(testyAST, testyNodes, withNodes, true);
     } catch (error) {
         testLogger.error('Error processing code:', { error });
         return null;
@@ -140,7 +140,7 @@ describe('L5: Runtime Verification', () => {
 
     describe('Basic Expression Evaluation', () => {
         it('should evaluate a simple expression successfully', () => {
-            const code = 'verify(10 > 5)';
+            const code = 'testy(10 > 5)';
             const expr = processCode(code);
 
             expect(expr).not.toBeNull();
@@ -150,7 +150,7 @@ describe('L5: Runtime Verification', () => {
         });
 
         it('should throw for a failing expression', () => {
-            const code = 'verify(10 < 5)';
+            const code = 'testy(10 < 5)';
             const expr = processCode(code);
 
             expect(expr).not.toBeNull();
@@ -160,7 +160,7 @@ describe('L5: Runtime Verification', () => {
         });
 
         it('should skip disabled verifications', () => {
-            const code = 'verify(false)';
+            const code = 'testy(false)';
             const expr = processCode(code);
 
             expect(expr).not.toBeNull();
@@ -175,7 +175,7 @@ describe('L5: Runtime Verification', () => {
 
     describe('Context Building', () => {
         it('should evaluate with expressions for context', () => {
-            const code = 'verify(value > min).with("value", 10).with("min", 5)';
+            const code = 'testy(value > min).with("value", 10).with("min", 5)';
             const expr = processCode(code);
 
             expect(expr).not.toBeNull();
@@ -185,7 +185,7 @@ describe('L5: Runtime Verification', () => {
         });
 
         it('should handle nested expressions', () => {
-            const code = 'verify(obj.value > obj.min).with("obj", { value: 10, min: 5 })';
+            const code = 'testy(obj.value > obj.min).with("obj", { value: 10, min: 5 })';
             const expr = processCode(code);
 
             expect(expr).not.toBeNull();
@@ -197,7 +197,7 @@ describe('L5: Runtime Verification', () => {
 
     describe('Message Formatting', () => {
         it('should throw with custom message', () => {
-            const code = 'verify(10 < 5).msg("Value must be less than 5")';
+            const code = 'testy(10 < 5).msg("Value must be less than 5")';
             const expr = processCode(code);
 
             expect(expr).not.toBeNull();
@@ -214,7 +214,7 @@ describe('L5: Runtime Verification', () => {
         });
 
         it('should interpolate values in message template', () => {
-            const code = 'verify(value < min).msg("Value #{value} must be less than #{min}").with("value", 10).with("min", 5)';
+            const code = 'testy(value < min).msg("Value #{value} must be less than #{min}").with("value", 10).with("min", 5)';
             const expr = processCode(code);
 
             expect(expr).not.toBeNull();
@@ -233,7 +233,7 @@ describe('L5: Runtime Verification', () => {
 
     describe('Error Handling', () => {
         it('should include evaluation steps in verification errors', () => {
-            const code = 'verify(x > 5).with("x", 3)';
+            const code = 'testy(x > 5).with("x", 3)';
             const expr = processCode(code);
 
             expect(expr).not.toBeNull();
@@ -251,7 +251,7 @@ describe('L5: Runtime Verification', () => {
         });
 
         it('should handle property access on null objects', () => {
-            const code = 'verify(user.profile.age > 18).with("user", null)';
+            const code = 'testy(user.profile.age > 18).with("user", null)';
             const expr = processCode(code);
 
             expect(expr).not.toBeNull();
@@ -277,7 +277,7 @@ describe('L5: Runtime Verification', () => {
                 fn: () => { throw new Error('Custom error'); }
             };
 
-            const code = 'verify(fn())';
+            const code = 'testy(fn())';
             const expr = processCode(code);
 
             expect(expr).not.toBeNull();
@@ -300,7 +300,7 @@ describe('L5: Runtime Verification', () => {
 
     describe('Three-Tier Error Handling', () => {
         it('should allow VerificationErrors to bubble up', () => {
-            const code = 'verify(x > 5).with("x", 3)';
+            const code = 'testy(x > 5).with("x", 3)';
             const expr = processCode(code);
 
             // Should throw VerificationError
@@ -317,7 +317,7 @@ describe('L5: Runtime Verification', () => {
                 }
             };
 
-            const code = 'verify(badProperty.value > 0)';
+            const code = 'testy(badProperty.value > 0)';
             const expr = processCode(code);
 
             // Should not throw

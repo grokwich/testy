@@ -26,7 +26,7 @@ function __testy_eval(
     
     // Then evaluate main expression
     const result = evaluateExpression(
-      testyTarget.verify.nodes,
+      testyTarget.testy.nodes,
       withContext
     );
     
@@ -64,7 +64,7 @@ function __testy_eval(
         message: 'An unexpected error occurred during verification',
         details: {
           originalError: error,
-          source: testyTarget?.verify?.code || 'unknown',
+          source: testyTarget?.testy?.code || 'unknown',
           context
         }
       });
@@ -99,7 +99,7 @@ function reportUnexpectedError(error: InternalError): void {
 // Helper to get user-friendly guidance for common errors
 function getErrorGuidance(error: UserError): string {
   if (error instanceof DslSyntaxError) {
-    return 'Check the order of your Verify DSL methods. The correct order is: verify() → msg() → with() → throws()';
+    return 'Check the order of your Testy DSL methods. The correct order is: testy() → msg() → with() → throws()';
   }
   if (error instanceof ExpressionSyntaxError) {
     return 'The expression contains syntax errors. Check for missing parentheses, operators, or typos.';
@@ -325,7 +325,7 @@ class TestyError extends Error {
 This is the primary error type representing a legitimate verification failure:
 
 ```typescript
-// For when verify() expression evaluates to false
+// For when testy() expression evaluates to false
 class VerificationError extends TestyError {
   constructor(details: {
     message: string;
@@ -361,7 +361,7 @@ class ContextError extends UserError {}
 
 **Examples**:
 - Invalid DSL method order (e.g., `.with()` after `.throws()`)
-- Invalid JavaScript syntax in verify() expression
+- Invalid JavaScript syntax in testy() expression
 - Invalid context variable names/references
 
 ```typescript
@@ -369,7 +369,7 @@ class ContextError extends UserError {}
 throw new DslSyntaxError({
   code: 'INVALID_DSL_ORDER',
   message: 'msg() must come before with() in verification DSL',
-  details: { dslSource: 'verify(x > 5).with("x", 10).msg("Error")' }
+  details: { dslSource: 'testy(x > 5).with("x", 10).msg("Error")' }
 });
 ```
 
@@ -440,7 +440,7 @@ try {
       message: 'An unexpected error occurred during verification',
       details: {
         originalError: error,
-        source: testyTarget?.verify?.code || 'unknown',
+        source: testyTarget?.testy?.code || 'unknown',
         context
       }
     });
@@ -467,11 +467,11 @@ throw new VerificationError({
 
 **2. UserError (Developer Mistake)**
 ```typescript
-// Invalid DSL: verify().msg().verify()
+// Invalid DSL: testy().msg().testy()
 throw new DslSyntaxError({
   code: 'INVALID_DSL_STRUCTURE',
-  message: 'Verification DSL cannot contain multiple verify() calls',
-  details: { dslSource: 'verify(x > 5).msg("Error").verify(y < 10)' }
+  message: 'Verification DSL cannot contain multiple testy() calls',
+  details: { dslSource: 'testy(x > 5).msg("Error").testy(y < 10)' }
 });
 
 // Will be handled by
@@ -501,7 +501,7 @@ Here's a complete example of the verification process with error handling:
 
 ```typescript
 // Original code
-verify(user.profile.age >= minAge)
+testy(user.profile.age >= minAge)
   .msg('User age #{age} must be at least #{required}')
   .with('age', user.profile.age)
   .with('required', config.minAge);
@@ -527,7 +527,7 @@ try {
   
   // 2. Evaluate main expression
   const result = evaluateExpression(
-    testyTarget.verify.nodes,
+    testyTarget.testy.nodes,
     withContext
   );
   
@@ -565,7 +565,7 @@ function handleNonVerificationError(error, testyTarget, context) {
       message: 'An unexpected error occurred during verification',
       details: {
         originalError: error,
-        source: testyTarget?.verify?.code || 'unknown',
+        source: testyTarget?.testy?.code || 'unknown',
         context
       }
     });

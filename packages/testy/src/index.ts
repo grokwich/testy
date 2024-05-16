@@ -6,10 +6,10 @@
 
 // Re-export core API
 export {
-    createVerify,
-    VerifyFunction,
+    createTesty,
+    TestyFunction,
     TestyDSL,
-    VerifyConfig,
+    TestyConfig,
     TestyTarget,
     VerificationError,
     ExprNode,

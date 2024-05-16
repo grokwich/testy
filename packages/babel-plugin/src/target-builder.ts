@@ -24,7 +24,7 @@ class VerifyBuilderError extends TestyError {
 
 // Define TestyTarget locally to avoid import issues
 export interface TestyTarget {
-    verify: {
+    testy: {
         code: string;
         loc: [number, number];
         nodes: ExprNodes;
@@ -49,14 +49,14 @@ export interface TestyTarget {
 import { getLogger, LogLevel } from '@cmdr-dev/testy-shared';
 
 // Module logger
-const logger = getLogger('babel-plugin:verify-builder');
+const logger = getLogger('babel-plugin:testy-builder');
 
 
 /**
  * Generate a TestyTarget from a TestyAST and expression nodes.
  *
  * @param TestyAST TestyAST from VerifyDLS parser
- * @param testyExprNodes Expression nodes for verify expression
+ * @param testyExprNodes Expression nodes for testy expression
  * @param withExprNodes Expression nodes for with expressions
  * @param suppressErrors Whether to suppress errors or throw them (default: false)
  * @returns Final TestyTarget structure
@@ -74,9 +74,9 @@ export function buildTestyTarget(
 
         // Build verify target
         const testyTarget: TestyTarget = {
-            verify: {
-                code: TestyAST.verify.expression,
-                loc: TestyAST.verify.loc,
+            testy: {
+                code: TestyAST.testy.expression,
+                loc: TestyAST.testy.loc,
                 nodes: testyExprNodes
             },
             with: []
@@ -128,7 +128,7 @@ export function buildTestyTarget(
  * Validate inputs to the builder.
  *
  * @param TestyAST TestyAST to validate
- * @param testyExprNodes Verify expression nodes
+ * @param testyExprNodes Testy expression nodes
  * @param withExprNodes With expression nodes
  * @throws Error if inputs are invalid
  */
@@ -138,7 +138,7 @@ function validateInputs(
     withExprNodes: ExprNodes[]
 ): void {
     // Verify AST is required
-    if (!TestyAST.verify || !TestyAST.verify.expression) {
+    if (!TestyAST.testy || !TestyAST.testy.expression) {
         throw new UserError({
             code: 'MISSING_VERIFICATION_EXPRESSION',
             message: 'Missing verification expression',
@@ -146,11 +146,11 @@ function validateInputs(
         });
     }
 
-    // Verify expression nodes are required
+    // Testy expression nodes are required
     if (!testyExprNodes || Object.keys(testyExprNodes).length === 0) {
         throw new InternalError({
             code: 'MISSING_VERIFY_NODES',
-            message: 'Missing verify expression nodes',
+            message: 'Missing testy expression nodes',
             details: {
                 TestyAST,
                 testyExprNodes
@@ -236,8 +236,8 @@ function extractTemplateVariables(template: string): string[] {
  * @throws Error if any node is missing an evaluator
  */
 function validateAllNodesHaveEvaluators(testyTarget: TestyTarget): void {
-    // Check verify expression nodes
-    Object.entries(testyTarget.verify.nodes).forEach(([id, node]) => {
+    // Check testy expression nodes
+    Object.entries(testyTarget.testy.nodes).forEach(([id, node]) => {
         if (!node.eval) {
             throw new InternalError({
                 code: 'MISSING_EVALUATOR',
@@ -272,13 +272,13 @@ function validateAllNodesHaveEvaluators(testyTarget: TestyTarget): void {
  * @throws Error if structure is invalid
  */
 function validateExpressionStructure(testyTarget: TestyTarget): void {
-    // Validate verify expression has a root node
-    const verifyExpr = testyTarget.verify
-    const verifyRootNode = findRootNode(verifyExpr.nodes);
+    // Validate testy expression has a root node
+    const testyExpr = testyTarget.testy
+    const verifyRootNode = findRootNode(testyExpr.nodes);
     if (!verifyRootNode) {
         throw new InternalError({
             code: 'MISSING_VERIFY_ROOT',
-            message: 'Verify expression missing',
+            message: 'Testy expression missing',
             details: { testyTarget }
         });
     }
@@ -414,7 +414,7 @@ function handleBuilderError(
 function createPlaceholderExpression(): TestyTarget {
     // Create a minimal expression that will pass verification
     return {
-        verify: {
+        testy: {
             code: 'true',
             loc: [0, 0],
             nodes: {

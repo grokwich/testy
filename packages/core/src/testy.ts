@@ -15,7 +15,7 @@ import { formatMessage, buildEvaluationSteps, findRootNode } from "./utils.js";
 import { getLogger, LogLevel } from '@cmdr-dev/testy-shared';
 
 // Module logger
-const logger = getLogger('core:verify');
+const logger = getLogger('core:testy');
 
 /**
  * Evaluates a TestyTarget and throws an error if verification fails.
@@ -36,7 +36,7 @@ export function __testy_eval(testyTarget: TestyTarget, context: Record<string, a
         const withContext = buildWithContext(testyTarget, context);
 
         // Then evaluate main expression
-        const result = evaluateExpression(testyTarget.verify.nodes, withContext);
+        const result = evaluateExpression(testyTarget.testy.nodes, withContext);
 
         // Check result
         if (!result) {
@@ -74,7 +74,7 @@ export function __testy_eval(testyTarget: TestyTarget, context: Record<string, a
                 message: `An unexpected error occurred during verification: ${wrappedError.message}`,
                 details: {
                     originalError: wrappedError,
-                    source: testyTarget?.verify?.code || 'unknown',
+                    source: testyTarget?.testy?.code || 'unknown',
                     context
                 }
             });
@@ -278,7 +278,7 @@ function getErrorGuidance(error: UserError): string {
 
     switch (errorName) {
         case 'DslSyntaxError':
-            return 'Check the order of your chain methods. The correct order is: verify() → msg() → with() → throws()';
+            return 'Check the order of your chain methods. The correct order is: testy() → msg() → with() → throws()';
         case 'ExpressionSyntaxError':
             return 'The expression contains syntax errors. Check for missing parentheses, operators, or typos.';
         case 'ContextError':

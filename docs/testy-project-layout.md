@@ -42,7 +42,7 @@ packages/core/
 ├── src/
 │   ├── index.ts           # Public API and factory function
 │   ├── types.ts           # Core type definitions
-│   ├── verify.ts          # Runtime verification
+│   ├── testy.ts          # Runtime verification
 │   └── utils.ts           # Helper utilities
 ```
 
@@ -50,7 +50,7 @@ packages/core/
 - `TestyAST` interface - DSL parsing output
 - `ExprNode`/`ExprNodes` types - Expression node structure
 - `TestyTarget` interface - Final verification structure
-- `createVerify` factory function - Creates verification instances
+- `createTesty` factory function - Creates testy instances
 - `__testy_eval` function - Runtime verification
 
 ## Babel Plugin Package
@@ -84,7 +84,7 @@ packages/babel-plugin-test/
 ├── src/
 │   ├── dsl-parser/        # Phase 1: TestyAST parsing tests
 │   ├── expr-generator/      # Phase 2: Expression node generation tests
-│   ├── verify-builder/      # Phase 3: TestyTarget assembly tests
+│   ├── testy-builder/      # Phase 3: TestyTarget assembly tests
 │   ├── runtime/             # Phase 4: Runtime verification tests
 │   ├── test-runner.ts       # Test execution framework
 │   └── fixtures/            # Test cases
@@ -117,11 +117,11 @@ Project documentation is organized by topic:
 ```
 docs/
 ├── testy-transformation-architecture.md  # Overall architecture
-├── testy-verify-dsl-parser.md         # DSL parsing process
+├── testy-testy-dsl-parser.md         # DSL parsing process
 ├── testy-expression-node-generator.md   # Node generation process
-├── testy-verify-expression-builder.md   # Final assembly process
+├── testy-testy-expression-builder.md   # Final assembly process
 ├── testy-target-schema.md          # Core schema definitions
-├── testy-verify-expr-schema-examples.md # Schema examples
+├── testy-testy-expr-schema-examples.md # Schema examples
 ├── testy-target-verification.md        # Runtime verification details
 ├── testy-client-api.md                  # Factory function and verify API
 ├── testy-testing-strategy.md            # Testing approach
@@ -165,7 +165,7 @@ Key configuration files:
 ## Development Workflow
 
 1. **Factory Function and Client API** (`packages/core/src/index.ts`)
-   - Implements `createVerify` factory function
+   - Implements `createTesty` factory function
    - Defines verification DSL methods
    - Provides configuration options
 
@@ -184,7 +184,7 @@ Key configuration files:
    - Combines components
    - Produces final structure
 
-5. **Runtime Layer** (`packages/core/src/verify.ts`)
+5. **Runtime Layer** (`packages/core/src/testy.ts`)
    - Evaluates expressions
    - Manages context
    - Handles errors

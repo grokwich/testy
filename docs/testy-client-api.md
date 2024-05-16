@@ -2,13 +2,13 @@
 
 ## Core Factory Function
 
-The `createVerify()` factory function is the primary way to create verification instances in Testy.
+The `createTesty()` factory function is the primary way to create testy instances in Testy.
 
 ```typescript
-function createVerify(config: VerifyConfig): typeof verify;
+function createTesty(config: TestyConfig): typeof testy;
 
-interface VerifyConfig {
-  name: string;          // Name of this verification instance
+interface TestyConfig {
+  name: string;          // Name of this testy instance
   enabled: boolean;      // Whether verifications are enabled
   formatter?: Formatter; // Custom error formatter
   reporter?: Reporter;   // Custom error reporter
@@ -18,8 +18,8 @@ interface VerifyConfig {
 ### Basic Usage
 
 ```typescript
-// Create a named verification instance
-const assert = createVerify({ 
+// Create a named testy instance
+const assert = createTesty({ 
   name: 'assert', 
   enabled: true 
 });
@@ -36,11 +36,11 @@ assert(user.age >= 18)
 > 
 > Testy will automatically create an implicit `assert()` function if one has not been 
 > explicitly created by the first call to any verification function. This ensures 
-> there's always a default verification instance available.
+> there's always a default testy instance available.
 
 ### Configuration Options
 
-- **name**: Identifier for this verification instance
+- **name**: Identifier for this testy instance
 - **enabled**: Whether verifications are active
 - **formatter** (optional): Custom error message formatter
 - **reporter** (optional): Custom error reporting handler
@@ -69,18 +69,18 @@ interface TestyDSL {
 Verification method chains must follow this grammar:
 
 ```
-verify_dsl = verify(<expression>) -> msg(<template>)? -> with(<name>, <value>)* -> throws(<type>)?
+verify_dsl = testy(<expression>) -> msg(<template>)? -> with(<name>, <value>)* -> throws(<type>)?
 ```
 
 Where:
-- `verify(<expression>)` is required and must come first
+- `testy(<expression>)` is required and must come first
 - `msg(<template>)` is optional but must come immediately after verify if used
 - `with(<name>, <value>)` can be used multiple times after msg
 - `throws(<type>)` is optional and must come last if used
 
 ### Method Details
 
-#### verify(expression)
+#### testy(expression)
 Entry point that accepts the verification expression:
 ```typescript
 assert(user.age >= minAge);

@@ -4,36 +4,36 @@
  * Basic verification with a boolean expression.
  */
 
-import { createVerify } from '@cmdr-dev/testy-core';
+import { createTesty } from '@cmdr-dev/testy-core';
 
-export const basicVerify = createVerify({ name: 'testy', enabled: true });
+export const basicTesty = createTesty({ name: 'testy', enabled: true });
 
 /**
  * Basic verification with a simple boolean expression.
  */
 export const simpleVerification = () => {
-    basicVerify(true === true);
+    basicTesty(true === true);
 };
 
 /**
  * Basic verification with a numeric comparison.
  */
 export const numericVerification = () => {
-    basicVerify(10 > 5);
+    basicTesty(10 > 5);
 };
 
 /**
  * Basic verification with a string comparison.
  */
 export const stringVerification = () => {
-    basicVerify('test' === 'test');
+    basicTesty('test' === 'test');
 };
 
 /**
  * Basic verification with a negated condition.
  */
 export const negatedVerification = () => {
-    basicVerify(!(10 < 5));
+    basicTesty(!(10 < 5));
 };
 
 /**
@@ -41,7 +41,7 @@ export const negatedVerification = () => {
  */
 export const compoundVerification = (b:string = 'b') => {
     // Using !== for string comparison is intentional for testing
-    basicVerify(10 > 5 && 'a' !== b);
+    basicTesty(10 > 5 && 'a' !== b);
 };
 
 /**

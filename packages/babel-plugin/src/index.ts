@@ -94,7 +94,7 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                 }
             },
 
-            // Process call expressions (potential verify DSLs)
+            // Process call expressions (potential testy DSLs)
             CallExpression(path: any) {
                 try {
                     // Skip if already processed
@@ -105,12 +105,12 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                     // Parse the verification DSL
                     const testyAST = parseTestyDSL(path);
 
-                    // Skip if not a verify DSL
+                    // Skip if not a testy DSL
                     if (!testyAST) {
                         return;
                     }
 
-                    const { nodes: testyExprNodes } = buildExpressionNodes(testyAST.verify.expression)
+                    const { nodes: testyExprNodes } = buildExpressionNodes(testyAST.testy.expression)
 
                     // Generate the with expression nodes
                     const withExprNodes = testyAST.with.map(w => {
@@ -127,16 +127,16 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                     );
 
                     // Transform to __testy_eval call
-                    const verifyCall = generateTestyScript(testyTarget, testyVerifyIdentifier);
+                    const testyCall = generateTestyScript(testyTarget, testyVerifyIdentifier);
 
                     // Mark as processed to avoid re-processing
-                    (verifyCall as any).skipProcessing = true;
+                    (testyCall as any).skipProcessing = true;
 
                     // Replace the chain with the testy call
-                    path.replaceWith(verifyCall);
+                    path.replaceWith(testyCall);
                 } catch (err: unknown) {
                     const error = err instanceof Error ? err : new Error(String(err));
-                    logger.error(`Error transforming verify DSL: ${error.message}`);
+                    logger.error(`Error transforming testy DSL: ${error.message}`);
                     // Continue with the next chain to avoid breaking the build
                 }
             }
@@ -155,7 +155,7 @@ function generateTestyScript(
     testyTarget: any,
     testyVerifyId: t.Identifier | null
 ): t.CallExpression {
-    // Create a object expression representing the verify expression
+    // Create a object expression representing the testy expression
     const verifyArg = targetToBabelAST(testyTarget);
 
     // Create the function call
@@ -175,7 +175,7 @@ function targetToBabelAST(testyTarget: any): t.ObjectExpression {
     const properties: t.ObjectProperty[] = [];
 
     // Verify Target
-    properties.push(target_verify_toBabelAST(testyTarget.verify));
+    properties.push(target_verify_toBabelAST(testyTarget.testy));
 
     // With expressions
     properties.push(target_with_toBabelAST(testyTarget.with));
@@ -199,26 +199,26 @@ function targetToBabelAST(testyTarget: any): t.ObjectExpression {
 }
 
 /**
- * transform target.verify to Babel AST.
+ * transform target.testy to Babel AST.
  *
  * @param verify Verify object to transform
- * @returns Babel AST property for verify expression
+ * @returns Babel AST property for testy expression
  */
-function target_verify_toBabelAST(verify: any): t.ObjectProperty {
+function target_verify_toBabelAST(testy: any): t.ObjectProperty {
     return t.objectProperty(
         t.identifier('testy'),
         t.objectExpression([
             t.objectProperty(
                 t.identifier('code'),
-                t.stringLiteral(verify.code)
+                t.stringLiteral(testy.code)
             ),
             t.objectProperty(
                 t.identifier('loc'),
-                target_location_toBabelAST(verify.loc)
+                target_location_toBabelAST(testy.loc)
             ),
             t.objectProperty(
                 t.identifier('nodes'),
-                target_expr_nodes_toBabelAST(verify.nodes)
+                target_expr_nodes_toBabelAST(testy.nodes)
             )
         ])
     );

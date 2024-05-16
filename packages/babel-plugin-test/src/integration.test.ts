@@ -37,7 +37,7 @@ describe('Testy Babel Plugin Integration', () => {
         expect(transformedCode).not.toContain('.throws(');
 
         // Verify structure of transformed code
-        expect(transformedCode).toContain('verify:');
+        expect(transformedCode).toContain('testy:');
         expect(transformedCode).toContain('with:');
 
         // Check for imports
@@ -67,7 +67,7 @@ describe('Testy Babel Plugin Integration', () => {
             // This is just a validation of the test setup, not the actual runtime test
             // Real runtime testing would require the ability to transform and run the code
             const transformed = transformSync(`
-                import { assert } from './verify';
+                import { assert } from './testy';
                 assert(true).msg("This should pass");
             `, {
                 plugins: [testyPlugin],

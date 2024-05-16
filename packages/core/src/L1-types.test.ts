@@ -11,17 +11,17 @@ import {
     ExprNode,
     ExprNodes,
     TestyTarget,
-    VerifyConfig,
+    TestyConfig,
     TestyDSL,
     VerificationError
 } from './types.js';
-import { createVerify } from './index.js';
+import { createTesty } from './index.js';
 
 describe('L1: Core Types and Structures', () => {
     describe('TestyAST', () => {
         it('should create a valid TestyAST with required properties', () => {
             const testyAST: TestyAST = {
-                verify: {
+                testy: {
                     expression: 'x > 5',
                     loc: [1, 10]
                 },
@@ -29,14 +29,14 @@ describe('L1: Core Types and Structures', () => {
             };
 
             expect(testyAST).toBeDefined();
-            expect(testyAST.verify.expression).toBe('x > 5');
-            expect(testyAST.verify.loc).toEqual([1, 10]);
+            expect(testyAST.testy.expression).toBe('x > 5');
+            expect(testyAST.testy.loc).toEqual([1, 10]);
             expect(testyAST.with).toBeInstanceOf(Array);
         });
 
         it('should support optional message property', () => {
             const testyAST: TestyAST = {
-                verify: {
+                testy: {
                     expression: 'x > 5',
                     loc: [1, 10]
                 },
@@ -53,7 +53,7 @@ describe('L1: Core Types and Structures', () => {
 
         it('should support with expressions', () => {
             const testyAST: TestyAST = {
-                verify: {
+                testy: {
                     expression: 'x > 5',
                     loc: [1, 10]
                 },
@@ -73,7 +73,7 @@ describe('L1: Core Types and Structures', () => {
 
         it('should support throws property', () => {
             const testyAST: TestyAST = {
-                verify: {
+                testy: {
                     expression: 'validateEmail(email)',
                     loc: [1, 10]
                 },
@@ -144,7 +144,7 @@ describe('L1: Core Types and Structures', () => {
             };
 
             const expr: TestyTarget = {
-                verify: {
+                testy: {
                     code: 'x > 5',
                     loc: [1, 10],
                     nodes: nodes
@@ -153,8 +153,8 @@ describe('L1: Core Types and Structures', () => {
             };
 
             expect(expr).toBeDefined();
-            expect(expr.verify.code).toBe('x > 5');
-            expect(expr.verify.nodes).toBe(nodes);
+            expect(expr.testy.code).toBe('x > 5');
+            expect(expr.testy.nodes).toBe(nodes);
         });
 
         it('should support complete verification structure', () => {
@@ -175,7 +175,7 @@ describe('L1: Core Types and Structures', () => {
             };
 
             const expr: TestyTarget = {
-                verify: {
+                testy: {
                     code: 'x > 5',
                     loc: [1, 10],
                     nodes: mainNodes
@@ -203,28 +203,28 @@ describe('L1: Core Types and Structures', () => {
         });
     });
 
-    describe('createVerify factory', () => {
+    describe('createTesty factory', () => {
         it('should create a verification function with proper config', () => {
-            const config: VerifyConfig = {
+            const config: TestyConfig = {
                 name: 'testVerify',
                 enabled: true
             };
 
-            const verify = createVerify(config);
+            const testy = createTesty(config);
 
-            expect(verify).toBeInstanceOf(Function);
-            expect(verify.config).toBeDefined();
-            expect(verify.config.name).toBe('testVerify');
-            expect(verify.config.enabled).toBe(true);
+            expect(testy).toBeInstanceOf(Function);
+            expect(testy.config).toBeDefined();
+            expect(testy.config.name).toBe('testVerify');
+            expect(testy.config.enabled).toBe(true);
         });
 
         it('should create a verification DSL', () => {
-            const verify = createVerify({
+            const testy = createTesty({
                 name: 'testVerify',
                 enabled: true
             });
 
-            const dsl = verify(true);
+            const dsl = testy(true);
 
             expect(dsl).toBeDefined();
             expect(typeof dsl.msg).toBe('function');
@@ -232,7 +232,7 @@ describe('L1: Core Types and Structures', () => {
             expect(typeof dsl.throws).toBe('function');
 
             // Test call-chaing
-            const fullDSL = verify(true)
+            const fullDSL = testy(true)
                 .msg('Test message')
                 .with('x', 10);
 

@@ -6,7 +6,7 @@
 
 // Export renamed items from with-vars.ts to avoid naming conflicts
 export {
-    varVerify,
+    varTesty,
     x, min, max,
     singleVarContext,
     multiVarContext,
@@ -16,7 +16,7 @@ export {
 
 // Export renamed items from with-obj.ts to avoid naming conflicts
 export {
-    objVerify,
+    objTesty,
     userObj,
     simpleObjectProperty,
     nestedObjectProperty,

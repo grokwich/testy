@@ -4,15 +4,15 @@
  * These fixtures demonstrate chains with message templates.
  */
 
-import { createVerify } from '@cmdr-dev/testy-core';
+import { createTesty } from '@cmdr-dev/testy-core';
 
-export const msgVerify = createVerify({ name: 'testy', enabled: true });
+export const msgTesty = createTesty({ name: 'testy', enabled: true });
 
 /**
  * Verification with a simple message.
  */
 export const simpleMessage = () => {
-    msgVerify(10 > 5).msg("Value must be greater than 5");
+    msgTesty(10 > 5).msg("Value must be greater than 5");
 };
 
 /**
@@ -22,7 +22,7 @@ export const templateMessage = () => {
     // Using parameter names to avoid reference errors
     const x = 10;
     const min = 5;
-    msgVerify(x > min).msg("Value #{x} must be greater than #{min}");
+    msgTesty(x > min).msg("Value #{x} must be greater than #{min}");
 };
 
 /**
@@ -30,7 +30,7 @@ export const templateMessage = () => {
  */
 export const messageChains = {
     simple: {
-        verify: {
+        testy: {
             expression: 'x > 5',
             loc: [1, 10]
         },
@@ -41,7 +41,7 @@ export const messageChains = {
         with: []
     },
     template: {
-        verify: {
+        testy: {
             expression: 'x > min',
             loc: [1, 10]
         },
@@ -52,7 +52,7 @@ export const messageChains = {
         with: []
     },
     withContext: {
-        verify: {
+        testy: {
             expression: 'x > min',
             loc: [1, 10]
         },

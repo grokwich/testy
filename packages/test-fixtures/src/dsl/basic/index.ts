@@ -6,7 +6,7 @@
 
 // Export renamed items from simple.ts to avoid naming conflicts
 export {
-    basicVerify,
+    basicTesty,
     simpleVerification,
     numericVerification,
     stringVerification,
@@ -18,7 +18,7 @@ export {
 
 // Export renamed items from with-msg.ts to avoid naming conflicts
 export {
-    msgVerify,
+    msgTesty,
     simpleMessage,
     templateMessage,
     messageChains

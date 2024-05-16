@@ -11,22 +11,22 @@ packages/babel-plugin-test/
 ├── src/
 │   ├── dsl-parser/        # Phase 1: TestyAST parsing tests
 │   ├── expr-generator/      # Phase 2: Expression node generation tests
-│   ├── verify-builder/      # Phase 3: TestyTarget assembly tests
+│   ├── testy-builder/      # Phase 3: TestyTarget assembly tests
 │   └── runtime/             # Phase 4: Runtime verification tests
 ```
 
 ## 1. TestyDSL Parser Tests
 
-Tests for extracting TestyAST structures from a source Verify DSL:
+Tests for extracting TestyAST structures from a source Testy DSL:
 
 ```typescript
 describe('TestyDSL Parser', () => {
   it('extracts verify dsl', () => {
-    const babelAST = parseJavascript(`verify(x > 5)`);
+    const babelAST = parseJavascript(`testy(x > 5)`);
     const testyAST = parseTestyDSL(babelAST);
     
     expect(testyAST).toEqual({
-      verify: {
+      testy: {
         expression: 'x > 5',
         loc: [1, 7]
       },
@@ -35,11 +35,11 @@ describe('TestyDSL Parser', () => {
   });
   
   it('extracts message template', () => {
-    const babelAST = parseJavascript(`verify(x > 5).msg('Value must be > 5')`);
+    const babelAST = parseJavascript(`testy(x > 5).msg('Value must be > 5')`);
     const TestyAST = parseTestyDSL(babelAST);
     
     expect(testyAST).toEqual({
-      verify: {
+      testy: {
         expression: 'x > 5',
         loc: [1, 7]
       },
@@ -53,13 +53,13 @@ describe('TestyDSL Parser', () => {
   
   it('extracts with expressions', () => {
     const babelAST = parseJavascript(`
-      verify(x > min)
+      testy(x > min)
         .with('min', config.minValue)
     `);
     const testyAST = parseTestyDSL(babelAST);
     
     expect(testyAST).toEqual({
-      verify: {
+      testy: {
         expression: 'x > min',
         loc: [2, 7]
       },
@@ -74,7 +74,7 @@ describe('TestyDSL Parser', () => {
   });
   
   it('handles error cases', () => {
-    const invalidBabelAst = parseJavascript(`notVerify(x)`);
+    const invalidBabelAst = parseJavascript(`notTesty(x)`);
     expect(() => parseTestyDSL(invalidBabelAst))
       .toThrow(/Not a verify\(\) call/);
   });
@@ -167,7 +167,7 @@ Tests for assembling the final TestyTarget structure:
 describe('TestyTarget Builder', () => {
   it('assembles complete structure', () => {
     const TestyAST = {
-      verify: {
+      testy: {
         expression: 'x > min',
         loc: [1, 7]
       },
@@ -184,21 +184,21 @@ describe('TestyTarget Builder', () => {
       ]
     };
     
-    const verifyNodes = buildExpressionNodes(TestyAST.verify.expression);
+    const testyNodes = buildExpressionNodes(TestyAST.testy.expression);
     const withNodes = TestyAST.with.map(w => 
       buildExpressionNodes(w.expression)
     );
     
     const testyTarget = buildTestyTarget(
       TestyAST,
-      verifyNodes,
+      testyNodes,
       withNodes
     );
     
     // Targeted assertions
-    expect(testyTarget.verify.code).toBe('x > min');
-    expect(testyTarget.verify.loc).toEqual([1, 7]);
-    expect(Object.keys(testyTarget.verify.nodes)).toHaveLength(3);
+    expect(testyTarget.testy.code).toBe('x > min');
+    expect(testyTarget.testy.loc).toEqual([1, 7]);
+    expect(Object.keys(testyTarget.testy.nodes)).toHaveLength(3);
     
     expect(testyTarget.msg.template)
       .toBe('Value #{x} must be greater than #{min}');
@@ -208,7 +208,7 @@ describe('TestyTarget Builder', () => {
     expect(Object.keys(testyTarget.with[0].nodes)).toHaveLength(2);
     
     // Verify root nodes exist
-    expect(Object.values(testyTarget.verify.nodes)
+    expect(Object.values(testyTarget.testy.nodes)
       .some(n => n.parent === null)).toBe(true);
     expect(Object.values(testyTarget.with[0].nodes)
       .some(n => n.parent === null)).toBe(true);
@@ -216,13 +216,13 @@ describe('TestyTarget Builder', () => {
   
   it('validates template variables', () => {
     const TestyAST = {
-      verify: { expression: 'x > 5', loc: [1, 1] },
+      testy: { expression: 'x > 5', loc: [1, 1] },
       msg: { template: 'Value #{missing}', loc: [2, 1] },
       with: []
     };
-    const verifyNodes = buildExpressionNodes('x > 5');
+    const testyNodes = buildExpressionNodes('x > 5');
     
-    expect(() => buildTestyTarget(TestyAST, verifyNodes, []))
+    expect(() => buildTestyTarget(TestyAST, testyNodes, []))
       .toThrow(/Message template variable not found/);
   });
 });
@@ -358,7 +358,7 @@ export function createTestTestyAST(
   withExpressions?: Array<{ name: string; expression: string; }>
 ): TestyAST {
   return {
-    verify: {
+    testy: {
       expression,
       loc: [1, 1]
     },
@@ -394,12 +394,12 @@ export function createTestTestyTarget(
     withExpressions
   );
   
-  const verifyNodes = buildExpressionNodes(TestyAST.verify.expression);
+  const testyNodes = buildExpressionNodes(TestyAST.testy.expression);
   const withNodes = TestyAST.with.map(w =>
     buildExpressionNodes(w.expression)
   );
   
-  return buildTestyTarget(TestyAST, verifyNodes, withNodes);
+  return buildTestyTarget(TestyAST, testyNodes, withNodes);
 }
 ```
 

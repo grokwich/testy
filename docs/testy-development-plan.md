@@ -12,11 +12,11 @@ This document outlines the implementation plan for the Testy verification system
   - Helper utilities (propAccess, etc.) in `packages/core/src/utils.ts`
 
 ### 1.2 TestyDSL Parser Implementation
-- Implement Babel-AST processor to extract the verify-DSL call-chain
+- Implement Babel-AST processor to extract the testy-DSL call-chain
 - Create DSL traversal logic in `packages/babel-plugin/src/dsl-parser.ts`
 - Build TestyAST generation with proper location tracking
 - Add validation for DSL structure
-- Implement as documented in `testy-verify-dsl-parser.md`
+- Implement as documented in `testy-testy-dsl-parser.md`
 
 ### 1.3 Expression Node Generator
 - Implement expression parsing in `packages/babel-plugin/src/expr-generator.ts`
@@ -29,26 +29,26 @@ This document outlines the implementation plan for the Testy verification system
 - Implement assembly logic in `packages/babel-plugin/src/target-builder.ts`
 - Create validation rules for the final structure
 - Build error handling for malformed chains
-- Implement as documented in `testy-verify-expression-builder.md`
+- Implement as documented in `testy-testy-expression-builder.md`
 
 ### 1.5 End-to-End Transformation Test
 - Create test harness for transformation pipeline
 - Implement sample verification cases
 - Validate complete transformation flow
-- Test against examples in `testy-verify-expr-schema-examples.md`
+- Test against examples in `testy-testy-expr-schema-examples.md`
 
 ## Phase 2: Runtime Implementation
 
 ### 2.1 Runtime Verification Function
-- Implement `__testy_eval` function in `packages/core/src/verify.ts`
+- Implement `__testy_eval` function in `packages/core/src/testy.ts`
 - Create context building from with expressions
 - Implement expression evaluation with parent references
 - Add error handling and message formatting
 - Implement as documented in `testy-target-verification.md`
 
 ### 2.2 Factory Function Implementation
-- Implement `createVerify` in `packages/core/src/index.ts`
-- Create verification DSL methods (verify, msg, with, throws)
+- Implement `createTesty` in `packages/core/src/index.ts`
+- Create verification DSL methods (testy, msg, with, throws)
 - Add configuration options (name, enabled, formatter, reporter)
 - Implement auto-creation feature
 - Implement as documented in `testy-client-api.md`
@@ -91,8 +91,8 @@ This document outlines the implementation plan for the Testy verification system
 
 ### Core Package
 - `types.ts`: Core type definitions (TestyAST, ExprNode, TestyTarget)
-- `verify.ts`: Runtime verification (__testy_eval implementation)
-- `index.ts`: Factory function and public API (createVerify, TestyDSL)
+- `testy.ts`: Runtime verification (__testy_eval implementation)
+- `index.ts`: Factory function and public API (createTesty, TestyDSL)
 - `utils.ts`: Helper utilities (propAccess, formatMessage)
 
 ### Babel Plugin Package

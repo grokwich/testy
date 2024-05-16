@@ -13,7 +13,7 @@ const logger = getLogger('babel-plugin:dsl-parser');
 
 // Define TestyAST type locally to avoid module resolution issues
 export interface TestyAST {
-    verify: {
+    testy: {
         expression: string;
         loc: [number, number];
     };
@@ -34,7 +34,7 @@ export interface TestyAST {
 }
 
 /**
- * Parse a verify() DSL call-chain into a TestyAST structure.
+ * Parse a testy() DSL call-chain into a TestyAST structure.
  *
  * @param path Root path of the DSL call-chain (usually a CallExpression)
  * @returns TestyAST structure or null if not a valid DSL expression
@@ -64,13 +64,13 @@ export function parseTestyDSL(path: NodePath): TestyAST | null {
         return testyAST;
     } catch (err: unknown) {
         const error = err instanceof Error ? err : new Error(String(err));
-        logger.error(`Error parsing verify DSL: ${error.message}`);
+        logger.error(`Error parsing testy DSL: ${error.message}`);
         return null;
     }
 }
 
 /**
- * Check if a path is a valid verify() call.
+ * Check if a path is a valid testy() call.
  *
  * @param path Path to check
  * @returns Whether it's a testy call
@@ -82,17 +82,17 @@ function isValidVerifyCall(path: NodePath): boolean {
 
     const callee = path.get('callee');
 
-    // Direct verify() call
+    // Direct testy() call
     if (callee.isIdentifier() && callee.node.name === 'testy') {
         return true;
     }
 
     // Does this function start the DSL?
-    // Either the function must be (testy) verify(), or an alias of verify(), such as assert() or testy().
-    // WARN: For now we are hardcoding the possible names to verify, assert, testy, expect.
-    // WARN: But we must generalize this to handle any verify() alias name!!
+    // Either the function must be (testy) testy(), or an alias of testy(), such as assert() or testy().
+    // WARN: For now we are hardcoding the possible names to assert, testy, expect.
+    // WARN: But we must generalize this to handle any testy() alias name!!
     if (callee.isIdentifier()) {
-        // Handling imported verify functions is more complex and would need scope analysis
+        // Handling imported testy functions is more complex and would need scope analysis
         // This is a simplified version
         const name = callee.node.name;
         return ['assert', 'testy', 'expect'].includes(name);
@@ -139,7 +139,7 @@ function parseDSL(rootPath: NodePath): TestyAST | null {
         return null;
     }
 
-    // Get the verify expression
+    // Get the testy(<expression_nodes>)
     const args = rootPath.get('arguments');
     if (!args.length) {
         throw new Error('Missing verification expression');
@@ -151,9 +151,9 @@ function parseDSL(rootPath: NodePath): TestyAST | null {
         throw new Error('Missing verification expression');
     }
 
-    // Create basic TestyAST instance with the verify expression
+    // Create basic TestyAST instance with the testy expression
     const testyAST: TestyAST = {
-        verify: {
+        testy: {
             expression: testyTarget.toString(),
             loc: getLocation(testyTarget)
         },
@@ -188,7 +188,7 @@ function findAllDslMethods(rootPath: NodePath, testyAST: TestyAST): void {
 
 /**
  * Traverse up a call-chain from the testy call, looking at each call expression
- * in the call-chain. This handles the structure verify().method1().method2()
+ * in the call-chain. This handles the structure testy().method1().method2()
  *
  * @param startPath Starting path (usually the testy call)
  * @param visitor Function to call on each chain node
@@ -204,7 +204,7 @@ function traverseCallChain(startPath: NodePath, visitor: (path: NodePath) => voi
         } else {
             // If it's not a chain method, check if it's part of a chained expression
             if (currentPath.isExpressionStatement()) {
-                // End of the call.chain (the whole verify().method1().method2() expression)
+                // End of the call.chain (the whole testy().method1().method2() expression)
                 break;
             } else {
                 // Continue traversing up if it might be part of a larger expression
@@ -284,8 +284,8 @@ function parseDSLMethod(path: NodePath, testyAST: TestyAST): void {
  * @throws Error if AST is invalid
  */
 function validateTestyAST(testyAST: TestyAST): void {
-    // call-chain must start with a verify() expression
-    if (!testyAST.verify || !testyAST.verify.expression) {
+    // call-chain must start with a testy() expression
+    if (!testyAST.testy || !testyAST.testy.expression) {
         throw new Error('Missing verification expression');
     }
 
