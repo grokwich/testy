@@ -6,8 +6,8 @@
 
 import { declare } from '@babel/helper-plugin-utils';
 import * as t from '@babel/types';
-import { parseVerifyDSL } from './dsl-parser.js';
-import { buildVerifyTarget } from './target-builder.js';
+import { parseTestyDSL } from './dsl-parser.js';
+import { buildTestyTarget } from './target-builder.js';
 import { getLogger } from '@cmdr-dev/testy-shared';
 import { buildExpressionNodes } from './expr-generator.js';
 
@@ -71,7 +71,7 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
             // Add import for the runtime function
             Program: {
                 enter(path: any) {
-                    // Create import for _testy_verify if it doesn't exist
+                    // Create import for __testy_eval if it doesn't exist
                     const importPath = options.importPath || DEFAULT_OPTIONS.importPath;
 
                     if (!importPath) {
@@ -80,8 +80,8 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
 
                     const importDeclaration = t.importDeclaration(
                         [t.importSpecifier(
-                            t.identifier('_testy_verify'),
-                            t.identifier('_testy_verify')
+                            t.identifier('__testy_eval'),
+                            t.identifier('__testy_eval')
                         )],
                         t.stringLiteral(importPath)
                     );
@@ -90,7 +90,7 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                     path.unshiftContainer('body', importDeclaration);
 
                     // Save the imported identifier for later use
-                    testyVerifyIdentifier = t.identifier('_testy_verify');
+                    testyVerifyIdentifier = t.identifier('__testy_eval');
                 }
             },
 
@@ -103,36 +103,36 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                     }
 
                     // Parse the verification DSL
-                    const verifyAST = parseVerifyDSL(path);
+                    const testyAST = parseTestyDSL(path);
 
                     // Skip if not a verify DSL
-                    if (!verifyAST) {
+                    if (!testyAST) {
                         return;
                     }
 
-                    const { nodes: verifyExprNodes } = buildExpressionNodes(verifyAST.verify.expression)
+                    const { nodes: testyExprNodes } = buildExpressionNodes(testyAST.verify.expression)
 
                     // Generate the with expression nodes
-                    const withExprNodes = verifyAST.with.map(w => {
+                    const withExprNodes = testyAST.with.map(w => {
                         const { nodes } = buildExpressionNodes(w.expression);
                         return nodes;
                     });
 
                     // Generate the verify target
-                    const verifyTarget = buildVerifyTarget(
-                        verifyAST,
-                        verifyExprNodes,
+                    const testyTarget = buildTestyTarget(
+                        testyAST,
+                        testyExprNodes,
                         withExprNodes,
                         true // suppress errors in production
                     );
 
-                    // Transform to _testy_verify call
-                    const verifyCall = generateVerifyScript(verifyTarget, testyVerifyIdentifier);
+                    // Transform to __testy_eval call
+                    const verifyCall = generateTestyScript(testyTarget, testyVerifyIdentifier);
 
                     // Mark as processed to avoid re-processing
                     (verifyCall as any).skipProcessing = true;
 
-                    // Replace the chain with the verify call
+                    // Replace the chain with the testy call
                     path.replaceWith(verifyCall);
                 } catch (err: unknown) {
                     const error = err instanceof Error ? err : new Error(String(err));
@@ -145,54 +145,54 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
 });
 
 /**
- * Create the final _testy_verify() call with the given verify target.
+ * Create the final __testy_eval() call with the given verify target.
  *
- * @param verifyTarget Verify Target to convert to BabelAST.
- * @param testyVerifyId Identifier for the _testy_verify function
+ * @param testyTarget Verify Target to convert to BabelAST.
+ * @param testyVerifyId Identifier for the __testy_eval function
  * @returns Babel-AST node for the complete Javascript representation.
  */
-function generateVerifyScript(
-    verifyTarget: any,
+function generateTestyScript(
+    testyTarget: any,
     testyVerifyId: t.Identifier | null
 ): t.CallExpression {
     // Create a object expression representing the verify expression
-    const verifyArg = targetToBabelAST(verifyTarget);
+    const verifyArg = targetToBabelAST(testyTarget);
 
     // Create the function call
     return t.callExpression(
-        testyVerifyId || t.identifier('_testy_verify'),
+        testyVerifyId || t.identifier('__testy_eval'),
         [verifyArg]
     );
 }
 
 /**
- * Convert an instance of VerifyTarget to Babel-AST (Javascript representation).
+ * Convert an instance of TestyTarget to Babel-AST (Javascript representation).
  *
- * @param verifyTarget Verify Target to transform
- * @returns Babel-AST (Javascript representation) of VerifyTarget.
+ * @param testyTarget Verify Target to transform
+ * @returns Babel-AST (Javascript representation) of TestyTarget.
  */
-function targetToBabelAST(verifyTarget: any): t.ObjectExpression {
+function targetToBabelAST(testyTarget: any): t.ObjectExpression {
     const properties: t.ObjectProperty[] = [];
 
     // Verify Target
-    properties.push(target_verify_toBabelAST(verifyTarget.verify));
+    properties.push(target_verify_toBabelAST(testyTarget.verify));
 
     // With expressions
-    properties.push(target_with_toBabelAST(verifyTarget.with));
+    properties.push(target_with_toBabelAST(testyTarget.with));
 
     // Optional msg
-    if (verifyTarget.msg) {
-        properties.push(target_msg_toBabelAST(verifyTarget.msg));
+    if (testyTarget.msg) {
+        properties.push(target_msg_toBabelAST(testyTarget.msg));
     }
 
     // Optional throws
-    if (verifyTarget.throws) {
-        properties.push(target_throws_toBabelAST(verifyTarget.throws));
+    if (testyTarget.throws) {
+        properties.push(target_throws_toBabelAST(testyTarget.throws));
     }
 
     // Optional enabled
-    if (verifyTarget.enabled !== undefined) {
-        properties.push(target_enabled_toBabelAST(verifyTarget.enabled));
+    if (testyTarget.enabled !== undefined) {
+        properties.push(target_enabled_toBabelAST(testyTarget.enabled));
     }
 
     return t.objectExpression(properties);
@@ -206,7 +206,7 @@ function targetToBabelAST(verifyTarget: any): t.ObjectExpression {
  */
 function target_verify_toBabelAST(verify: any): t.ObjectProperty {
     return t.objectProperty(
-        t.identifier('verify'),
+        t.identifier('testy'),
         t.objectExpression([
             t.objectProperty(
                 t.identifier('code'),

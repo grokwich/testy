@@ -1,7 +1,7 @@
 /**
  * Error chain fixtures
  *
- * VerifyDSL's with expected errors.
+ * TestyDSL's with expected errors.
  */
 
 // Export renamed items from throws.ts to avoid naming conflicts

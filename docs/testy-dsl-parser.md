@@ -1,10 +1,10 @@
-# Testy: VerifyDSL Parser
+# Testy: TestyDSL Parser
 
-This document outlines the process of extracting information from verification DSL in the source code to create a VerifyAST structure.
+This document outlines the process of extracting information from verification DSL in the source code to create a TestyAST structure.
 
 ## Overview
 
-The VeriryDSL parser visits Babel AST nodes to extract information for building the VerifyAST:
+The VeriryDSL parser visits Babel AST nodes to extract information for building the TestyAST:
 
 ```javascript
 verify(x > 5)
@@ -15,10 +15,10 @@ verify(x > 5)
 
 It converts these DSL call-chains into a unified data structure for later processing stages.
 
-## VerifyAST Structure
+## TestyAST Structure
 
 ```typescript
-interface VerifyAST {
+interface TestyAST {
   verify: {
     expression: string;    // Expression to verify
     loc: [number, number]; // Source location [line, column]
@@ -45,9 +45,9 @@ interface VerifyAST {
 ### 1. Entry Point
 
 ```typescript
-function parseVerifyDSL(path: NodePath): VerifyAST | null {
+function parseTestyDSL(path: NodePath): TestyAST | null {
   try {
-    // Check if path is a valid verify call
+    // Check if path is a valid testy call
     if (!isValidVerifyCall(path)) {
       throw new UserError({
         code: 'NOT_A_VERIFY_CALL',
@@ -56,13 +56,13 @@ function parseVerifyDSL(path: NodePath): VerifyAST | null {
       });
     }
     
-    // Extract VerifyAST
-    const verifyAST = parseDSL(path);
+    // Extract TestyAST
+    const testyAST = parseDSL(path);
     
     // Validate structure
-    validateVerifyAST(verifyAST);
+    validateTestyAST(testyAST);
     
-    return verifyAST;
+    return testyAST;
   } catch (error) {
     // Handle errors according to type
     if (error instanceof VerificationError) {
@@ -104,7 +104,7 @@ function isValidVerifyCall(path: NodePath): boolean {
   
   const callee = path.get('callee');
   
-  if (callee.isIdentifier() && callee.node.name === 'verify') {
+  if (callee.isIdentifier() && callee.node.name === 'testy') {
     return true;
   }
   
@@ -112,10 +112,10 @@ function isValidVerifyCall(path: NodePath): boolean {
 }
 ```
 
-### 3. VerifyAST extraction
+### 3. TestyAST extraction
 
 ```typescript
-function parseDSL(callExprPath: NodePath): VerifyAST {
+function parseDSL(callExprPath: NodePath): TestyAST {
   // Get verify expression
   const args = callExprPath.get('arguments');
   
@@ -127,8 +127,8 @@ function parseDSL(callExprPath: NodePath): VerifyAST {
     });
   }
   
-  // Create basic verifyAST structure
-  const verifyAST: VerifyAST = {
+  // Create basic testyAST structure
+  const testyAST: TestyAST = {
     verify: {
       expression: args[0].toString(),
       loc: getSourceLocation(args[0])
@@ -137,16 +137,16 @@ function parseDSL(callExprPath: NodePath): VerifyAST {
   };
   
   // Find DSL methods
-  findDslMethods(callExprPath, verifyAST);
+  findDslMethods(callExprPath, testyAST);
   
-  return verifyAST;
+  return testyAST;
 }
 ```
 
-### 4. VerifyDSL Method Processing
+### 4. TestyDSL Method Processing
 
 ```typescript
-function findDslMethods(rootPath: NodePath, verifyAST: VerifyAST): void {
+function findDslMethods(rootPath: NodePath, testyAST: TestyAST): void {
   let currentPath = rootPath;
   
   // Follow the call-chain
@@ -158,12 +158,12 @@ function findDslMethods(rootPath: NodePath, verifyAST: VerifyAST): void {
       break;
     }
     
-    processDslMethod(parentPath, verifyAST);
+    processDslMethod(parentPath, testyAST);
     currentPath = parentPath;
   }
 }
 
-function processDslMethod(methodPath: NodePath, verifyAST: VerifyAST): void {
+function processDslMethod(methodPath: NodePath, testyAST: TestyAST): void {
   const callee = methodPath.get('callee');
   
   if (!callee.isMemberExpression()) {
@@ -181,13 +181,13 @@ function processDslMethod(methodPath: NodePath, verifyAST: VerifyAST): void {
   
   switch (methodName) {
     case 'msg':
-      processMsgMethod(args, verifyAST);
+      processMsgMethod(args, testyAST);
       break;
     case 'with':
-      processWithMethod(args, verifyAST);
+      processWithMethod(args, testyAST);
       break;
     case 'throws':
-      processThrowsMethod(args, verifyAST);
+      processThrowsMethod(args, testyAST);
       break;
   }
 }
@@ -196,7 +196,7 @@ function processDslMethod(methodPath: NodePath, verifyAST: VerifyAST): void {
 ### 5. Method-Specific Processing
 
 ```typescript
-function processMsgMethod(args: NodePath[], verifyAST: VerifyAST): void {
+function processMsgMethod(args: NodePath[], testyAST: TestyAST): void {
   if (args.length < 1 || !args[0].isStringLiteral()) {
     throw new UserError({
       code: 'INVALID_MSG_ARGS',
@@ -205,13 +205,13 @@ function processMsgMethod(args: NodePath[], verifyAST: VerifyAST): void {
     });
   }
   
-  verifyAST.msg = {
+  testyAST.msg = {
     template: args[0].node.value,
     loc: getSourceLocation(args[0])
   };
 }
 
-function processWithMethod(args: NodePath[], verifyAST: VerifyAST): void {
+function processWithMethod(args: NodePath[], testyAST: TestyAST): void {
   if (args.length < 2 || !args[0].isStringLiteral()) {
     throw new UserError({
       code: 'INVALID_WITH_ARGS',
@@ -223,7 +223,7 @@ function processWithMethod(args: NodePath[], verifyAST: VerifyAST): void {
   const name = args[0].node.value;
   
   // Check for duplicate names
-  const duplicate = verifyAST.with.find(w => w.name === name);
+  const duplicate = testyAST.with.find(w => w.name === name);
   if (duplicate) {
     throw new UserError({
       code: 'DUPLICATE_WITH_NAME',
@@ -236,14 +236,14 @@ function processWithMethod(args: NodePath[], verifyAST: VerifyAST): void {
     });
   }
   
-  verifyAST.with.push({
+  testyAST.with.push({
     name,
     expression: args[1].toString(),
     loc: getSourceLocation(args[1])
   });
 }
 
-function processThrowsMethod(args: NodePath[], verifyAST: VerifyAST): void {
+function processThrowsMethod(args: NodePath[], testyAST: TestyAST): void {
   if (args.length < 1) {
     throw new UserError({
       code: 'INVALID_THROWS_ARGS',
@@ -252,32 +252,32 @@ function processThrowsMethod(args: NodePath[], verifyAST: VerifyAST): void {
     });
   }
   
-  verifyAST.throws = {
+  testyAST.throws = {
     errorType: args[0].toString(),
     loc: getSourceLocation(args[0])
   };
 }
 ```
 
-### 6. VerifyAST Validation
+### 6. TestyAST Validation
 
 ```typescript
-function validateVerifyAST(verifyAST: VerifyAST): void {
-  // verifyAST is required
-  if (!verifyAST.verify || !verifyAST.verify.expression) {
+function validateTestyAST(testyAST: TestyAST): void {
+  // testyAST is required
+  if (!testyAST.verify || !testyAST.verify.expression) {
     throw new UserError({
       code: 'MISSING_VERIFICATION_EXPRESSION',
       message: 'Missing verification expression',
-      details: { verifyAST }
+      details: { testyAST }
     });
   }
   
   // Template variables must be in with expressions
-  if (verifyAST.msg) {
-    const templateVars = extractTemplateVariables(verifyAST.msg.template);
+  if (testyAST.msg) {
+    const templateVars = extractTemplateVariables(testyAST.msg.template);
     
     for (const variable of templateVars) {
-      const found = verifyAST.with.some(w => w.name === variable);
+      const found = testyAST.with.some(w => w.name === variable);
       
       if (!found) {
         throw new UserError({
@@ -285,8 +285,8 @@ function validateVerifyAST(verifyAST: VerifyAST): void {
           message: `Message template variable not found: ${variable}`,
           details: { 
             variable,
-            template: verifyAST.msg.template,
-            withVariables: verifyAST.with.map(w => w.name)
+            template: testyAST.msg.template,
+            withVariables: testyAST.with.map(w => w.name)
           }
         });
       }
@@ -366,9 +366,9 @@ verify(user.age > 18)
 
 // Parsing process
 const callExprPath = findVerifyCall(babelAST);
-const verifyAST = parseVerifyDSL(callExprPath);
+const testyAST = parseTestyDSL(callExprPath);
 
-// Resulting VerifyAST
+// Resulting TestyAST
 {
   verify: {
     expression: "user.age > 18",

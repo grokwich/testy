@@ -49,22 +49,22 @@ assert(user.age >= 18)
 
 The verification DSL provides a fluent interface for building verifications. Each verification DSL builder method results it self, supporting method chaining:
 
-### VerifyDSL Methods
+### TestyDSL Methods
 
 ```typescript
-interface VerifyDSL {
+interface TestyDSL {
   // Set custom error message template
-  msg(template: string): VerifyDSL;
+  msg(template: string): TestyDSL;
   
   // Define context variables
-  with(name: string, value: any): VerifyDSL;
+  with(name: string, value: any): TestyDSL;
   
   // Specify expected error type
-  throws(errorType: any): VerifyDSL;
+  throws(errorType: any): TestyDSL;
 }
 ```
 
-### VerifyDSL Grammar
+### TestyDSL Grammar
 
 Verification method chains must follow this grammar:
 
@@ -114,7 +114,7 @@ assert(divideByZero)
   .throws(DivisionError);
 ```
 
-### VerifyDSL Examples
+### TestyDSL Examples
 
 1. **Basic Verification**
    ```typescript

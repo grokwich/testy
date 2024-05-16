@@ -5,14 +5,14 @@
  */
 
 // Import types we need to reference in this file
-import { VerifyDSL, VerifyConfig } from './types.js';
+import { TestyDSL, VerifyConfig } from './types.js';
 import { getLogger } from '@cmdr-dev/testy-shared';
 
 // Export all types from types.js
 export * from './types.js';
 
 // Export runtime verification
-export { _testy_verify } from './verify.js';
+export { __testy_eval } from './verify.js';
 
 // Module logger
 const logger = getLogger('core');
@@ -21,7 +21,7 @@ const logger = getLogger('core');
  * Type definition for a verification function.
  */
 export interface VerifyFunction {
-    (expression: any): VerifyDSL;
+    (expression: any): TestyDSL;
     config: VerifyConfig;
 }
 
@@ -54,11 +54,11 @@ export function createVerify(config: VerifyConfig): VerifyFunction {
      * Verification function that initiates a verification DSL.
      *
      * @param expression Expression to verify
-     * @returns VerifyDSL
+     * @returns TestyDSL
      */
-    const verify = function(expression: any): VerifyDSL {
-        const verifyDSL = new VerifyDSLImpl(verifyConfig, expression);
-        return verifyDSL;
+    const verify = function(expression: any): TestyDSL {
+        const testyDSL = new TestyDSLImpl(verifyConfig, expression);
+        return testyDSL;
     } as VerifyFunction;
 
     // Store instance by name
@@ -73,7 +73,7 @@ export function createVerify(config: VerifyConfig): VerifyFunction {
 /**
  * Implementation of the verification DSL.
  */
-class VerifyDSLImpl implements VerifyDSL {
+class TestyDSLImpl implements TestyDSL {
     private config: VerifyConfig;
     private expression: any;
     private message?: string;
@@ -95,9 +95,9 @@ class VerifyDSLImpl implements VerifyDSL {
      * Set a custom error message template.
      *
      * @param template Message template with #{var} placeholders
-     * @returns VerifyDSL for further method calls
+     * @returns TestyDSL for further method calls
      */
-    msg(template: string): VerifyDSL {
+    msg(template: string): TestyDSL {
         this.message = template;
         return this;
     }
@@ -107,9 +107,9 @@ class VerifyDSLImpl implements VerifyDSL {
      *
      * @param name Variable name
      * @param value Expression to evaluate
-     * @returns VerifyDSL for further method calls
+     * @returns TestyDSL for further method calls
      */
-    with(name: string, value: any): VerifyDSL {
+    with(name: string, value: any): TestyDSL {
         this.withValues.push({ name, value });
         return this;
     }
@@ -118,9 +118,9 @@ class VerifyDSLImpl implements VerifyDSL {
      * Specify expected error type.
      *
      * @param errorType Expected error constructor
-     * @returns VerifyDSL for further method calls
+     * @returns TestyDSL for further method calls
      */
-    throws(errorType: any): VerifyDSL {
+    throws(errorType: any): TestyDSL {
         this.expectedError = errorType;
         return this;
     }

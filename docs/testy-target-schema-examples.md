@@ -1,6 +1,6 @@
 # Testy: Verify Target Schema Examples
 
-This document provides examples of the VerifyTarget structure for various verification scenarios.
+This document provides examples of the TestyTarget structure for various verification scenarios.
 
 ## Basic Examples
 

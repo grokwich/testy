@@ -7,20 +7,20 @@
 
 import { describe, it, expect } from 'vitest';
 import {
-    VerifyAST,
+    TestyAST,
     ExprNode,
     ExprNodes,
-    VerifyTarget,
+    TestyTarget,
     VerifyConfig,
-    VerifyDSL,
+    TestyDSL,
     VerificationError
 } from './types.js';
 import { createVerify } from './index.js';
 
 describe('L1: Core Types and Structures', () => {
-    describe('VerifyAST', () => {
-        it('should create a valid VerifyAST with required properties', () => {
-            const verifyAST: VerifyAST = {
+    describe('TestyAST', () => {
+        it('should create a valid TestyAST with required properties', () => {
+            const testyAST: TestyAST = {
                 verify: {
                     expression: 'x > 5',
                     loc: [1, 10]
@@ -28,14 +28,14 @@ describe('L1: Core Types and Structures', () => {
                 with: []
             };
 
-            expect(verifyAST).toBeDefined();
-            expect(verifyAST.verify.expression).toBe('x > 5');
-            expect(verifyAST.verify.loc).toEqual([1, 10]);
-            expect(verifyAST.with).toBeInstanceOf(Array);
+            expect(testyAST).toBeDefined();
+            expect(testyAST.verify.expression).toBe('x > 5');
+            expect(testyAST.verify.loc).toEqual([1, 10]);
+            expect(testyAST.with).toBeInstanceOf(Array);
         });
 
         it('should support optional message property', () => {
-            const verifyAST: VerifyAST = {
+            const testyAST: TestyAST = {
                 verify: {
                     expression: 'x > 5',
                     loc: [1, 10]
@@ -47,12 +47,12 @@ describe('L1: Core Types and Structures', () => {
                 with: []
             };
 
-            expect(verifyAST.msg).toBeDefined();
-            expect(verifyAST.msg?.template).toBe('Value must be greater than 5');
+            expect(testyAST.msg).toBeDefined();
+            expect(testyAST.msg?.template).toBe('Value must be greater than 5');
         });
 
         it('should support with expressions', () => {
-            const verifyAST: VerifyAST = {
+            const testyAST: TestyAST = {
                 verify: {
                     expression: 'x > 5',
                     loc: [1, 10]
@@ -66,13 +66,13 @@ describe('L1: Core Types and Structures', () => {
                 ]
             };
 
-            expect(verifyAST.with.length).toBe(1);
-            expect(verifyAST.with[0].name).toBe('x');
-            expect(verifyAST.with[0].expression).toBe('userData.value');
+            expect(testyAST.with.length).toBe(1);
+            expect(testyAST.with[0].name).toBe('x');
+            expect(testyAST.with[0].expression).toBe('userData.value');
         });
 
         it('should support throws property', () => {
-            const verifyAST: VerifyAST = {
+            const testyAST: TestyAST = {
                 verify: {
                     expression: 'validateEmail(email)',
                     loc: [1, 10]
@@ -84,8 +84,8 @@ describe('L1: Core Types and Structures', () => {
                 with: []
             };
 
-            expect(verifyAST.throws).toBeDefined();
-            expect(verifyAST.throws?.errorType).toBe('ValidationError');
+            expect(testyAST.throws).toBeDefined();
+            expect(testyAST.throws?.errorType).toBe('ValidationError');
         });
     });
 
@@ -133,8 +133,8 @@ describe('L1: Core Types and Structures', () => {
         });
     });
 
-    describe('VerifyTarget', () => {
-        it('should create a valid VerifyTarget', () => {
+    describe('TestyTarget', () => {
+        it('should create a valid TestyTarget', () => {
             const nodes: ExprNodes = {
                 1: {
                     code: 'x > 5',
@@ -143,7 +143,7 @@ describe('L1: Core Types and Structures', () => {
                 }
             };
 
-            const expr: VerifyTarget = {
+            const expr: TestyTarget = {
                 verify: {
                     code: 'x > 5',
                     loc: [1, 10],
@@ -174,7 +174,7 @@ describe('L1: Core Types and Structures', () => {
                 }
             };
 
-            const expr: VerifyTarget = {
+            const expr: TestyTarget = {
                 verify: {
                     code: 'x > 5',
                     loc: [1, 10],

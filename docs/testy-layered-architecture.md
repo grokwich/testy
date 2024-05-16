@@ -18,7 +18,7 @@ flowchart TD
     D --> E[Layer 4: Verify Builder]
     E --> F[Layer 5: Runtime Verification]
     F --> G[Layer 6: Integration]
-    G --> H[Final Result\n_testy_verify({...})]
+    G --> H[Final Result\n__testy_eval({...})]
 ```
 
 ### Layer 1: Core Types and Utilities
@@ -26,7 +26,7 @@ flowchart TD
 **Purpose**: Define the fundamental types and utilities used throughout the system.
 
 **Key Components**:
-- Type definitions (`VerifyAST`, `ExprNode`, `VerifyTarget`)
+- Type definitions (`TestyAST`, `ExprNode`, `TestyTarget`)
 - Utility functions
 - Factory methods
 
@@ -44,13 +44,13 @@ flowchart TD
 
 ### Layer 2: DSL Parsing
 
-**Purpose**: Transform Babel AST of verification DSL into `VerifyAST` structures.
+**Purpose**: Transform Babel AST of verification DSL into `TestyAST` structures.
 
 **Input**: Babel AST of verify DSL (`verify(x > 5).msg("Error")`)  
-**Output**: `VerifyAST` object with expression details
+**Output**: `TestyAST` object with expression details
 
 **Key Components**:
-- VerifyDLS parser (`parseVerifyDSL`)
+- VerifyDLS parser (`parseTestyDSL`)
 - Babel AST traversal utilities
 
 **Packages**:
@@ -65,10 +65,10 @@ flowchart TD
 ### Layer 3: Expression Generation
 
 **Purpose**: 
-Build expression nodes from VerifyAST verify()/with() source expressions.
+Build expression nodes from TestyAST verify()/with() source expressions.
 A set of Expression Nodes are built for the verify() expression and each of the with() expressions.
 
-**Input**: `VerifyAST` object  
+**Input**: `TestyAST` object  
 **Output**: Expression nodes with parent references.
 
 **Key Components**:
@@ -89,11 +89,11 @@ A set of Expression Nodes are built for the verify() expression and each of the 
 
 **Purpose**: Assemble the complete verification expression structure.
 
-**Input**: `VerifyAST` and expression nodes  
-**Output**: Complete `VerifyTarget` with nodes, context, and metadata
+**Input**: `TestyAST` and expression nodes  
+**Output**: Complete `TestyTarget` with nodes, context, and metadata
 
 **Key Components**:
-- Verify builder (`buildVerifyTarget`)
+- Verify builder (`buildTestyTarget`)
 - Source location tracking
 - Error type handling
 
@@ -110,11 +110,11 @@ A set of Expression Nodes are built for the verify() expression and each of the 
 
 **Purpose**: Evaluate verification expressions at runtime.
 
-**Input**: `VerifyTarget` object  
+**Input**: `TestyTarget` object  
 **Output**: Boolean result or thrown error
 
 **Key Components**:
-- Runtime verification (`_testy_verify`)
+- Runtime verification (`__testy_eval`)
 - Context management
 - Error message formatting
 - Error handling
@@ -171,7 +171,7 @@ Here's an example of how a verification expression transforms through the layers
 3. **After Layer 3 (Expression Generation)**:
    ```js
    {
-     // VerifyAST from Layer 2
+     // TestyAST from Layer 2
      // Added expression nodes with parent-child relationships
      nodes: {
        1: { code: "x > 5", parent: null, ... },
@@ -209,9 +209,9 @@ Here's an example of how a verification expression transforms through the layers
 
 6. **After Layer 6 (Integration) - transformed code**:
    ```js
-   import { _testy_verify } from '@cmdr-dev/testy-core';
+   import { __testy_eval } from '@cmdr-dev/testy-core';
    
-   _testy_verify({
+   __testy_eval({
      verify: { code: "x > 5", loc: [1, 10], nodes: {...} },
      msg: { template: "Value #{x} must be greater than 5", loc: [1, 20] },
      with: [{ name: "x", code: "x", loc: [1, 30], nodes: {...} }]
@@ -245,7 +245,7 @@ Each layer must be tested independently to ensure correct behavior before integr
    - Verify factory methods
 
 2. **Layer 2 Tests**
-   - Test DSL to VerifyAST conversion
+   - Test DSL to TestyAST conversion
    - Verify DSL parsing with different configurations
    - Test error handling during parsing
 
@@ -255,7 +255,7 @@ Each layer must be tested independently to ensure correct behavior before integr
    - Validate evaluator function creation
 
 4. **Layer 4 Tests** 
-   - Test complete VerifyTarget assembly
+   - Test complete TestyTarget assembly
    - Verify location tracking
    - Test error type handling
 

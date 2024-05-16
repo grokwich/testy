@@ -3,7 +3,7 @@
  */
 
 import {
-    VerifyTarget,
+    TestyTarget,
     VerificationError,
     TestyError,
     UserError,
@@ -18,33 +18,33 @@ import { getLogger, LogLevel } from '@cmdr-dev/testy-shared';
 const logger = getLogger('core:verify');
 
 /**
- * Evaluates a VerifyTarget and throws an error if verification fails.
+ * Evaluates a TestyTarget and throws an error if verification fails.
  *
- * @param verifyTarget The VerifyTarget to evaluate
+ * @param testyTarget The TestyTarget to evaluate
  * @param context Optional context object with values
  * @returns true if verification succeeds, never returns false (throws instead)
  * @throws VerificationError if verification fails
  */
-export function _testy_verify(verifyTarget: VerifyTarget, context: Record<string, any> = {}): boolean {
+export function __testy_eval(testyTarget: TestyTarget, context: Record<string, any> = {}): boolean {
     // Skip if disabled
-    if (verifyTarget.enabled === false) {
+    if (testyTarget.enabled === false) {
         return true;
     }
 
     try {
         // First evaluate with expressions to build context
-        const withContext = buildWithContext(verifyTarget, context);
+        const withContext = buildWithContext(testyTarget, context);
 
         // Then evaluate main expression
-        const result = evaluateExpression(verifyTarget.verify.nodes, withContext);
+        const result = evaluateExpression(testyTarget.verify.nodes, withContext);
 
         // Check result
         if (!result) {
             throw new VerificationError({
-                message: formatErrorMessage(verifyTarget, withContext),
+                message: formatErrorMessage(testyTarget, withContext),
                 context: withContext,
                 result: false,
-                verifyTarget
+                testyTarget
             });
         }
 
@@ -74,7 +74,7 @@ export function _testy_verify(verifyTarget: VerifyTarget, context: Record<string
                 message: `An unexpected error occurred during verification: ${wrappedError.message}`,
                 details: {
                     originalError: wrappedError,
-                    source: verifyTarget?.verify?.code || 'unknown',
+                    source: testyTarget?.verify?.code || 'unknown',
                     context
                 }
             });
@@ -89,15 +89,15 @@ export function _testy_verify(verifyTarget: VerifyTarget, context: Record<string
 /**
  * Build context from with expressions.
  *
- * @param verifyTarget The VerifyTarget
+ * @param testyTarget The TestyTarget
  * @param outerContext Outer context object
  * @returns Combined context object
  */
-function buildWithContext(verifyTarget: VerifyTarget, outerContext: Record<string, any>): Record<string, any> {
+function buildWithContext(testyTarget: TestyTarget, outerContext: Record<string, any>): Record<string, any> {
     const context = { ...outerContext };
 
     // Evaluate each with expression
-    for (const withExpr of verifyTarget.with) {
+    for (const withExpr of testyTarget.with) {
         try {
             const result = evaluateExpression(withExpr.nodes, context);
             context[withExpr.name] = result;
@@ -224,18 +224,18 @@ function evaluateNode(
 }
 
 /**
- * Format error message from VerifyTarget and context.
+ * Format error message from TestyTarget and context.
  *
- * @param verifyTarget The VerifyTarget
+ * @param testyTarget The TestyTarget
  * @param context Context object
  * @returns Formatted error message
  */
-function formatErrorMessage(verifyTarget: VerifyTarget, context: Record<string, any>): string {
-    if (!verifyTarget.msg) {
+function formatErrorMessage(testyTarget: TestyTarget, context: Record<string, any>): string {
+    if (!testyTarget.msg) {
         return "Verification failed";
     }
 
-    return formatMessage(verifyTarget.msg.template, context);
+    return formatMessage(testyTarget.msg.template, context);
 }
 
 /**

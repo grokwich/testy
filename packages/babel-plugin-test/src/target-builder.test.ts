@@ -1,15 +1,15 @@
 /**
- * Tests for the VerifyTarget builder.
+ * Tests for the TestyTarget builder.
  */
 
 import { parse } from '@babel/parser';
 import traverse from '@babel/traverse';
 import * as t from '@babel/types';
-import { VerifyTarget } from '@cmdr-dev/testy-core';
+import { TestyTarget } from '@cmdr-dev/testy-core';
 import { describe, expect, it } from 'vitest';
-import { parseVerifyDSL } from '../../babel-plugin/src/dsl-parser.js';
+import { parseTestyDSL } from '../../babel-plugin/src/dsl-parser.js';
 import { buildExpressionNodes } from '../../babel-plugin/src/expr-generator.js';
-import { buildVerifyTarget } from '../../babel-plugin/src/target-builder.js';
+import { buildTestyTarget } from '../../babel-plugin/src/target-builder.js';
 import { getLogger } from '../../shared/src/index.js';
 
 // Module logger
@@ -103,9 +103,9 @@ function createMockPath(node: t.Node): any {
  * Process a code snippet through the entire transformation pipeline.
  *
  * @param code Code snippet to process
- * @returns The generated VerifyTarget
+ * @returns The generated TestyTarget
  */
-function processCode(code: string): VerifyTarget | null {
+function processCode(code: string): TestyTarget | null {
     try {
         // Parse javascript source code into Babel-sAST
         const callExpr = parseCode(code);
@@ -114,30 +114,30 @@ function processCode(code: string): VerifyTarget | null {
         const mockPath = createMockPath(callExpr);
 
         // Parse verify DSL
-        const verifyAST = parseVerifyDSL(mockPath);
+        const testyAST = parseTestyDSL(mockPath);
 
-        if (!verifyAST) {
+        if (!testyAST) {
             throw new Error('Failed to parse verify DSL');
         }
 
         // Generate expression nodes for the main verification expression
-        const { nodes: verifyNodes } = buildExpressionNodes(verifyAST.verify.expression);
+        const { nodes: verifyNodes } = buildExpressionNodes(testyAST.verify.expression);
 
         // Generate expression nodes for with expressions
-        const withNodes = verifyAST.with.map(w => {
+        const withNodes = testyAST.with.map(w => {
             const { nodes } = buildExpressionNodes(w.expression);
             return nodes;
         });
 
         // Generate verify expression with all nodes
-        return buildVerifyTarget(verifyAST, verifyNodes, withNodes, true);
+        return buildTestyTarget(testyAST, verifyNodes, withNodes, true);
     } catch (error) {
         logger.error('Error processing code:', { error });
         return null;
     }
 }
 
-describe('VerifyTarget Builder', () => {
+describe('TestyTarget Builder', () => {
     it('should process a basic verification', () => {
         const code = 'verify(x > 5)';
         const expr = processCode(code);

@@ -47,11 +47,11 @@ packages/core/
 ```
 
 ### Key Components:
-- `VerifyAST` interface - DSL parsing output
+- `TestyAST` interface - DSL parsing output
 - `ExprNode`/`ExprNodes` types - Expression node structure
-- `VerifyTarget` interface - Final verification structure
+- `TestyTarget` interface - Final verification structure
 - `createVerify` factory function - Creates verification instances
-- `_testy_verify` function - Runtime verification
+- `__testy_eval` function - Runtime verification
 
 ## Babel Plugin Package
 
@@ -61,18 +61,18 @@ The babel plugin package handles transformation of verification DSL:
 packages/babel-plugin/
 ├── src/
 │   ├── index.ts              # Plugin entry point
-│   ├── dsl-parser.ts         # DSL to VerifyAST parsing
+│   ├── dsl-parser.ts         # DSL to TestyAST parsing
 │   ├── expr-generator.ts     # Expression node generation
-│   ├── target-builder.ts     # VerifyTarget assembly
+│   ├── target-builder.ts     # TestyTarget assembly
 │   └── utils/
 │       ├── dsl.ts           # DSL utilities
 │       └── evaluator.ts     # Evaluator generation
 ```
 
 ### Key Components:
-- VerifyDLS parser (`parseVerifyDSL`) - DSL to VerifyAST conversion
+- VerifyDLS parser (`parseTestyDSL`) - DSL to TestyAST conversion
 - Expression generator (`buildExpressionNodes`) - Expression to nodes conversion
-- Verify builder (`buildVerifyTarget`) - Final structure assembly
+- Verify builder (`buildTestyTarget`) - Final structure assembly
 - Babel plugin visitor - DSL identification and replacement
 
 ## Testing Infrastructure
@@ -82,9 +82,9 @@ The test packages provide comprehensive testing:
 ```
 packages/babel-plugin-test/
 ├── src/
-│   ├── dsl-parser/        # Phase 1: VerifyAST parsing tests
+│   ├── dsl-parser/        # Phase 1: TestyAST parsing tests
 │   ├── expr-generator/      # Phase 2: Expression node generation tests
-│   ├── verify-builder/      # Phase 3: VerifyTarget assembly tests
+│   ├── verify-builder/      # Phase 3: TestyTarget assembly tests
 │   ├── runtime/             # Phase 4: Runtime verification tests
 │   ├── test-runner.ts       # Test execution framework
 │   └── fixtures/            # Test cases
@@ -171,8 +171,8 @@ Key configuration files:
 
 2. **DSL Parsing Layer** (`packages/babel-plugin/src/dsl-parser.ts`)
    - Traverses Babel AST
-   - Extracts VerifyDSL information
-   - Produces VerifyAST structure
+   - Extracts TestyDSL information
+   - Produces TestyAST structure
 
 3. **Expression Generation Layer** (`packages/babel-plugin/src/expr-generator.ts`)
    - Parses expressions into nodes
@@ -217,7 +217,7 @@ Tests are organized by transformation phase:
 
 1. **DSL Parsing Tests**
    - Parse DSL (from Babel AST)
-   - VerifyAST extraction
+   - TestyAST extraction
    - Error handling
 
 2. **Expression Generation Tests**

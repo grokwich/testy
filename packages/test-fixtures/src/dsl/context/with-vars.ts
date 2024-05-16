@@ -1,12 +1,12 @@
 /**
- * VerifyDSL's with context variables
+ * TestyDSL's with context variables
  *
  * These fixtures demonstrate chains with context variables.
  */
 
 import { createVerify } from '@cmdr-dev/testy-core';
 
-export const varVerify = createVerify({ name: 'verify', enabled: true });
+export const varVerify = createVerify({ name: 'testy', enabled: true });
 
 /**
  * Variable declarations for testing

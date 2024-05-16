@@ -9,10 +9,10 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { VerifyTarget, VerificationError, _testy_verify } from '@cmdr-dev/testy-core';
-import { buildVerifyTarget } from '../../babel-plugin/src/target-builder.js';
+import { TestyTarget, VerificationError, __testy_eval } from '@cmdr-dev/testy-core';
+import { buildTestyTarget } from '../../babel-plugin/src/target-builder.js';
 import { buildExpressionNodes } from '../../babel-plugin/src/expr-generator.js';
-import { parseVerifyDSL } from '../../babel-plugin/src/dsl-parser.js';
+import { parseTestyDSL } from '../../babel-plugin/src/dsl-parser.js';
 import { getTestLogger } from '../../test-utils/src/index.js';
 import { LogLevel } from '../../shared/src/index.js';
 
@@ -94,7 +94,7 @@ function createMockPath(node: t.Node): any {
     return mockPath;
 }
 
-function processCode(code: string): VerifyTarget | null {
+function processCode(code: string): TestyTarget | null {
     try {
         // Parse javascript code into Babel-AST
         const callExpr = parseCode(code);
@@ -103,23 +103,23 @@ function processCode(code: string): VerifyTarget | null {
         const mockPath = createMockPath(callExpr);
 
         // Parse verify DSL
-        const verifyAST = parseVerifyDSL(mockPath);
+        const testyAST = parseTestyDSL(mockPath);
 
-        if (!verifyAST) {
+        if (!testyAST) {
             throw new Error('Failed to parse verify DSL');
         }
 
         // Generate expression nodes for the main verification expression
-        const { nodes: verifyNodes } = buildExpressionNodes(verifyAST.verify.expression);
+        const { nodes: verifyNodes } = buildExpressionNodes(testyAST.verify.expression);
 
         // Generate expression nodes for with expressions
-        const withNodes = verifyAST.with.map(w => {
+        const withNodes = testyAST.with.map(w => {
             const { nodes } = buildExpressionNodes(w.expression);
             return nodes;
         });
 
         // Generate verify expression with all nodes
-        return buildVerifyTarget(verifyAST, verifyNodes, withNodes, true);
+        return buildTestyTarget(testyAST, verifyNodes, withNodes, true);
     } catch (error) {
         testLogger.error('Error processing code:', { error });
         return null;
@@ -134,7 +134,7 @@ describe('Runtime Verification', () => {
         expect(expr).not.toBeNull();
 
         // Should not throw for a true condition
-        expect(() => _testy_verify(expr!)).not.toThrow();
+        expect(() => __testy_eval(expr!)).not.toThrow();
     });
 
     it('should throw for a failing expression', () => {
@@ -144,7 +144,7 @@ describe('Runtime Verification', () => {
         expect(expr).not.toBeNull();
 
         // Should throw for a false condition
-        expect(() => _testy_verify(expr!)).toThrow();
+        expect(() => __testy_eval(expr!)).toThrow();
     });
 
     it('should evaluate with expressions for context', () => {
@@ -154,7 +154,7 @@ describe('Runtime Verification', () => {
         expect(expr).not.toBeNull();
 
         // Should not throw for a true condition
-        expect(() => _testy_verify(expr!)).not.toThrow();
+        expect(() => __testy_eval(expr!)).not.toThrow();
     });
 
     it('should throw with custom message', () => {
@@ -165,7 +165,7 @@ describe('Runtime Verification', () => {
 
         // Should throw with custom message
         try {
-            _testy_verify(expr!);
+            __testy_eval(expr!);
             // Should not reach this point
             expect(true).toBe(false);
         } catch (err: unknown) {
@@ -182,7 +182,7 @@ describe('Runtime Verification', () => {
 
         // Should throw with interpolated message
         try {
-            _testy_verify(expr!);
+            __testy_eval(expr!);
             // Should not reach this point
             expect(true).toBe(false);
         } catch (err: unknown) {
@@ -198,7 +198,7 @@ describe('Runtime Verification', () => {
         expect(expr).not.toBeNull();
 
         // Should not throw for a true condition
-        expect(() => _testy_verify(expr!)).not.toThrow();
+        expect(() => __testy_eval(expr!)).not.toThrow();
     });
 
     it('should skip disabled verifications', () => {
@@ -211,7 +211,7 @@ describe('Runtime Verification', () => {
         expr!.enabled = false;
 
         // Should not throw even though condition is false
-        expect(() => _testy_verify(expr!)).not.toThrow();
+        expect(() => __testy_eval(expr!)).not.toThrow();
     });
 
     // Setup and teardown for test logger
@@ -227,12 +227,12 @@ describe('Runtime Verification', () => {
             expect(expr).not.toBeNull();
 
             try {
-                _testy_verify(expr!);
+                __testy_eval(expr!);
                 expect(true).toBe(false); // Should not reach this point
             } catch (err: unknown) {
                 const error = err as VerificationError;
                 expect(error).toBeInstanceOf(VerificationError);
-                expect(error.verifyTarget).toBe(expr);
+                expect(error.testyTarget).toBe(expr);
                 expect(error.context).toEqual({ x: 3 });
                 expect(error.result).toBe(false);
             }
@@ -245,7 +245,7 @@ describe('Runtime Verification', () => {
             expect(expr).not.toBeNull();
 
             // Should not throw a direct error but log it
-            expect(() => _testy_verify(expr!)).not.toThrow();
+            expect(() => __testy_eval(expr!)).not.toThrow();
 
             // Instead, it should log an error
             expect(testLogger.containsEntry({
@@ -267,7 +267,7 @@ describe('Runtime Verification', () => {
             expect(expr).not.toBeNull();
 
             // Should not throw
-            expect(() => _testy_verify(expr!, {})).not.toThrow();
+            expect(() => __testy_eval(expr!, {})).not.toThrow();
 
             // Error should be reported
             expect(testLogger.containsEntry({
@@ -287,8 +287,8 @@ describe('Runtime Verification', () => {
 
             expect(expr).not.toBeNull();
 
-            // Should not throw from _testy_verify
-            expect(() => _testy_verify(expr!, context)).not.toThrow();
+            // Should not throw from __testy_eval
+            expect(() => __testy_eval(expr!, context)).not.toThrow();
 
             // Error should be reported
             expect(testLogger.containsEntry({

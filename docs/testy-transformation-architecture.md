@@ -2,15 +2,15 @@
 
 ## Overview
 
-The transformation system converts verify() method chains into optimized VerifyTarget structures through a series of focused, functional transformations. Each transformation step produces an immutable data structure that feeds into the next step.
+The transformation system converts verify() method chains into optimized TestyTarget structures through a series of focused, functional transformations. Each transformation step produces an immutable data structure that feeds into the next step.
 
 ## Transformation Pipeline
 
 ```mermaid
 graph TD
-    A[VerifyDSL] --> B[VerifyAST]
+    A[TestyDSL] --> B[TestyAST]
     B --> C[Expression Nodes]
-    C --> D[VerifyTarget]
+    C --> D[TestyTarget]
     
     subgraph "Phase 1: DSL Parsing"
         B
@@ -27,19 +27,19 @@ graph TD
 
 ### Phase 1: DSL Parsing
 - Input: Babel AST node representing a verify() call chain
-- Output: VerifyAST structure
+- Output: TestyAST structure
 - Responsibility: Extract AST information from source DSL
 - See: `docs/testy-verify-dsl-parser.md`
 
 ### Phase 2: Node Generation
-- Input: Expression strings from VerifyAST
+- Input: Expression strings from TestyAST
 - Output: Expression nodes with evaluators
 - Responsibility: Parse expressions into node structures
 - See: `docs/testy-expression-node-generator.md`
 
 ### Phase 3: Final Assembly
-- Input: VerifyAST and expression nodes
-- Output: Complete VerifyTarget
+- Input: TestyAST and expression nodes
+- Output: Complete TestyTarget
 - Responsibility: Combine and validate final structure
 - See: `docs/testy-verify-expression-builder.md`
 
@@ -47,17 +47,17 @@ graph TD
 
 ```typescript
 // Phase 1: Parse verify DSL (from Babel AST).
-function parseVerifyDSL(astNode: BabelNodePath): VerifyAST;
+function parseTestyDSL(astNode: BabelNodePath): TestyAST;
 
 // Phase 2: Generate expression nodes
 function buildExpressionNodes(expression: string): ExprNodes;
 
 // Phase 3: Build final structure
-function buildVerifyTarget(
-  VerifyAST: VerifyAST,
-  verifyExprNodes: ExprNodes,
+function buildTestyTarget(
+  TestyAST: TestyAST,
+  testyExprNodes: ExprNodes,
   withExprNodes: ExprNodes[]
-): VerifyTarget;
+): TestyTarget;
 ```
 
 ## Orchestration
@@ -65,11 +65,11 @@ function buildVerifyTarget(
 The transformation is orchestrated through a simple functional pipeline:
 
 ```typescript
-function transformVerifyCall(astNode: BabelNodePath): VerifyTarget {
+function transformVerifyCall(astNode: BabelNodePath): TestyTarget {
   try {
     // Phase 1: Parse the Verify DSL
-    const verifyAST = parseVerifyDSL(astNode);
-    if (!verifyAST) {
+    const testyAST = parseTestyDSL(astNode);
+    if (!testyAST) {
       throw new UserError({
         code: 'INVALID_DSL',
         message: 'Invalid verification DSL structure',
@@ -78,13 +78,13 @@ function transformVerifyCall(astNode: BabelNodePath): VerifyTarget {
     }
     
     // Phase 2: Generate nodes
-    const verifyExprNodes = buildExpressionNodes(verifyAST.verify.expression);
-    const withExprNodes = verifyAST.with.map(w => 
+    const testyExprNodes = buildExpressionNodes(testyAST.verify.expression);
+    const withExprNodes = testyAST.with.map(w => 
       buildExpressionNodes(w.expression)
     );
     
     // Phase 3: Assemble final structure
-    return buildVerifyTarget(verifyAST, verifyExprNodes, withExprNodes);
+    return buildTestyTarget(testyAST, testyExprNodes, withExprNodes);
   } catch (error) {
     // Handle errors according to type
     handleTransformationError(error, astNode);
@@ -270,7 +270,7 @@ The transformation pipeline is designed for memory efficiency:
 
 ## See Also
 
-- [VerifyDSL Parser](./testy-verify-dsl-parser.md)
+- [TestyDSL Parser](./testy-verify-dsl-parser.md)
 - [Expression Node Generator](./testy-expression-node-generator.md)
 - [Verify Target Builder](./testy-verify-expression-builder.md)
 - [Verify Target Schema](./testy-target-schema.md)

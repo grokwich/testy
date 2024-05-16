@@ -1,7 +1,7 @@
 /**
  * VerifyDLS parser for Testy verification DSL.
  *
- * This module is responsible for parsing/transforming the Babel AST to build the VerifyAST.
+ * This module is responsible for parsing/transforming the Babel AST to build the TestyAST.
  */
 
 import * as t from '@babel/types';
@@ -11,8 +11,8 @@ import { getLogger, LogLevel } from '@cmdr-dev/testy-shared';
 // Module logger
 const logger = getLogger('babel-plugin:dsl-parser');
 
-// Define VerifyAST type locally to avoid module resolution issues
-export interface VerifyAST {
+// Define TestyAST type locally to avoid module resolution issues
+export interface TestyAST {
     verify: {
         expression: string;
         loc: [number, number];
@@ -34,34 +34,34 @@ export interface VerifyAST {
 }
 
 /**
- * Parse a verify() DSL call-chain into a VerifyAST structure.
+ * Parse a verify() DSL call-chain into a TestyAST structure.
  *
  * @param path Root path of the DSL call-chain (usually a CallExpression)
- * @returns VerifyAST structure or null if not a valid DSL expression
+ * @returns TestyAST structure or null if not a valid DSL expression
  */
-export function parseVerifyDSL(path: NodePath): VerifyAST | null {
+export function parseTestyDSL(path: NodePath): TestyAST | null {
     try {
-        // Verify we're starting with a valid verify call
+        // Verify we're starting with a valid testy call
         if (!isValidVerifyCall(path)) {
-            logger.debug('Not a valid verify call');
+            logger.debug('Not a valid testy call');
             return null;
         }
 
-        // Extract verifyAST
-        const verifyAST = parseDSL(path);
+        // Extract testyAST
+        const testyAST = parseDSL(path);
 
-        if (!verifyAST) {
-            logger.debug('Failed to extract VerifyAST');
+        if (!testyAST) {
+            logger.debug('Failed to extract TestyAST');
             return null;
         }
 
         // Debug logging
-        logger.debug('Extracted verifyChain', { verifyAST });
+        logger.debug('Extracted verifyChain', { testyAST });
 
         // Validate AST structure
-        validateVerifyAST(verifyAST);
+        validateTestyAST(testyAST);
 
-        return verifyAST;
+        return testyAST;
     } catch (err: unknown) {
         const error = err instanceof Error ? err : new Error(String(err));
         logger.error(`Error parsing verify DSL: ${error.message}`);
@@ -73,7 +73,7 @@ export function parseVerifyDSL(path: NodePath): VerifyAST | null {
  * Check if a path is a valid verify() call.
  *
  * @param path Path to check
- * @returns Whether it's a verify call
+ * @returns Whether it's a testy call
  */
 function isValidVerifyCall(path: NodePath): boolean {
     if (!path.isCallExpression()) {
@@ -83,7 +83,7 @@ function isValidVerifyCall(path: NodePath): boolean {
     const callee = path.get('callee');
 
     // Direct verify() call
-    if (callee.isIdentifier() && callee.node.name === 'verify') {
+    if (callee.isIdentifier() && callee.node.name === 'testy') {
         return true;
     }
 
@@ -129,12 +129,12 @@ function isDslMethod(path: NodePath): boolean {
 }
 
 /**
- * Extract a VerifyAST from a chain root path.
+ * Extract a TestyAST from a chain root path.
  *
  * @param rootPath Root path of the chain
- * @returns VerifyAST structure or null if invalid
+ * @returns TestyAST structure or null if invalid
  */
-function parseDSL(rootPath: NodePath): VerifyAST | null {
+function parseDSL(rootPath: NodePath): TestyAST | null {
     if (!rootPath.isCallExpression()) {
         return null;
     }
@@ -145,34 +145,34 @@ function parseDSL(rootPath: NodePath): VerifyAST | null {
         throw new Error('Missing verification expression');
     }
 
-    const verifyTarget = args[0];
+    const testyTarget = args[0];
 
-    if (!verifyTarget) {
+    if (!testyTarget) {
         throw new Error('Missing verification expression');
     }
 
-    // Create basic VerifyAST instance with the verify expression
-    const verifyAST: VerifyAST = {
+    // Create basic TestyAST instance with the verify expression
+    const testyAST: TestyAST = {
         verify: {
-            expression: verifyTarget.toString(),
-            loc: getLocation(verifyTarget)
+            expression: testyTarget.toString(),
+            loc: getLocation(testyTarget)
         },
         with: []
     };
 
-    // Find and traverse all dsl methods, and enrich verifyAST.
-    findAllDslMethods(rootPath, verifyAST);
+    // Find and traverse all dsl methods, and enrich testyAST.
+    findAllDslMethods(rootPath, testyAST);
 
-    return verifyAST;
+    return testyAST;
 }
 
 /**
- * Find all DSL methods and extract their information into the VerifyAST object.
+ * Find all DSL methods and extract their information into the TestyAST object.
  *
- * @param rootPath The verify call path
- * @param verifyAST The VerifyAST object to update
+ * @param rootPath The testy call path
+ * @param testyAST The TestyAST object to update
  */
-function findAllDslMethods(rootPath: NodePath, verifyAST: VerifyAST): void {
+function findAllDslMethods(rootPath: NodePath, testyAST: TestyAST): void {
     // Start by finding the parent scope to search in
     let scope = rootPath.scope;
     let currentPath = rootPath;
@@ -181,16 +181,16 @@ function findAllDslMethods(rootPath: NodePath, verifyAST: VerifyAST): void {
     // member expressions and call expressions in the parent paths
     traverseCallChain(rootPath, (node: NodePath) => {
         if (isDslMethod(node)) {
-            parseDSLMethod(node, verifyAST);
+            parseDSLMethod(node, testyAST);
         }
     });
 }
 
 /**
- * Traverse up a call-chain from the verify call, looking at each call expression
+ * Traverse up a call-chain from the testy call, looking at each call expression
  * in the call-chain. This handles the structure verify().method1().method2()
  *
- * @param startPath Starting path (usually the verify call)
+ * @param startPath Starting path (usually the testy call)
  * @param visitor Function to call on each chain node
  */
 function traverseCallChain(startPath: NodePath, visitor: (path: NodePath) => void): void {
@@ -218,9 +218,9 @@ function traverseCallChain(startPath: NodePath, visitor: (path: NodePath) => voi
  * Extract information from a chain method call.
  *
  * @param path Method call path
- * @param verifyAST Chain to update
+ * @param testyAST Chain to update
  */
-function parseDSLMethod(path: NodePath, verifyAST: VerifyAST): void {
+function parseDSLMethod(path: NodePath, testyAST: TestyAST): void {
     if (!path.isCallExpression()) {
         return;
     }
@@ -246,7 +246,7 @@ function parseDSLMethod(path: NodePath, verifyAST: VerifyAST): void {
                 throw new Error('msg() requires a string literal argument');
             }
 
-            verifyAST.msg = {
+            testyAST.msg = {
                 template: args[0].node.value,
                 loc: getLocation(args[0])
             };
@@ -257,7 +257,7 @@ function parseDSLMethod(path: NodePath, verifyAST: VerifyAST): void {
                 throw new Error('with() requires a string name and value');
             }
 
-            verifyAST.with.push({
+            testyAST.with.push({
                 name: args[0].node.value,
                 expression: args[1].toString(),
                 loc: getLocation(args[1])
@@ -269,7 +269,7 @@ function parseDSLMethod(path: NodePath, verifyAST: VerifyAST): void {
                 throw new Error('throws() requires an error type argument');
             }
 
-            verifyAST.throws = {
+            testyAST.throws = {
                 errorType: args[0].toString(),
                 loc: getLocation(args[0])
             };
@@ -278,14 +278,14 @@ function parseDSLMethod(path: NodePath, verifyAST: VerifyAST): void {
 }
 
 /**
- * Validate VerifyAST structure and method order.
+ * Validate TestyAST structure and method order.
  *
- * @param verifyAST VerifyAST to validate
+ * @param testyAST TestyAST to validate
  * @throws Error if AST is invalid
  */
-function validateVerifyAST(verifyAST: VerifyAST): void {
+function validateTestyAST(testyAST: TestyAST): void {
     // call-chain must start with a verify() expression
-    if (!verifyAST.verify || !verifyAST.verify.expression) {
+    if (!testyAST.verify || !testyAST.verify.expression) {
         throw new Error('Missing verification expression');
     }
 

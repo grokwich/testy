@@ -1,12 +1,12 @@
 /**
- * VerifyDSL's with object contexts
+ * TestyDSL's with object contexts
  *
  * These fixtures demonstrate chains with object context variables.
  */
 
 import { createVerify } from '@cmdr-dev/testy-core';
 
-export const objVerify = createVerify({ name: 'verify', enabled: true });
+export const objVerify = createVerify({ name: 'testy', enabled: true });
 
 /**
  * Example object for use in tests

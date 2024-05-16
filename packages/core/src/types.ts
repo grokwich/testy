@@ -3,9 +3,9 @@
  */
 
 /**
- * Javascript source containing the VerifyDSL, when parsed, produces a VerifyAST.
+ * Javascript source containing the TestyDSL, when parsed, produces a TestyAST.
  */
-export interface VerifyAST {
+export interface TestyAST {
     /**
      * Main verification expression.
      */
@@ -108,7 +108,7 @@ export type ExprNodes = Record<number, ExprNode>;
 /**
  * Complete verification expression structure.
  */
-export interface VerifyTarget {
+export interface TestyTarget {
     /**
      * Main verification expression.
      */
@@ -193,28 +193,28 @@ export interface VerifyTarget {
 /**
  *  Fluent Verify DSL.
  */
-export interface VerifyDSL {
+export interface TestyDSL {
     /**
      * Set custom error message template.
      * @param template Message template with #{var} placeholders
-     * @returns VerifyDSL for further method calls
+     * @returns TestyDSL for further method calls
      */
-    msg(template: string): VerifyDSL;
+    msg(template: string): TestyDSL;
 
     /**
      * Define context variable.
      * @param name Variable name
      * @param value Expression to evaluate
-     * @returns VerifyDSL for further method calls
+     * @returns TestyDSL for further method calls
      */
-    with(name: string, value: any): VerifyDSL;
+    with(name: string, value: any): TestyDSL;
 
     /**
      * Specify expected error type.
      * @param errorType Expected error constructor
-     * @returns VerifyDSL for further method calls
+     * @returns TestyDSL for further method calls
      */
-    throws(errorType: any): VerifyDSL;
+    throws(errorType: any): TestyDSL;
 }
 
 /**
@@ -339,7 +339,7 @@ export class VerificationError extends TestyError {
     /**
      * Verification expression that failed
      */
-    verifyTarget?: VerifyTarget;
+    testyTarget?: TestyTarget;
 
     /**
      * Constructor.
@@ -359,7 +359,7 @@ export class VerificationError extends TestyError {
         context?: Record<string, any>;
         result?: boolean;
         error?: Error;
-        verifyTarget?: VerifyTarget;
+        testyTarget?: TestyTarget;
         code?: string;
     }) {
         super(details.message, { code: details.code || 'VERIFICATION_FAILED', ...details });
@@ -371,7 +371,7 @@ export class VerificationError extends TestyError {
         this.evaluationSteps = details.evaluationSteps;
         this.context = details.context;
         this.result = details.result;
-        this.verifyTarget = details.verifyTarget;
+        this.testyTarget = details.testyTarget;
 
         if (details.error) {
             this.originalError = details.error;

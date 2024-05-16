@@ -327,5 +327,5 @@ const nodes = buildExpressionNodes(expr);
 ## See Also
 
 - [Transformation Architecture](./testy-transformation-architecture.md)
-- [VerifyDSL Parser](./testy-verify-dsl-parser.md)
+- [TestyDSL Parser](./testy-verify-dsl-parser.md)
 - [Verify Target Schema](./testy-target-schema.md)

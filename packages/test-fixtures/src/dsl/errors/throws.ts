@@ -1,12 +1,12 @@
 /**
- * VerifyDSL's with throws
+ * TestyDSL's with throws
  *
  * These fixtures demonstrate call-chains with expected errors.
  */
 
 import { createVerify } from '@cmdr-dev/testy-core';
 
-export const errVerify = createVerify({ name: 'verify', enabled: true });
+export const errVerify = createVerify({ name: 'testy', enabled: true });
 
 /**
  * Custom error class for testing

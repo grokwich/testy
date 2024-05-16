@@ -1,10 +1,10 @@
 # Testy: Runtime Expression Verification
 
-This document details the runtime verification process that evaluates VerifyTarget structures.
+This document details the runtime verification process that evaluates TestyTarget structures.
 
 ## Overview
 
-The runtime verification system evaluates a VerifyTarget by:
+The runtime verification system evaluates a TestyTarget by:
 1. Building the evaluation context from with expressions
 2. Evaluating the main expression using parent-based traversal
 3. Handling verification failures with detailed context information
@@ -13,27 +13,27 @@ The runtime verification system evaluates a VerifyTarget by:
 ## Entry Point
 
 ```typescript
-function _testy_verify(
-  verifyTarget: VerifyTarget, 
+function __testy_eval(
+  testyTarget: TestyTarget, 
   context: Record<string, any> = {}
 ): boolean {
   // Skip if disabled
-  if (verifyTarget.enabled === false) return true;
+  if (testyTarget.enabled === false) return true;
   
   try {
     // First evaluate with expressions to build context
-    const withContext = buildWithContext(verifyTarget, context);
+    const withContext = buildWithContext(testyTarget, context);
     
     // Then evaluate main expression
     const result = evaluateExpression(
-      verifyTarget.verify.nodes,
+      testyTarget.verify.nodes,
       withContext
     );
     
     // Check result
     if (!result) {
       throw new VerificationError({
-        message: formatMessage(verifyTarget, withContext),
+        message: formatMessage(testyTarget, withContext),
         context: withContext,
         result: false
       });
@@ -64,7 +64,7 @@ function _testy_verify(
         message: 'An unexpected error occurred during verification',
         details: {
           originalError: error,
-          source: verifyTarget?.verify?.code || 'unknown',
+          source: testyTarget?.verify?.code || 'unknown',
           context
         }
       });
@@ -206,13 +206,13 @@ The context is built by evaluating with expressions first:
 
 ```typescript
 function buildWithContext(
-  verifyTarget: VerifyTarget,
+  testyTarget: TestyTarget,
   outerContext: Record<string, any>
 ): Record<string, any> {
   const context = { ...outerContext };
   
   // Evaluate each with expression
-  for (const withExpr of verifyTarget.with) {
+  for (const withExpr of testyTarget.with) {
     try {
       const result = evaluateExpression(
         withExpr.nodes,
@@ -286,14 +286,14 @@ function buildEvaluationSteps(
 
 ```typescript
 function formatMessage(
-  verifyTarget: VerifyTarget,
+  testyTarget: TestyTarget,
   context: Record<string, any>
 ): string {
-  if (!verifyTarget.msg) {
+  if (!testyTarget.msg) {
     return 'Verification failed';
   }
   
-  return verifyTarget.msg.template.replace(
+  return testyTarget.msg.template.replace(
     /#{([^}]+)}/g,
     (_, name) => {
       const value = context[name];
@@ -440,7 +440,7 @@ try {
       message: 'An unexpected error occurred during verification',
       details: {
         originalError: error,
-        source: verifyTarget?.verify?.code || 'unknown',
+        source: testyTarget?.verify?.code || 'unknown',
         context
       }
     });
@@ -527,7 +527,7 @@ try {
   
   // 2. Evaluate main expression
   const result = evaluateExpression(
-    verifyTarget.verify.nodes,
+    testyTarget.verify.nodes,
     withContext
   );
   
@@ -546,11 +546,11 @@ try {
 
   // For all other errors (whether user or internal)
   // we log appropriately but don't break app flow
-  handleNonVerificationError(error, verifyTarget, context);
+  handleNonVerificationError(error, testyTarget, context);
   return true;
 }
 
-function handleNonVerificationError(error, verifyTarget, context) {
+function handleNonVerificationError(error, testyTarget, context) {
   if (error instanceof UserError) {
     reportUserError(error);
     return;
@@ -565,7 +565,7 @@ function handleNonVerificationError(error, verifyTarget, context) {
       message: 'An unexpected error occurred during verification',
       details: {
         originalError: error,
-        source: verifyTarget?.verify?.code || 'unknown',
+        source: testyTarget?.verify?.code || 'unknown',
         context
       }
     });

@@ -6,15 +6,15 @@ This document outlines the implementation plan for the Testy verification system
 
 ### 1.1 Core Types Implementation
 - Implement essential types needed for transformation:
-  - `VerifyAST` interface in `packages/core/src/types.ts`
+  - `TestyAST` interface in `packages/core/src/types.ts`
   - `ExprNode`/`ExprNodes` types in `packages/core/src/types.ts`
-  - `VerifyTarget` schema in `packages/core/src/types.ts`
+  - `TestyTarget` schema in `packages/core/src/types.ts`
   - Helper utilities (propAccess, etc.) in `packages/core/src/utils.ts`
 
-### 1.2 VerifyDSL Parser Implementation
+### 1.2 TestyDSL Parser Implementation
 - Implement Babel-AST processor to extract the verify-DSL call-chain
 - Create DSL traversal logic in `packages/babel-plugin/src/dsl-parser.ts`
-- Build VerifyAST generation with proper location tracking
+- Build TestyAST generation with proper location tracking
 - Add validation for DSL structure
 - Implement as documented in `testy-verify-dsl-parser.md`
 
@@ -25,7 +25,7 @@ This document outlines the implementation plan for the Testy verification system
 - Add basic optimizations (constant folding, etc.)
 - Implement as documented in `testy-expression-node-generator.md`
 
-### 1.4 VerifyTarget Builder
+### 1.4 TestyTarget Builder
 - Implement assembly logic in `packages/babel-plugin/src/target-builder.ts`
 - Create validation rules for the final structure
 - Build error handling for malformed chains
@@ -40,7 +40,7 @@ This document outlines the implementation plan for the Testy verification system
 ## Phase 2: Runtime Implementation
 
 ### 2.1 Runtime Verification Function
-- Implement `_testy_verify` function in `packages/core/src/verify.ts`
+- Implement `__testy_eval` function in `packages/core/src/verify.ts`
 - Create context building from with expressions
 - Implement expression evaluation with parent references
 - Add error handling and message formatting
@@ -65,10 +65,10 @@ This document outlines the implementation plan for the Testy verification system
 ### 3.1 Plugin Implementation
 - Update plugin entry point in `packages/babel-plugin/src/index.ts`
 - Integrate transformation pipeline components:
-  - parseVerifyDSL
+  - parseTestyDSL
   - buildExpressionNodes
-  - buildVerifyTarget
-- Implement code generation for `_testy_verify` calls
+  - buildTestyTarget
+- Implement code generation for `__testy_eval` calls
 - Implement as documented in `testy-transformation-architecture.md`
 
 ### 3.2 Plugin Testing
@@ -90,30 +90,30 @@ This document outlines the implementation plan for the Testy verification system
 ## Deliverables
 
 ### Core Package
-- `types.ts`: Core type definitions (VerifyAST, ExprNode, VerifyTarget)
-- `verify.ts`: Runtime verification (_testy_verify implementation)
-- `index.ts`: Factory function and public API (createVerify, VerifyDSL)
+- `types.ts`: Core type definitions (TestyAST, ExprNode, TestyTarget)
+- `verify.ts`: Runtime verification (__testy_eval implementation)
+- `index.ts`: Factory function and public API (createVerify, TestyDSL)
 - `utils.ts`: Helper utilities (propAccess, formatMessage)
 
 ### Babel Plugin Package
-- `dsl-parser.ts`: DSL extraction (parseVerifyDSL)
+- `dsl-parser.ts`: DSL extraction (parseTestyDSL)
 - `expr-generator.ts`: Expression node generation (buildExpressionNodes)
-- `target-builder.ts`: VerifyTarget assembly (buildVerifyTarget)
+- `target-builder.ts`: TestyTarget assembly (buildTestyTarget)
 - `index.ts`: Plugin integration (visitor pattern implementation)
 
 ### Test Package
-- DSL parser tests (VerifyDSL to VerifyAST)
+- DSL parser tests (TestyDSL to TestyAST)
 - Expression node generator tests (strings to ExprNodes)
-- VerifyTarget builder tests (assembly and validation)
+- TestyTarget builder tests (assembly and validation)
 - Runtime tests (evaluation and error handling)
 - End-to-end tests (source to runtime verification)
 
 ## Implementation Notes
 
 ### Naming Conventions
-- Use `VerifyAST` for parsed DSL
+- Use `TestyAST` for parsed DSL
 - Use `ExprNode`/`ExprNodes` for expression nodes
-- Use `VerifyTarget` for the final structure
+- Use `TestyTarget` for the final structure
 
 ### Directory Structure
 Follow the project layout documented in `testy-project-layout.md`:

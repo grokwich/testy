@@ -8,13 +8,13 @@
 export {
     createVerify,
     VerifyFunction,
-    VerifyDSL,
+    TestyDSL,
     VerifyConfig,
-    VerifyTarget,
+    TestyTarget,
     VerificationError,
     ExprNode,
     ExprNodes,
-    VerifyAST,
+    TestyAST,
     Formatter,
     Reporter
 } from '@cmdr-dev/testy-core';

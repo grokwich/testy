@@ -6,15 +6,15 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { VerifyAST } from '@cmdr-dev/testy-core';
-import { parseVerifyDSL } from './dsl-parser.js';
+import { TestyAST } from '@cmdr-dev/testy-core';
+import { parseTestyDSL } from './dsl-parser.js';
 import { findFirstCallExpression } from '@cmdr-dev/testy-test-utils';
 
 // Mock the basic verification DSL
 describe('L2: DSL Parsing (Simple)', () => {
-    it('should correctly represent a basic VerifyAST structure', () => {
-        // Create a VerifyAST manually (what we expect from parsing)
-        const verifyAST: VerifyAST = {
+    it('should correctly represent a basic TestyAST structure', () => {
+        // Create a TestyAST manually (what we expect from parsing)
+        const testyAST: TestyAST = {
             verify: {
                 expression: 'x > 5',
                 loc: [1, 10]
@@ -23,14 +23,14 @@ describe('L2: DSL Parsing (Simple)', () => {
         };
 
         // Basic validation
-        expect(verifyAST).toBeDefined();
-        expect(verifyAST.verify.expression).toBe('x > 5');
-        expect(verifyAST.with).toEqual([]);
+        expect(testyAST).toBeDefined();
+        expect(testyAST.verify.expression).toBe('x > 5');
+        expect(testyAST.with).toEqual([]);
     });
 
     it('should correctly represent an AST with message', () => {
         // ast with message
-        const verifyAST: VerifyAST = {
+        const testyAST: TestyAST = {
             verify: {
                 expression: 'x > 5',
                 loc: [1, 10]
@@ -43,16 +43,16 @@ describe('L2: DSL Parsing (Simple)', () => {
         };
 
         // Validation
-        expect(verifyAST).toBeDefined();
-        expect(verifyAST.verify.expression).toBe('x > 5');
-        expect(verifyAST.msg).toBeDefined();
-        expect(verifyAST.msg?.template).toBe('Value must be greater than 5');
-        expect(verifyAST.with).toEqual([]);
+        expect(testyAST).toBeDefined();
+        expect(testyAST.verify.expression).toBe('x > 5');
+        expect(testyAST.msg).toBeDefined();
+        expect(testyAST.msg?.template).toBe('Value must be greater than 5');
+        expect(testyAST.with).toEqual([]);
     });
 
     it('should correctly represent an AST with context variables', () => {
         // ast with context
-        const verifyAST: VerifyAST = {
+        const testyAST: TestyAST = {
             verify: {
                 expression: 'x > min',
                 loc: [1, 10]
@@ -72,18 +72,18 @@ describe('L2: DSL Parsing (Simple)', () => {
         };
 
         // Validation
-        expect(verifyAST).toBeDefined();
-        expect(verifyAST.verify.expression).toBe('x > min');
-        expect(verifyAST.with).toHaveLength(2);
-        expect(verifyAST.with[0].name).toBe('x');
-        expect(verifyAST.with[0].expression).toBe('value');
-        expect(verifyAST.with[1].name).toBe('min');
-        expect(verifyAST.with[1].expression).toBe('5');
+        expect(testyAST).toBeDefined();
+        expect(testyAST.verify.expression).toBe('x > min');
+        expect(testyAST.with).toHaveLength(2);
+        expect(testyAST.with[0].name).toBe('x');
+        expect(testyAST.with[0].expression).toBe('value');
+        expect(testyAST.with[1].name).toBe('min');
+        expect(testyAST.with[1].expression).toBe('5');
     });
 
     it('should correctly represent an AST with throws', () => {
         // ast with throws
-        const verifyAST: VerifyAST = {
+        const testyAST: TestyAST = {
             verify: {
                 expression: 'validateEmail(email)',
                 loc: [1, 10]
@@ -96,15 +96,15 @@ describe('L2: DSL Parsing (Simple)', () => {
         };
 
         // Validation
-        expect(verifyAST).toBeDefined();
-        expect(verifyAST.verify.expression).toBe('validateEmail(email)');
-        expect(verifyAST.throws).toBeDefined();
-        expect(verifyAST.throws?.errorType).toBe('ValidationError');
+        expect(testyAST).toBeDefined();
+        expect(testyAST.verify.expression).toBe('validateEmail(email)');
+        expect(testyAST.throws).toBeDefined();
+        expect(testyAST.throws?.errorType).toBe('ValidationError');
     });
 
     it('should correctly represent a complex AST', () => {
         // Complex call-chain
-        const verifyAST: VerifyAST = {
+        const testyAST: TestyAST = {
             verify: {
                 expression: 'x > min && x < max',
                 loc: [1, 10]
@@ -137,21 +137,21 @@ describe('L2: DSL Parsing (Simple)', () => {
         };
 
         // Validation
-        expect(verifyAST).toBeDefined();
-        expect(verifyAST.verify.expression).toBe('x > min && x < max');
-        expect(verifyAST.msg).toBeDefined();
-        expect(verifyAST.msg?.template).toBe('Value must be between #{min} and #{max}');
-        expect(verifyAST.with).toHaveLength(3);
-        expect(verifyAST.with[0].name).toBe('x');
-        expect(verifyAST.with[1].name).toBe('min');
-        expect(verifyAST.with[2].name).toBe('max');
-        expect(verifyAST.throws).toBeDefined();
-        expect(verifyAST.throws?.errorType).toBe('RangeError');
+        expect(testyAST).toBeDefined();
+        expect(testyAST.verify.expression).toBe('x > min && x < max');
+        expect(testyAST.msg).toBeDefined();
+        expect(testyAST.msg?.template).toBe('Value must be between #{min} and #{max}');
+        expect(testyAST.with).toHaveLength(3);
+        expect(testyAST.with[0].name).toBe('x');
+        expect(testyAST.with[1].name).toBe('min');
+        expect(testyAST.with[2].name).toBe('max');
+        expect(testyAST.throws).toBeDefined();
+        expect(testyAST.throws?.errorType).toBe('RangeError');
     });
 });
 
-describe('L2: Source Text to VerifyAST Transformation', () => {
-    it('should transform source code text to VerifyAST structure', () => {
+describe('L2: Source Text to TestyAST Transformation', () => {
+    it('should transform source code text to TestyAST structure', () => {
         // Source code with a verification DSL
         const js_source = `
             verify(x > 5)
@@ -159,7 +159,7 @@ describe('L2: Source Text to VerifyAST Transformation', () => {
                 .with("x", value)
         `;
 
-        // Find the verify call
+        // Find the testy call
         const callExprPath = findFirstCallExpression(js_source);
         expect(callExprPath).not.toBeNull();
         if (!callExprPath) return;
@@ -180,18 +180,18 @@ describe('L2: Source Text to VerifyAST Transformation', () => {
             }
         }
 
-        // Transform to VerifyAST
-        const verifyAST = parseVerifyDSL(callExprPath);
-        console.debug('VerifyAST result:', verifyAST);
+        // Transform to TestyAST
+        const testyAST = parseTestyDSL(callExprPath);
+        console.debug('TestyAST result:', testyAST);
 
         // Verify the call-chain structure
-        expect(verifyAST).toBeDefined();
-        expect(verifyAST?.verify.expression).toBe('x > 5');
-        expect(verifyAST?.msg).toBeDefined();
-        expect(verifyAST?.msg?.template).toBe('Value must be greater than 5');
-        expect(verifyAST?.with).toHaveLength(1);
-        expect(verifyAST?.with[0].name).toBe('x');
-        expect(verifyAST?.with[0].expression).toBe('value');
+        expect(testyAST).toBeDefined();
+        expect(testyAST?.verify.expression).toBe('x > 5');
+        expect(testyAST?.msg).toBeDefined();
+        expect(testyAST?.msg?.template).toBe('Value must be greater than 5');
+        expect(testyAST?.with).toHaveLength(1);
+        expect(testyAST?.with[0].name).toBe('x');
+        expect(testyAST?.with[0].expression).toBe('value');
     });
 
     it('should transform DSL code with complex expressions', () => {
@@ -204,29 +204,29 @@ describe('L2: Source Text to VerifyAST Transformation', () => {
                 .throws(PermissionError)
         `;
 
-        // Find the verify call
+        // Find the testy call
         const callExprPath = findFirstCallExpression(source);
         expect(callExprPath).not.toBeNull();
         if (!callExprPath) return;
 
-        // Transform to VerifyAST
-        const verifyAST = parseVerifyDSL(callExprPath);
-        console.debug('verifyAST result:', verifyAST);
+        // Transform to TestyAST
+        const testyAST = parseTestyDSL(callExprPath);
+        console.debug('testyAST result:', testyAST);
 
         // Verify the complex AST structure
-        expect(verifyAST).toBeDefined();
-        expect(verifyAST?.verify.expression).toContain('obj.value > getMinimum()');
-        expect(verifyAST?.verify.expression).toContain('checkPermission');
-        expect(verifyAST?.msg).toBeDefined();
-        expect(verifyAST?.msg?.template).toContain('#{objValue}');
-        expect(verifyAST?.msg?.template).toContain('#{min}');
-        expect(verifyAST?.with).toHaveLength(2);
-        expect(verifyAST?.with[0].name).toBe('objValue');
-        expect(verifyAST?.with[0].expression).toContain('obj.value');
-        expect(verifyAST?.with[1].name).toBe('min');
-        expect(verifyAST?.with[1].expression).toContain('getMinimum()');
-        expect(verifyAST?.throws).toBeDefined();
-        expect(verifyAST?.throws?.errorType).toBe('PermissionError');
+        expect(testyAST).toBeDefined();
+        expect(testyAST?.verify.expression).toContain('obj.value > getMinimum()');
+        expect(testyAST?.verify.expression).toContain('checkPermission');
+        expect(testyAST?.msg).toBeDefined();
+        expect(testyAST?.msg?.template).toContain('#{objValue}');
+        expect(testyAST?.msg?.template).toContain('#{min}');
+        expect(testyAST?.with).toHaveLength(2);
+        expect(testyAST?.with[0].name).toBe('objValue');
+        expect(testyAST?.with[0].expression).toContain('obj.value');
+        expect(testyAST?.with[1].name).toBe('min');
+        expect(testyAST?.with[1].expression).toContain('getMinimum()');
+        expect(testyAST?.throws).toBeDefined();
+        expect(testyAST?.throws?.errorType).toBe('PermissionError');
     });
 
     it('should transform code with real-world patterns', () => {
@@ -243,22 +243,22 @@ describe('L2: Source Text to VerifyAST Transformation', () => {
             }
         `;
 
-        // Find the first verify call
+        // Find the first testy call
         const callExprPath = findFirstCallExpression(js_source);
         expect(callExprPath).not.toBeNull();
         if (!callExprPath) return;
 
-        // Transform to VerifyAST
-        const verifyAST = parseVerifyDSL(callExprPath);
-        console.debug('VerifyAST result:', verifyAST);
+        // Transform to TestyAST
+        const testyAST = parseTestyDSL(callExprPath);
+        console.debug('TestyAST result:', testyAST);
 
         // verify DSL structure
-        expect(verifyAST).toBeDefined();
-        expect(verifyAST?.verify.expression).toBe('user.age >= 18');
-        expect(verifyAST?.msg).toBeDefined();
-        expect(verifyAST?.msg?.template).toContain('at least 18 years old');
-        expect(verifyAST?.with).toHaveLength(1);
-        expect(verifyAST?.with[0].name).toBe('age');
-        expect(verifyAST?.with[0].expression).toBe('user.age');
+        expect(testyAST).toBeDefined();
+        expect(testyAST?.verify.expression).toBe('user.age >= 18');
+        expect(testyAST?.msg).toBeDefined();
+        expect(testyAST?.msg?.template).toContain('at least 18 years old');
+        expect(testyAST?.with).toHaveLength(1);
+        expect(testyAST?.with[0].name).toBe('age');
+        expect(testyAST?.with[0].expression).toBe('user.age');
     });
 });

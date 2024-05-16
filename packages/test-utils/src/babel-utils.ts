@@ -22,11 +22,11 @@ export function parseJavascript(js_source: string): any {
 }
 
 /**
- * Find the first verify call expression in parsed code
- * This specifically looks for functions named "verify"
+ * Find the first testy call expression in parsed code
+ * This specifically looks for functions named "testy"
  *
  * @param source Source code to parse
- * @returns NodePath of the first verify call expression
+ * @returns NodePath of the first testy call expression
  */
 export function findFirstCallExpression(source: string): NodePath | null {
     // Parse the source code
@@ -34,17 +34,17 @@ export function findFirstCallExpression(source: string): NodePath | null {
 
     let callExprPath: NodePath | null = null;
 
-    // Find the first verify call expression
+    // Find the first testy call expression
     (traverse as unknown as TraverseFn)(ast, {
         CallExpression(path: NodePath) {
             const callee = path.get('callee');
             if (
                 !callExprPath &&
                 callee.isIdentifier() &&
-                callee.node.name === 'verify'
+                callee.node.name === 'testy'
             ) {
                 callExprPath = path;
-                console.debug(`Found verify call: ${path.toString()}`);
+                console.debug(`Found testy call: ${path.toString()}`);
                 path.stop();
             }
         }

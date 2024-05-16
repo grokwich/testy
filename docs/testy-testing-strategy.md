@@ -9,23 +9,23 @@ Tests are organized to match the transformation pipeline, with dependencies test
 ```
 packages/babel-plugin-test/
 ├── src/
-│   ├── dsl-parser/        # Phase 1: VerifyAST parsing tests
+│   ├── dsl-parser/        # Phase 1: TestyAST parsing tests
 │   ├── expr-generator/      # Phase 2: Expression node generation tests
-│   ├── verify-builder/      # Phase 3: VerifyTarget assembly tests
+│   ├── verify-builder/      # Phase 3: TestyTarget assembly tests
 │   └── runtime/             # Phase 4: Runtime verification tests
 ```
 
-## 1. VerifyDSL Parser Tests
+## 1. TestyDSL Parser Tests
 
-Tests for extracting VerifyAST structures from a source Verify DSL:
+Tests for extracting TestyAST structures from a source Verify DSL:
 
 ```typescript
-describe('VerifyDSL Parser', () => {
+describe('TestyDSL Parser', () => {
   it('extracts verify dsl', () => {
     const babelAST = parseJavascript(`verify(x > 5)`);
-    const verifyAST = parseVerifyDSL(babelAST);
+    const testyAST = parseTestyDSL(babelAST);
     
-    expect(verifyAST).toEqual({
+    expect(testyAST).toEqual({
       verify: {
         expression: 'x > 5',
         loc: [1, 7]
@@ -36,9 +36,9 @@ describe('VerifyDSL Parser', () => {
   
   it('extracts message template', () => {
     const babelAST = parseJavascript(`verify(x > 5).msg('Value must be > 5')`);
-    const VerifyAST = parseVerifyDSL(babelAST);
+    const TestyAST = parseTestyDSL(babelAST);
     
-    expect(verifyAST).toEqual({
+    expect(testyAST).toEqual({
       verify: {
         expression: 'x > 5',
         loc: [1, 7]
@@ -56,9 +56,9 @@ describe('VerifyDSL Parser', () => {
       verify(x > min)
         .with('min', config.minValue)
     `);
-    const verifyAST = parseVerifyDSL(babelAST);
+    const testyAST = parseTestyDSL(babelAST);
     
-    expect(verifyAST).toEqual({
+    expect(testyAST).toEqual({
       verify: {
         expression: 'x > min',
         loc: [2, 7]
@@ -75,7 +75,7 @@ describe('VerifyDSL Parser', () => {
   
   it('handles error cases', () => {
     const invalidBabelAst = parseJavascript(`notVerify(x)`);
-    expect(() => parseVerifyDSL(invalidBabelAst))
+    expect(() => parseTestyDSL(invalidBabelAst))
       .toThrow(/Not a verify\(\) call/);
   });
 });
@@ -159,14 +159,14 @@ describe('Expression Node Generator', () => {
 });
 ```
 
-## 3. VerifyTarget Builder Tests
+## 3. TestyTarget Builder Tests
 
-Tests for assembling the final VerifyTarget structure:
+Tests for assembling the final TestyTarget structure:
 
 ```typescript
-describe('VerifyTarget Builder', () => {
+describe('TestyTarget Builder', () => {
   it('assembles complete structure', () => {
-    const VerifyAST = {
+    const TestyAST = {
       verify: {
         expression: 'x > min',
         loc: [1, 7]
@@ -184,45 +184,45 @@ describe('VerifyTarget Builder', () => {
       ]
     };
     
-    const verifyNodes = buildExpressionNodes(VerifyAST.verify.expression);
-    const withNodes = VerifyAST.with.map(w => 
+    const verifyNodes = buildExpressionNodes(TestyAST.verify.expression);
+    const withNodes = TestyAST.with.map(w => 
       buildExpressionNodes(w.expression)
     );
     
-    const verifyTarget = buildVerifyTarget(
-      VerifyAST,
+    const testyTarget = buildTestyTarget(
+      TestyAST,
       verifyNodes,
       withNodes
     );
     
     // Targeted assertions
-    expect(verifyTarget.verify.code).toBe('x > min');
-    expect(verifyTarget.verify.loc).toEqual([1, 7]);
-    expect(Object.keys(verifyTarget.verify.nodes)).toHaveLength(3);
+    expect(testyTarget.verify.code).toBe('x > min');
+    expect(testyTarget.verify.loc).toEqual([1, 7]);
+    expect(Object.keys(testyTarget.verify.nodes)).toHaveLength(3);
     
-    expect(verifyTarget.msg.template)
+    expect(testyTarget.msg.template)
       .toBe('Value #{x} must be greater than #{min}');
     
-    expect(verifyTarget.with[0].name).toBe('min');
-    expect(verifyTarget.with[0].code).toBe('config.minValue');
-    expect(Object.keys(verifyTarget.with[0].nodes)).toHaveLength(2);
+    expect(testyTarget.with[0].name).toBe('min');
+    expect(testyTarget.with[0].code).toBe('config.minValue');
+    expect(Object.keys(testyTarget.with[0].nodes)).toHaveLength(2);
     
     // Verify root nodes exist
-    expect(Object.values(verifyTarget.verify.nodes)
+    expect(Object.values(testyTarget.verify.nodes)
       .some(n => n.parent === null)).toBe(true);
-    expect(Object.values(verifyTarget.with[0].nodes)
+    expect(Object.values(testyTarget.with[0].nodes)
       .some(n => n.parent === null)).toBe(true);
   });
   
   it('validates template variables', () => {
-    const VerifyAST = {
+    const TestyAST = {
       verify: { expression: 'x > 5', loc: [1, 1] },
       msg: { template: 'Value #{missing}', loc: [2, 1] },
       with: []
     };
     const verifyNodes = buildExpressionNodes('x > 5');
     
-    expect(() => buildVerifyTarget(VerifyAST, verifyNodes, []))
+    expect(() => buildTestyTarget(TestyAST, verifyNodes, []))
       .toThrow(/Message template variable not found/);
   });
 });
@@ -235,18 +235,18 @@ Tests for runtime verification behavior:
 ```typescript
 describe('Runtime Verification', () => {
   it('evaluates expressions correctly', () => {
-    const verifyTarget = createTestVerifyTarget('x > 5');
+    const testyTarget = createTestTestyTarget('x > 5');
     
     // Success case
-    expect(_testy_verify(verifyTarget, { x: 10 })).toBe(true);
+    expect(__testy_eval(testyTarget, { x: 10 })).toBe(true);
     
     // Failure case
-    expect(() => _testy_verify(verifyTarget, { x: 3 }))
+    expect(() => __testy_eval(testyTarget, { x: 3 }))
       .toThrow();
   });
   
   it('captures detailed error information', () => {
-    const verifyTarget = createTestVerifyTarget(
+    const testyTarget = createTestTestyTarget(
       'user.profile.age > minAge',
       'User age #{age} must be at least #{minAge}',
       [
@@ -261,7 +261,7 @@ describe('Runtime Verification', () => {
     };
     
     try {
-      _testy_verify(verifyTarget, context);
+      __testy_eval(testyTarget, context);
       fail('Should have thrown');
     } catch (error) {
       // Check error details
@@ -286,7 +286,7 @@ describe('Runtime Verification', () => {
   });
   
   it('handles business rule violations', () => {
-    const verifyTarget = createTestVerifyTarget(
+    const testyTarget = createTestTestyTarget(
       'age >= minAge',
       'User age #{age} must be at least #{minAge}',
       [
@@ -301,7 +301,7 @@ describe('Runtime Verification', () => {
     };
     
     try {
-      _testy_verify(verifyTarget, context);
+      __testy_eval(testyTarget, context);
       fail('Should have thrown');
     } catch (error) {
       // Check error message
@@ -351,12 +351,12 @@ describe('Visual Debugging', () => {
 Common test utilities:
 
 ```typescript
-// VerifyAST creation
-export function createTestVerifyAST(
+// TestyAST creation
+export function createTestTestyAST(
   expression: string,
   message?: string,
   withExpressions?: Array<{ name: string; expression: string; }>
-): VerifyAST {
+): TestyAST {
   return {
     verify: {
       expression,
@@ -383,23 +383,23 @@ export function expectNode(
 }
 
 // Complete expression creation
-export function createTestVerifyTarget(
+export function createTestTestyTarget(
   expression: string,
   message?: string,
   withExpressions?: Array<{ name: string; expression: string; }>
-): VerifyTarget {
-  const VerifyAST = createTestVerifyAST(
+): TestyTarget {
+  const TestyAST = createTestTestyAST(
     expression,
     message,
     withExpressions
   );
   
-  const verifyNodes = buildExpressionNodes(VerifyAST.verify.expression);
-  const withNodes = VerifyAST.with.map(w =>
+  const verifyNodes = buildExpressionNodes(TestyAST.verify.expression);
+  const withNodes = TestyAST.with.map(w =>
     buildExpressionNodes(w.expression)
   );
   
-  return buildVerifyTarget(VerifyAST, verifyNodes, withNodes);
+  return buildTestyTarget(TestyAST, verifyNodes, withNodes);
 }
 ```
 
@@ -407,9 +407,9 @@ export function createTestVerifyTarget(
 
 Coverage requirements by transformation phase:
 
-1. VerifyDSL Parser: 100%
+1. TestyDSL Parser: 100%
    - Babel-AST traversal logic
-   - construction of VerifyAST
+   - construction of TestyAST
    - Edge cases and error handling
 
 2. Expression Node Generator: 100%
@@ -418,7 +418,7 @@ Coverage requirements by transformation phase:
    - Evaluator generation
    - Optimization strategies
 
-3. VerifyTarget Builder: 100%
+3. TestyTarget Builder: 100%
    - Input validation
    - Structure assembly
    - Template validation

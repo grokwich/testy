@@ -2,12 +2,12 @@
 
 ## Overview
 
-The VerifyTarget is the core data structure that represents a complete verification DSL. It combines the verification expression, message template, and associated expressions into a single, optimized structure for runtime evaluation.
+The TestyTarget is the core data structure that represents a complete verification DSL. It combines the verification expression, message template, and associated expressions into a single, optimized structure for runtime evaluation.
 
 ## Schema Definition
 
 ```typescript
-interface VerifyTarget {
+interface TestyTarget {
   // Main verification expression
   verify: {
     code: string;              // Source code of expression
@@ -183,7 +183,7 @@ Optional configuration flags:
 ## Complete Example
 
 ```typescript
-const verifyTarget: VerifyTarget = {
+const testyTarget: TestyTarget = {
   verify: {
     code: "userAge > minAge",
     loc: [1, 7],
@@ -260,6 +260,6 @@ const verifyTarget: VerifyTarget = {
 ## See Also
 
 - [Transformation Architecture](./testy-transformation-architecture.md)
-- [VerifyDSL Parser](./testy-verify-dsl-parser.md)
+- [TestyDSL Parser](./testy-verify-dsl-parser.md)
 - [Expression Node Generator](./testy-expression-node-generator.md)
 - [Verify Target Builder](./testy-verify-expression-builder.md)

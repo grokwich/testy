@@ -6,7 +6,7 @@
 
 import { createVerify } from '@cmdr-dev/testy-core';
 
-export const malVerify = createVerify({ name: 'verify', enabled: true });
+export const malVerify = createVerify({ name: 'testy', enabled: true });
 
 /**
  * Verification with a missing with argument.

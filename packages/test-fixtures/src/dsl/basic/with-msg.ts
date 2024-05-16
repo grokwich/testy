@@ -1,12 +1,12 @@
 /**
- * VerifyDSL's with messages
+ * TestyDSL's with messages
  *
  * These fixtures demonstrate chains with message templates.
  */
 
 import { createVerify } from '@cmdr-dev/testy-core';
 
-export const msgVerify = createVerify({ name: 'verify', enabled: true });
+export const msgVerify = createVerify({ name: 'testy', enabled: true });
 
 /**
  * Verification with a simple message.

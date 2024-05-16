@@ -6,7 +6,7 @@
 
 import { createVerify } from '@cmdr-dev/testy-core';
 
-export const basicVerify = createVerify({ name: 'verify', enabled: true });
+export const basicVerify = createVerify({ name: 'testy', enabled: true });
 
 /**
  * Basic verification with a simple boolean expression.
