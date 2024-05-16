@@ -2,7 +2,7 @@
 
 ## Overview
 
-The expression node generator takes a JavaScript expression string and produces a node structure with evaluators. This is a pure function that operates independently of the verification DSL context.
+The expression node generator takes a JavaScript expression string and produces a node structure with evaluators. This is a pure function that operates independently of the testy DSL context.
 
 ## Expression Node Structure
 
@@ -328,4 +328,4 @@ const nodes = buildExpressionNodes(expr);
 
 - [Transformation Architecture](./testy-transformation-architecture.md)
 - [TestyDSL Parser](./testy-testy-dsl-parser.md)
-- [Verify Target Schema](./testy-target-schema.md)
+- [Testy Target Schema](./testy-target-schema.md)

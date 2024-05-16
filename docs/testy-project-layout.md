@@ -3,11 +3,11 @@
 ## Overview
 
 The project is a pnpm monorepo, organized into several packages, 
-each with a specific responsibility in the verification system:
+each with a specific responsibility in the validation system:
 
 ```
 packages/
-├── core/               # Core verification types and runtime
+├── core/               # Core validation types and runtime
 ├── babel-plugin/      # Babel transformation plugin
 ├── babel-plugin-test/ # Plugin test suite
 ├── shared/            # Shared utilities
@@ -35,27 +35,27 @@ This approach provides:
 
 ## Core Package
 
-The core package defines the fundamental types and runtime verification:
+The core package defines the fundamental types and runtime validation:
 
 ```
 packages/core/
 ├── src/
 │   ├── index.ts           # Public API and factory function
 │   ├── types.ts           # Core type definitions
-│   ├── testy.ts          # Runtime verification
+│   ├── testy.ts          # Runtime validation
 │   └── utils.ts           # Helper utilities
 ```
 
 ### Key Components:
 - `TestyAST` interface - DSL parsing output
 - `ExprNode`/`ExprNodes` types - Expression node structure
-- `TestyTarget` interface - Final verification structure
+- `TestyTarget` interface - Final validation structure
 - `createTesty` factory function - Creates testy instances
-- `__testy_eval` function - Runtime verification
+- `__testy_eval` function - Runtime validation
 
 ## Babel Plugin Package
 
-The babel plugin package handles transformation of verification DSL:
+The babel plugin package handles transformation of testy DSL:
 
 ```
 packages/babel-plugin/
@@ -70,9 +70,9 @@ packages/babel-plugin/
 ```
 
 ### Key Components:
-- VerifyDLS parser (`parseTestyDSL`) - DSL to TestyAST conversion
+- TestyDSL parser (`parseTestyDSL`) - DSL to TestyAST conversion
 - Expression generator (`buildExpressionNodes`) - Expression to nodes conversion
-- Verify builder (`buildTestyTarget`) - Final structure assembly
+-  builder (`buildTestyTarget`) - Final structure assembly
 - Babel plugin visitor - DSL identification and replacement
 
 ## Testing Infrastructure
@@ -85,10 +85,10 @@ packages/babel-plugin-test/
 │   ├── dsl-parser/        # Phase 1: TestyAST parsing tests
 │   ├── expr-generator/      # Phase 2: Expression node generation tests
 │   ├── testy-builder/      # Phase 3: TestyTarget assembly tests
-│   ├── runtime/             # Phase 4: Runtime verification tests
+│   ├── runtime/             # Phase 4: Runtime validation tests
 │   ├── test-runner.ts       # Test execution framework
 │   └── fixtures/            # Test cases
-│       ├── basic/           # Basic verifications
+│       ├── basic/           # Basic validations
 │       ├── messages/        # Message templates
 │       └── errors/          # Error handling
 
@@ -122,8 +122,8 @@ docs/
 ├── testy-testy-expression-builder.md   # Final assembly process
 ├── testy-target-schema.md          # Core schema definitions
 ├── testy-testy-expr-schema-examples.md # Schema examples
-├── testy-target-verification.md        # Runtime verification details
-├── testy-client-api.md                  # Factory function and verify API
+├── testy-target-validation.md        # Runtime validation details
+├── testy-client-api.md                  # Factory function and testy API
 ├── testy-testing-strategy.md            # Testing approach
 ├── testy-development-plan.md            # Implementation plan
 └── testy-project-layout.md              # Project structure
@@ -166,7 +166,7 @@ Key configuration files:
 
 1. **Factory Function and Client API** (`packages/core/src/index.ts`)
    - Implements `createTesty` factory function
-   - Defines verification DSL methods
+   - Defines testy DSL methods
    - Provides configuration options
 
 2. **DSL Parsing Layer** (`packages/babel-plugin/src/dsl-parser.ts`)
@@ -179,7 +179,7 @@ Key configuration files:
    - Establishes parent relationships
    - Generates evaluator functions
 
-4. **Verify Target Assembly** (`packages/babel-plugin/src/target-builder.ts`)
+4. **Testy Target Assembly** (`packages/babel-plugin/src/target-builder.ts`)
    - Validates inputs
    - Combines components
    - Produces final structure

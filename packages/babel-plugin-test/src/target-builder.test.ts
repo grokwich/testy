@@ -57,7 +57,7 @@ function parseCode(code: string): t.CallExpression {
  * @returns Mock NodePath
  */
 function createMockPath(node: t.Node): any {
-    // Basic mock of NodePath properties used by the VerifyDLS parser
+    // Basic mock of NodePath properties used by the TestyDSL parser
     const mockPath: any = {
         node,
         isCallExpression: () => node.type === 'CallExpression',
@@ -120,7 +120,7 @@ function processCode(code: string): TestyTarget | null {
             throw new Error('Failed to parse testy DSL');
         }
 
-        // Generate expression nodes for the main verification expression
+        // Generate expression nodes for the main validation expression
         const { nodes: testyNodes } = buildExpressionNodes(testyAST.testy.expression);
 
         // Generate expression nodes for with expressions
@@ -138,7 +138,7 @@ function processCode(code: string): TestyTarget | null {
 }
 
 describe('TestyTarget Builder', () => {
-    it('should process a basic verification', () => {
+    it('should process a basic validation', () => {
         const code = 'testy(x > 5)';
         const expr = processCode(code);
 
@@ -149,7 +149,7 @@ describe('TestyTarget Builder', () => {
         expect(expr?.throws).toBeUndefined();
     });
 
-    it('should process a verification with message', () => {
+    it('should process a validation with message', () => {
         const code = 'testy(x > 5).msg("Value must be greater than 5")';
         const expr = processCode(code);
 
@@ -160,7 +160,7 @@ describe('TestyTarget Builder', () => {
         expect(expr?.msg?.template).toBe('Value must be greater than 5');
     });
 
-    it('should process a verification with context', () => {
+    it('should process a validation with context', () => {
         const code = 'testy(x > 5).with("value", x)';
         const expr = processCode(code);
 
@@ -171,7 +171,7 @@ describe('TestyTarget Builder', () => {
         expect(expr?.with[0].code).toBe('x');
     });
 
-    it('should process a complete verification DSL', () => {
+    it('should process a complete testy DSL', () => {
         const code = 'testy(x > 5).msg("Value #{value} must be greater than #{min}").with("value", x).with("min", 5)';
         const expr = processCode(code);
 
@@ -186,7 +186,7 @@ describe('TestyTarget Builder', () => {
         expect(expr?.with[1].code).toBe('5');
     });
 
-    it('should process a verification with throws', () => {
+    it('should process a validation with throws', () => {
         const code = 'testy(validateEmail("invalid")).throws(ValidationError)';
         const expr = processCode(code);
 

@@ -2,9 +2,9 @@
 
 ## Overview
 
-Testy implements a verification DSL system using a layered transformation approach. The system transforms code like `testy(x > 5).msg("Error message")` into optimized runtime verification functions that maintain detailed error reporting and contextual information.
+Testy implements a testy DSL system using a layered transformation approach. The system transforms code like `testy(x > 5).msg("Error message")` into optimized runtime validation functions that maintain detailed error reporting and contextual information.
 
-This document outlines the layered architecture, the responsibilities of each layer, and how they interact to provide the complete verification system.
+This document outlines the layered architecture, the responsibilities of each layer, and how they interact to provide the complete validation system.
 
 ## Transformation Layers
 
@@ -15,8 +15,8 @@ flowchart TD
     A[Source Code\ntesty(x > 5).msg("Error")] --> B[Layer 1: Core Types]
     B --> C[Layer 2: DSL Parsing]
     C --> D[Layer 3: Expression Generation]
-    D --> E[Layer 4: Verify Builder]
-    E --> F[Layer 5: Runtime Verification]
+    D --> E[Layer 4:  Builder]
+    E --> F[Layer 5: Runtime Validation]
     F --> G[Layer 6: Integration]
     G --> H[Final Result\n__testy_eval({...})]
 ```
@@ -44,13 +44,13 @@ flowchart TD
 
 ### Layer 2: DSL Parsing
 
-**Purpose**: Transform Babel AST of verification DSL into `TestyAST` structures.
+**Purpose**: Transform Babel AST of testy DSL into `TestyAST` structures.
 
 **Input**: Babel AST of testy DSL (`testy(x > 5).msg("Error")`)  
 **Output**: `TestyAST` object with expression details
 
 **Key Components**:
-- VerifyDLS parser (`parseTestyDSL`)
+- TestyDSL parser (`parseTestyDSL`)
 - Babel AST traversal utilities
 
 **Packages**:
@@ -85,15 +85,15 @@ A set of Expression Nodes are built for the testy() expression and each of the w
 **Test Coverage**:
 - `L3-expr-gen.test.ts`: Expression generation
 
-### Layer 4: Verify Target Builder
+### Layer 4: Testy Target Builder
 
-**Purpose**: Assemble the complete verification expression structure.
+**Purpose**: Assemble the complete validation expression structure.
 
 **Input**: `TestyAST` and expression nodes  
 **Output**: Complete `TestyTarget` with nodes, context, and metadata
 
 **Key Components**:
-- Verify builder (`buildTestyTarget`)
+-  builder (`buildTestyTarget`)
 - Source location tracking
 - Error type handling
 
@@ -101,20 +101,20 @@ A set of Expression Nodes are built for the testy() expression and each of the w
 - `@cmdr-dev/testy-babel-plugin` (`target-builder.ts`)
 
 **Documentation**:
-- [Verification Expression Building](./testy-testy-expression-builder.md)
+- [Validation Expression Building](./testy-testy-expression-builder.md)
 
 **Test Coverage**:
-- `L4-testy-build.test.ts`: Verification expression building
+- `L4-testy-build.test.ts`: Validation expression building
 
-### Layer 5: Runtime Verification
+### Layer 5: Runtime Validation
 
-**Purpose**: Evaluate verification expressions at runtime.
+**Purpose**: Evaluate validation expressions at runtime.
 
 **Input**: `TestyTarget` object  
 **Output**: Boolean result or thrown error
 
 **Key Components**:
-- Runtime verification (`__testy_eval`)
+- Runtime validation (`__testy_eval`)
 - Context management
 - Error message formatting
 - Error handling
@@ -123,17 +123,17 @@ A set of Expression Nodes are built for the testy() expression and each of the w
 - `@cmdr-dev/testy-core` (`testy.ts`)
 
 **Documentation**:
-- [Runtime Verification](./testy-target-verification.md)
+- [Runtime Validation](./testy-target-validation.md)
 
 **Test Coverage**:
-- `L5-runtime.test.ts`: Runtime verification
+- `L5-runtime.test.ts`: Runtime validation
 
 ### Layer 6: Integration
 
 **Purpose**: Full end-to-end integration of the transformation pipeline.
 
-**Input**: Source code with verification DSL  
-**Output**: Transformed code with verification calls
+**Input**: Source code with testy DSL  
+**Output**: Transformed code with validation calls
 
 **Key Components**:
 - Babel plugin
@@ -152,7 +152,7 @@ A set of Expression Nodes are built for the testy() expression and each of the w
 
 ## Transformation Flow Example
 
-Here's an example of how a verification expression transforms through the layers:
+Here's an example of how a validation expression transforms through the layers:
 
 1. **Original Code**:
    ```js
@@ -181,7 +181,7 @@ Here's an example of how a verification expression transforms through the layers
    }
    ```
 
-4. **After Layer 4 (Verify Builder)**:
+4. **After Layer 4 ( Builder)**:
    ```js
    {
      testy: {
@@ -242,7 +242,7 @@ Each layer must be tested independently to ensure correct behavior before integr
 1. **Layer 1 Tests**
    - Validate type definitions
    - Test utility functions
-   - Verify factory methods
+   -  factory methods
 
 2. **Layer 2 Tests**
    - Test DSL to TestyAST conversion
@@ -256,19 +256,19 @@ Each layer must be tested independently to ensure correct behavior before integr
 
 4. **Layer 4 Tests** 
    - Test complete TestyTarget assembly
-   - Verify location tracking
+   -  location tracking
    - Test error type handling
 
 5. **Layer 5 Tests**
-   - Test runtime verification
-   - Verify context handling
+   - Test runtime validation
+   -  context handling
    - Test error formatting
    - Validate error reporting
 
 6. **Layer 6 Tests**
    - Full end-to-end integration
    - Test Babel plugin transformation
-   - Verify import handling
+   -  import handling
 
 ## Layer Dependencies
 
@@ -279,7 +279,7 @@ Each layer depends on the outputs of previous layers, creating a clear dependenc
 | Layer 1: Core Types | None | All layers |
 | Layer 2: DSL Parsing | Layer 1 | Layer 3, 4 |
 | Layer 3: Expression Generation | Layer 1, 2 | Layer 4 |
-| Layer 4: Verify Builder | Layer 1, 2, 3 | Layer 5, 6 |
+| Layer 4:  Builder | Layer 1, 2, 3 | Layer 5, 6 |
 | Layer 5: Runtime | Layer 1, 4 | None |
 | Layer 6: Integration | Layer 1, 2, 3, 4, 5 | Final output |
 
@@ -299,7 +299,7 @@ The current implementation status by layer:
 The layered architecture enables clean extension points at each layer:
 
 1. **Layer 1 Extensions**
-   - Additional types for specialized verifications
+   - Additional types for specialized validations
    - Enhanced error reporting interfaces
    - More utility functions
 
@@ -314,15 +314,15 @@ The layered architecture enables clean extension points at each layer:
    - Enhanced evaluator functions
 
 4. **Layer 4 Extensions**
-   - More metadata in verification expressions
-   - Verification expression optimizations
+   - More metadata in validation expressions
+   - Validation expression optimizations
    - Enhanced context handling
 
 5. **Layer 5 Extensions**
-   - Async verification support
+   - Async validation support
    - Custom formatters
    - Performance monitoring
-   - Verification recording
+   - Validation recording
 
 6. **Layer 6 Extensions**
    - Framework-specific integrations

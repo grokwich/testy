@@ -9,14 +9,14 @@ import { createTesty } from '@cmdr-dev/testy-core';
 export const msgTesty = createTesty({ name: 'testy', enabled: true });
 
 /**
- * Verification with a simple message.
+ * Validation with a simple message.
  */
 export const simpleMessage = () => {
     msgTesty(10 > 5).msg("Value must be greater than 5");
 };
 
 /**
- * Verification with a template message containing variable names.
+ * Validation with a template message containing variable names.
  */
 export const templateMessage = () => {
     // Using parameter names to avoid reference errors
@@ -26,7 +26,7 @@ export const templateMessage = () => {
 };
 
 /**
- * Sample verification DSL with messages for use in tests.
+ * Sample testy DSL with messages for use in tests.
  */
 export const messageChains = {
     simple: {

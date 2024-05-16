@@ -23,14 +23,14 @@ export const userObj = {
 };
 
 /**
- * Verification with simple object property.
+ * Validation with simple object property.
  */
 export const simpleObjectProperty = () => {
     objTesty(userObj.age >= 18).with("user", userObj);
 };
 
 /**
- * Verification with nested object property.
+ * Validation with nested object property.
  */
 export const nestedObjectProperty = () => {
     objTesty(userObj.settings.theme === 'dark')
@@ -39,7 +39,7 @@ export const nestedObjectProperty = () => {
 };
 
 /**
- * Verification with array property.
+ * Validation with array property.
  */
 export const arrayProperty = () => {
     objTesty(userObj.roles.includes('admin'))
@@ -48,7 +48,7 @@ export const arrayProperty = () => {
 };
 
 /**
- * Sample verification DSL with object context for use in tests.
+ * Sample testy DSL with object context for use in tests.
  */
 export const objectChains = {
     simple: {

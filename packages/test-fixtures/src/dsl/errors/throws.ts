@@ -29,14 +29,14 @@ export function validateEmail(email: string): boolean {
 }
 
 /**
- * Verification expecting an error.
+ * Validation expecting an error.
  */
 export const expectError = () => {
     errTesty(validateEmail('invalid-email')).throws(ValidationError);
 };
 
 /**
- * Verification expecting a specific error type.
+ * Validation expecting a specific error type.
  */
 export const expectSpecificError = () => {
     errTesty(() => {
@@ -45,7 +45,7 @@ export const expectSpecificError = () => {
 };
 
 /**
- * Sample verification DSL with throws for use in tests.
+ * Sample testy DSL with throws for use in tests.
  */
 export const throwsChains = {
     basic: {

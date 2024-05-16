@@ -1,7 +1,7 @@
 /**
- * Simple verification DSL
+ * Simple testy DSL
  *
- * Basic verification with a boolean expression.
+ * Basic validation with a boolean expression.
  */
 
 import { createTesty } from '@cmdr-dev/testy-core';
@@ -9,43 +9,43 @@ import { createTesty } from '@cmdr-dev/testy-core';
 export const basicTesty = createTesty({ name: 'testy', enabled: true });
 
 /**
- * Basic verification with a simple boolean expression.
+ * Basic validation with a simple boolean expression.
  */
-export const simpleVerification = () => {
+export const simpleValidation = () => {
     basicTesty(true === true);
 };
 
 /**
- * Basic verification with a numeric comparison.
+ * Basic validation with a numeric comparison.
  */
-export const numericVerification = () => {
+export const numericValidation = () => {
     basicTesty(10 > 5);
 };
 
 /**
- * Basic verification with a string comparison.
+ * Basic validation with a string comparison.
  */
-export const stringVerification = () => {
+export const stringValidation = () => {
     basicTesty('test' === 'test');
 };
 
 /**
- * Basic verification with a negated condition.
+ * Basic validation with a negated condition.
  */
-export const negatedVerification = () => {
+export const negatedValidation = () => {
     basicTesty(!(10 < 5));
 };
 
 /**
- * Basic verification with a compound condition.
+ * Basic validation with a compound condition.
  */
-export const compoundVerification = (b:string = 'b') => {
+export const compoundValidation = (b:string = 'b') => {
     // Using !== for string comparison is intentional for testing
     basicTesty(10 > 5 && 'a' !== b);
 };
 
 /**
- * Sample verification DSL for use in tests.
+ * Sample testy DSL for use in tests.
  */
 export const simpleDSL = {
     basic: {

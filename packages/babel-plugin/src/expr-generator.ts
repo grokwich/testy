@@ -1,5 +1,5 @@
 /**
- * Expression node generator for Testy verification system.
+ * Expression node generator for Testy validation system.
  *
  * This module is responsible for generating optimized expression nodes
  * from source expressions, with parent references and evaluator functions.

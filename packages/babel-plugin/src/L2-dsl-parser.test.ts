@@ -1,7 +1,7 @@
 /**
  * Layer 2 Tests: DSL Parsing (Simplified)
  *
- * This tests the basic functionality of the VerifyDLS parser
+ * This tests the basic functionality of the TestyDSL parser
  * without relying on complex Babel traversal.
  */
 
@@ -10,7 +10,7 @@ import { TestyAST } from '@cmdr-dev/testy-core';
 import { parseTestyDSL } from './dsl-parser.js';
 import { findFirstCallExpression } from '@cmdr-dev/testy-test-utils';
 
-// Mock the basic verification DSL
+// Mock the basic testy DSL
 describe('L2: DSL Parsing (Simple)', () => {
     it('should correctly represent a basic TestyAST structure', () => {
         // Create a TestyAST manually (what we expect from parsing)
@@ -152,7 +152,7 @@ describe('L2: DSL Parsing (Simple)', () => {
 
 describe('L2: Source Text to TestyAST Transformation', () => {
     it('should transform source code text to TestyAST structure', () => {
-        // Source code with a verification DSL
+        // Source code with a testy DSL
         const js_source = `
             testy(x > 5)
                 .msg("Value must be greater than 5")
@@ -184,7 +184,7 @@ describe('L2: Source Text to TestyAST Transformation', () => {
         const testyAST = parseTestyDSL(callExprPath);
         console.debug('TestyAST result:', testyAST);
 
-        // Verify the call-chain structure
+        // Testy the call-chain structure
         expect(testyAST).toBeDefined();
         expect(testyAST?.testy.expression).toBe('x > 5');
         expect(testyAST?.msg).toBeDefined();
@@ -213,7 +213,7 @@ describe('L2: Source Text to TestyAST Transformation', () => {
         const testyAST = parseTestyDSL(callExprPath);
         console.debug('testyAST result:', testyAST);
 
-        // Verify the complex AST structure
+        // Assert the complex AST structure
         expect(testyAST).toBeDefined();
         expect(testyAST?.testy.expression).toContain('obj.value > getMinimum()');
         expect(testyAST?.testy.expression).toContain('checkPermission');

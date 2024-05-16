@@ -1,5 +1,5 @@
 /**
- * Simple test cases for the testy verification DSL.
+ * Simple test cases for the testy DSL.
  * This file is used by the integration test to check the Babel plugin.
  */
 
@@ -17,7 +17,7 @@ if (1 < 2) {
 
 // Range checks
 function checkRange(val: number) {
-    // Verify value is in range
+    // Testy value is in range
     assert(val > 0 && val < 100).msg(
         "Value #{val} should be between 0 and 100"
     ).with("val", val);

@@ -2,7 +2,7 @@
  * Layer 1 Tests: Core Types and Utilities
  *
  * These tests validate the basic type definitions and structure
- * of the core verification system.
+ * of the core validation system.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -13,7 +13,7 @@ import {
     TestyTarget,
     TestyConfig,
     TestyDSL,
-    VerificationError
+    ValidationError
 } from './types.js';
 import { createTesty } from './index.js';
 
@@ -157,7 +157,7 @@ describe('L1: Core Types and Structures', () => {
             expect(expr.testy.nodes).toBe(nodes);
         });
 
-        it('should support complete verification structure', () => {
+        it('should support complete validation structure', () => {
             const mainNodes: ExprNodes = {
                 1: {
                     code: 'x > 5',
@@ -204,23 +204,23 @@ describe('L1: Core Types and Structures', () => {
     });
 
     describe('createTesty factory', () => {
-        it('should create a verification function with proper config', () => {
+        it('should create a validation function with proper config', () => {
             const config: TestyConfig = {
-                name: 'testVerify',
+                name: 'tester',
                 enabled: true
             };
 
-            const testy = createTesty(config);
+            const tester = createTesty(config);
 
-            expect(testy).toBeInstanceOf(Function);
-            expect(testy.config).toBeDefined();
-            expect(testy.config.name).toBe('testVerify');
-            expect(testy.config.enabled).toBe(true);
+            expect(tester).toBeInstanceOf(Function);
+            expect(tester.config).toBeDefined();
+            expect(tester.config.name).toBe('tester');
+            expect(tester.config.enabled).toBe(true);
         });
 
-        it('should create a verification DSL', () => {
+        it('should create a testy DSL', () => {
             const testy = createTesty({
-                name: 'testVerify',
+                name: 'tester',
                 enabled: true
             });
 
@@ -240,17 +240,17 @@ describe('L1: Core Types and Structures', () => {
         });
     });
 
-    describe('VerificationError', () => {
-        it('should create a proper verification error', () => {
-            const error = new VerificationError({
-                message: 'Test verification failed',
+    describe('ValidationError', () => {
+        it('should create a proper validation error', () => {
+            const error = new ValidationError({
+                message: 'Test validation failed',
                 nodeCode: 'x > 5',
                 failedNode: 1,
                 context: { x: 3 }
             });
 
             expect(error).toBeInstanceOf(Error);
-            expect(error.message).toBe('Test verification failed');
+            expect(error.message).toBe('Test validation failed');
             expect(error.nodeCode).toBe('x > 5');
             expect(error.failedNode).toBe(1);
             expect(error.context).toEqual({ x: 3 });
@@ -258,7 +258,7 @@ describe('L1: Core Types and Structures', () => {
 
         it('should preserve original error if provided', () => {
             const originalError = new Error('Original error');
-            const error = new VerificationError({
+            const error = new ValidationError({
                 message: 'Test failed',
                 error: originalError
             });

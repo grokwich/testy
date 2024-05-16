@@ -1,10 +1,10 @@
 /**
- * Runtime verification system for Testy.
+ * Runtime validation system for Testy.
  */
 
 import {
     TestyTarget,
-    VerificationError,
+    ValidationError,
     TestyError,
     UserError,
     InternalError,
@@ -18,12 +18,12 @@ import { getLogger, LogLevel } from '@cmdr-dev/testy-shared';
 const logger = getLogger('core:testy');
 
 /**
- * Evaluates a TestyTarget and throws an error if verification fails.
+ * Evaluates a TestyTarget and throws an error if validation fails.
  *
  * @param testyTarget The TestyTarget to evaluate
  * @param context Optional context object with values
- * @returns true if verification succeeds, never returns false (throws instead)
- * @throws VerificationError if verification fails
+ * @returns true if validation succeeds, never returns false (throws instead)
+ * @throws ValidationError if validation fails
  */
 export function __testy_eval(testyTarget: TestyTarget, context: Record<string, any> = {}): boolean {
     // Skip if disabled
@@ -40,7 +40,7 @@ export function __testy_eval(testyTarget: TestyTarget, context: Record<string, a
 
         // Check result
         if (!result) {
-            throw new VerificationError({
+            throw new ValidationError({
                 message: formatErrorMessage(testyTarget, withContext),
                 context: withContext,
                 result: false,
@@ -50,8 +50,8 @@ export function __testy_eval(testyTarget: TestyTarget, context: Record<string, a
 
         return true;
     } catch (err: unknown) {
-        // Primary verification failures bubble up
-        if (err instanceof VerificationError) {
+        // Primary validation failures bubble up
+        if (err instanceof ValidationError) {
             throw err;
         }
 
@@ -71,7 +71,7 @@ export function __testy_eval(testyTarget: TestyTarget, context: Record<string, a
             const wrappedError = err instanceof Error ? err : new Error(String(err));
             unexpectedError = new InternalError({
                 code: 'UNEXPECTED_ERROR',
-                message: `An unexpected error occurred during verification: ${wrappedError.message}`,
+                message: `An unexpected error occurred during validation: ${wrappedError.message}`,
                 details: {
                     originalError: wrappedError,
                     source: testyTarget?.testy?.code || 'unknown',
@@ -232,7 +232,7 @@ function evaluateNode(
  */
 function formatErrorMessage(testyTarget: TestyTarget, context: Record<string, any>): string {
     if (!testyTarget.msg) {
-        return "Verification failed";
+        return "Validation failed";
     }
 
     return formatMessage(testyTarget.msg.template, context);

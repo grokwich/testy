@@ -41,7 +41,7 @@ export class TestLogger {
     constructor(name: string) {
         // Create a processor that captures entries and also writes to console
         const processor: LogProcessor = (level, name, message, meta) => {
-            // Store for verification
+            // Store for validation
             this.entries.push({ level, name, message, meta });
 
             // Also write to console for visibility

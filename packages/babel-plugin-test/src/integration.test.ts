@@ -1,5 +1,5 @@
 /**
- * Integration tests for the Babel plugin and runtime verification.
+ * Integration tests for the Babel plugin and runtime validation.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -9,7 +9,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 describe('Testy Babel Plugin Integration', () => {
-    it('should transform verification DSL correctly', () => {
+    it('should transform testy DSL correctly', () => {
         // Load the fixture file
         const fixturePath = path.resolve(__dirname, './fixtures/simple.ts');
         const code = fs.readFileSync(fixturePath, 'utf8');
@@ -31,12 +31,12 @@ describe('Testy Babel Plugin Integration', () => {
         const transformedCode = result?.code || '';
         expect(transformedCode).toContain('__testy_eval(');
 
-        // Verify no original chain methods remain
+        // Confirm no original chain methods remain
         expect(transformedCode).not.toContain('.msg(');
         expect(transformedCode).not.toContain('.with(');
         expect(transformedCode).not.toContain('.throws(');
 
-        // Verify structure of transformed code
+        // Confirm structure of transformed code
         expect(transformedCode).toContain('testy:');
         expect(transformedCode).toContain('with:');
 
@@ -44,7 +44,7 @@ describe('Testy Babel Plugin Integration', () => {
         expect(transformedCode).toContain('import { __testy_eval }');
     });
 
-    it('should pass runtime verification tests', () => {
+    it('should pass runtime validation tests', () => {
         // Create a valid user
         const validUser = {
             name: 'Test User',
@@ -62,7 +62,7 @@ describe('Testy Babel Plugin Integration', () => {
         // In a real test, we would use require with babel-register to transform on the fly
         // For this test, we'll just verify the transformation produces valid code structure
 
-        // Verify code structure for runtime verification
+        // Confirm code structure for runtime validation
         expect(() => {
             // This is just a validation of the test setup, not the actual runtime test
             // Real runtime testing would require the ability to transform and run the code

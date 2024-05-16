@@ -1,5 +1,5 @@
 /**
- * TestyTarget builder for Testy verification system.
+ * TestyTarget builder for Testy validation system.
  *
  * This module is responsible for assembling TestyAST and expression
  * nodes into the final TestyTarget structure.
@@ -12,13 +12,13 @@ import { ExprNodes, ExprNode, TestyError, UserError, InternalError } from './exp
 export { UserError, InternalError };
 
 /**
- * Error for verification builder failures.
+ * Error for validation builder failures.
  * This is a module-specific internal error type.
  */
-class VerifyBuilderError extends TestyError {
+class TestyBuilderError extends TestyError {
     constructor(message: string, details: Record<string, any> = {}) {
         super(message, details);
-        this.name = 'VerifyBuilderError';
+        this.name = 'TestyBuilderError';
     }
 }
 
@@ -55,7 +55,7 @@ const logger = getLogger('babel-plugin:testy-builder');
 /**
  * Generate a TestyTarget from a TestyAST and expression nodes.
  *
- * @param TestyAST TestyAST from VerifyDLS parser
+ * @param TestyAST TestyAST from TestyDSL parser
  * @param testyExprNodes Expression nodes for testy expression
  * @param withExprNodes Expression nodes for with expressions
  * @param suppressErrors Whether to suppress errors or throw them (default: false)
@@ -72,7 +72,7 @@ export function buildTestyTarget(
         // Validate inputs
         validateInputs(TestyAST, testyExprNodes, withExprNodes);
 
-        // Build verify target
+        // Build testy target
         const testyTarget: TestyTarget = {
             testy: {
                 code: TestyAST.testy.expression,
@@ -137,11 +137,11 @@ function validateInputs(
     testyExprNodes: ExprNodes,
     withExprNodes: ExprNodes[]
 ): void {
-    // Verify AST is required
+    // Testy AST is required
     if (!TestyAST.testy || !TestyAST.testy.expression) {
         throw new UserError({
             code: 'MISSING_VERIFICATION_EXPRESSION',
-            message: 'Missing verification expression',
+            message: 'Missing validation expression',
             details: { TestyAST }
         });
     }
@@ -149,7 +149,7 @@ function validateInputs(
     // Testy expression nodes are required
     if (!testyExprNodes || Object.keys(testyExprNodes).length === 0) {
         throw new InternalError({
-            code: 'MISSING_VERIFY_NODES',
+            code: 'MISSING_TESTY_NODES',
             message: 'Missing testy expression nodes',
             details: {
                 TestyAST,
@@ -274,10 +274,10 @@ function validateAllNodesHaveEvaluators(testyTarget: TestyTarget): void {
 function validateExpressionStructure(testyTarget: TestyTarget): void {
     // Validate testy expression has a root node
     const testyExpr = testyTarget.testy
-    const verifyRootNode = findRootNode(testyExpr.nodes);
-    if (!verifyRootNode) {
+    const testyRootNode = findRootNode(testyExpr.nodes);
+    if (!testyRootNode) {
         throw new InternalError({
-            code: 'MISSING_VERIFY_ROOT',
+            code: 'MISSING_TESTY_ROOT',
             message: 'Testy expression missing',
             details: { testyTarget }
         });
@@ -402,17 +402,17 @@ function handleBuilderError(
         });
     }
 
-    // Return a placeholder expression that will pass verification
+    // Return a placeholder expression that will pass validation
     return createPlaceholderExpression();
 }
 
 /**
- * Create a placeholder expression that will pass verification.
+ * Create a placeholder expression that will pass validation.
  *
  * @returns Simple TestyTarget that always returns true
  */
 function createPlaceholderExpression(): TestyTarget {
-    // Create a minimal expression that will pass verification
+    // Create a minimal expression that will pass validation
     return {
         testy: {
             code: 'true',

@@ -1,7 +1,7 @@
 /**
- * Layer 5 Tests: Runtime Verification
+ * Layer 5 Tests: Runtime Validation
  *
- * These tests validate the runtime verification system's ability to:
+ * These tests validate the runtime validation system's ability to:
  * 1. Evaluate expressions correctly
  * 2. Handle context building and management
  * 3. Provide detailed error reporting
@@ -12,7 +12,7 @@ import { parse } from '@babel/parser';
 import traverse from '@babel/traverse';
 import * as t from '@babel/types';
 import {
-    VerificationError,
+    ValidationError,
     TestyTarget,
     __testy_eval
 } from '@cmdr-dev/testy-core';
@@ -56,7 +56,7 @@ function parseSourceCode(code: string): t.CallExpression {
 }
 
 function createMockPath(node: t.Node): any {
-    // Basic mock of NodePath properties used by the VerifyDLS parser
+    // Basic mock of NodePath properties used by the TestyDSL parser
     const mockPath: any = {
         node,
         isCallExpression: () => node.type === 'CallExpression',
@@ -113,7 +113,7 @@ function processCode(code: string): TestyTarget | null {
             throw new Error('Failed to parse testy DSL');
         }
 
-        // Generate expression nodes for the main verification expression
+        // Generate expression nodes for the main validation expression
         const { nodes: testyNodes } = buildExpressionNodes(testyAST.testy.expression);
 
         // Generate expression nodes for with expressions
@@ -130,7 +130,7 @@ function processCode(code: string): TestyTarget | null {
     }
 }
 
-describe('L5: Runtime Verification', () => {
+describe('L5: Runtime Validation', () => {
     // Create test logger for capturing logs
     const testLogger = getTestLogger('runtime-test');
 
@@ -156,10 +156,10 @@ describe('L5: Runtime Verification', () => {
             expect(expr).not.toBeNull();
 
             // Should throw for a false condition
-            expect(() => __testy_eval(expr!)).toThrow(VerificationError);
+            expect(() => __testy_eval(expr!)).toThrow(ValidationError);
         });
 
-        it('should skip disabled verifications', () => {
+        it('should skip disabled validations', () => {
             const code = 'testy(false)';
             const expr = processCode(code);
 
@@ -208,7 +208,7 @@ describe('L5: Runtime Verification', () => {
                 // Should not reach this point
                 expect(true).toBe(false);
             } catch (err: unknown) {
-                const error = err as VerificationError;
+                const error = err as ValidationError;
                 expect(error.message).toBe('Value must be less than 5');
             }
         });
@@ -225,14 +225,14 @@ describe('L5: Runtime Verification', () => {
                 // Should not reach this point
                 expect(true).toBe(false);
             } catch (err: unknown) {
-                const error = err as VerificationError;
+                const error = err as ValidationError;
                 expect(error.message).toBe('Value 10 must be less than 5');
             }
         });
     });
 
     describe('Error Handling', () => {
-        it('should include evaluation steps in verification errors', () => {
+        it('should include evaluation steps in validation errors', () => {
             const code = 'testy(x > 5).with("x", 3)';
             const expr = processCode(code);
 
@@ -242,8 +242,8 @@ describe('L5: Runtime Verification', () => {
                 __testy_eval(expr!);
                 expect(true).toBe(false); // Should not reach this point
             } catch (err: unknown) {
-                const error = err as VerificationError;
-                expect(error).toBeInstanceOf(VerificationError);
+                const error = err as ValidationError;
+                expect(error).toBeInstanceOf(ValidationError);
                 expect(error.testyTarget).toBe(expr);
                 expect(error.context).toEqual({ x: 3 });
                 expect(error.result).toBe(false);
@@ -265,7 +265,7 @@ describe('L5: Runtime Verification', () => {
                 message: 'Testy Internal Error'
             })).toBe(true);
 
-            // Verify the error code in the captured log
+            // Testy the error code in the captured log
             const entries = testLogger.getEntries();
             const errorEntry = entries.find(e => e.message.includes('Testy Internal Error'));
             expect(errorEntry?.meta?.code).toContain('NODE_EVALUATION_FAILED');
@@ -291,7 +291,7 @@ describe('L5: Runtime Verification', () => {
                 message: 'Testy Internal Error'
             })).toBe(true);
 
-            // Verify the error message in the captured log
+            // Testy the error message in the captured log
             const entries = testLogger.getEntries();
             const errorEntry = entries.find(e => e.message.includes('Testy Internal Error'));
             expect(errorEntry?.meta?.message).toContain('Custom error');
@@ -299,12 +299,12 @@ describe('L5: Runtime Verification', () => {
     });
 
     describe('Three-Tier Error Handling', () => {
-        it('should allow VerificationErrors to bubble up', () => {
+        it('should allow ValidationErrors to bubble up', () => {
             const code = 'testy(x > 5).with("x", 3)';
             const expr = processCode(code);
 
-            // Should throw VerificationError
-            expect(() => __testy_eval(expr!)).toThrow(VerificationError);
+            // Should throw ValidationError
+            expect(() => __testy_eval(expr!)).toThrow(ValidationError);
         });
 
         it('should report but not throw InternalErrors', () => {
@@ -329,7 +329,7 @@ describe('L5: Runtime Verification', () => {
                 message: 'Testy Internal Error'
             })).toBe(true);
 
-            // Verify the error message in the captured log
+            // Testy the error message in the captured log
             const entries = testLogger.getEntries();
             const errorEntry = entries.find(e => e.message.includes('Testy Internal Error'));
             expect(errorEntry?.meta?.message).toContain('Property access error');

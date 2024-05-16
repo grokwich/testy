@@ -1,8 +1,8 @@
-# Testy: Verify Target Builder
+# Testy: Testy Target Builder
 
 ## Overview
 
-The verify target builder combines a TestyAST with expression nodes to produce the final TestyTarget structure. This is the last transformation step before runtime verification.
+The testy target builder combines a TestyAST with expression nodes to produce the final TestyTarget structure. This is the last transformation step before runtime validation.
 
 ## Builder Process
 
@@ -18,7 +18,7 @@ function buildTestyTarget(
     // Validate inputs
     validateInputs(TestyAST, testyExprNodes, withExprNodes);
     
-    // Build verify target
+    // Build testy target
     const testyTarget: TestyTarget = {
       testy: {
         code: TestyAST.testy.expression,
@@ -67,7 +67,7 @@ function buildTestyTarget(
     // Handle errors based on type
     handleBuilderError(error, TestyAST);
     
-    // Return a placeholder expression that will pass verification
+    // Return a placeholder expression that will pass validation
     return createPlaceholderExpression();
   }
 }
@@ -81,19 +81,19 @@ function validateInputs(
   testyExprNodes: ExprNodes,
   withExprNodes: ExprNodes[]
 ): void {
-  // Verify ASTs is required
+  // Testy ASTs is required
   if (!TestyAST.testy || !TestyAST.testy.expression) {
     throw new UserError({
-      code: 'MISSING_VERIFICATION_EXPRESSION',
-      message: 'Missing verification expression',
+      code: 'MISSING_TESTY_EXPRESSION',
+      message: 'Missing validation expression',
       details: { TestyAST }
     });
   }
   
-  // Verify Expression nodes are required
+  // Testy Expression nodes are required
   if (!testyExprNodes || Object.keys(testyExprNodes).length === 0) {
     throw new InternalError({
-      code: 'MISSING_VERIFY_NODES',
+      code: 'MISSING_TESTY_NODES',
       message: 'Missing testy expression nodes',
       details: { 
         TestyAST,
@@ -122,12 +122,12 @@ function validateInputs(
 
 ```typescript
 function validateFinalStructure(testyTarget: TestyTarget): void {
-  // Verify Target must have a root node
-  const verifyRootNode = findRootNode(testyTarget.testy.nodes);
-  if (!verifyRootNode) {
+  // Testy Target must have a root node
+  const testyRootNode = findRootNode(testyTarget.testy.nodes);
+  if (!testyRootNode) {
     throw new InternalError({
-      code: 'MISSING_VERIFY_ROOT',
-      message: 'Verify Target missing root node',
+      code: 'MISSING_TESTY_ROOT',
+      message: 'Testy Target missing root node',
       details: { testyTarget }
     });
   }
@@ -266,15 +266,15 @@ function detectCycle(
 
 ## Error Handling
 
-The verify target builder follows Testy's three-tier error handling approach:
+The testy target builder follows Testy's three-tier error handling approach:
 
-### 1. VerificationError
+### 1. ValidationError
 
 Not typically thrown during building, but will be passed through if encountered.
 
 ### 2. UserError
 
-For developer mistakes in the verification DSL structure:
+For developer mistakes in the testy DSL structure:
 
 ```typescript
 // Missing template variables
@@ -288,10 +288,10 @@ throw new UserError({
   }
 });
 
-// Invalid verification expressions
+// Invalid validation expressions
 throw new UserError({
-  code: 'MISSING_VERIFICATION_EXPRESSION',
-  message: 'Missing verification expression',
+  code: 'MISSING_TESTY_EXPRESSION',
+  message: 'Missing validation expression',
   details: { TestyAST }
 });
 ```
@@ -303,7 +303,7 @@ For bugs in the builder implementation:
 ```typescript
 // Missing nodes for expressions
 throw new InternalError({
-  code: 'MISSING_VERIFY_NODES',
+  code: 'MISSING_TESTY_NODES',
   message: 'Missing testy expression nodes',
   details: { 
     TestyAST,
@@ -335,8 +335,8 @@ throw new InternalError({
 
 ```typescript
 function handleBuilderError(error, TestyAST) {
-  // Primary verification errors bubble up
-  if (error instanceof VerificationError) {
+  // Primary validation errors bubble up
+  if (error instanceof ValidationError) {
     throw error;
   }
 
@@ -368,7 +368,7 @@ function handleBuilderError(error, TestyAST) {
 }
 
 function createPlaceholderExpression(): TestyTarget {
-  // Create a minimal expression that will pass verification
+  // Create a minimal expression that will pass validation
   return {
     testy: {
       code: 'true',
@@ -416,7 +416,7 @@ const TestyAST = {
 const testyExprNodes = { ... };  // Generated nodes for testy expression
 const withExprNodes = [{ ... }, { ... }];  // Generated nodes for with expressions
 
-// Build verify target
+// Build testy target
 const testyTarget = buildTestyTarget(
   TestyAST,
   testyExprNodes,
@@ -456,4 +456,4 @@ const testyTarget = buildTestyTarget(
 - [Transformation Architecture](./testy-transformation-architecture.md)
 - [TestyDSL Parser](./testy-testy-dsl-parser.md) 
 - [Expression Node Generator](./testy-expression-node-generator.md)
-- [Verify Target Schema](./testy-target-schema.md)
+- [Testy Target Schema](./testy-target-schema.md)

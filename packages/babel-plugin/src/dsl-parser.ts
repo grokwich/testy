@@ -1,6 +1,4 @@
 /**
- * VerifyDLS parser for Testy verification DSL.
- *
  * This module is responsible for parsing/transforming the Babel AST to build the TestyAST.
  */
 
@@ -41,8 +39,8 @@ export interface TestyAST {
  */
 export function parseTestyDSL(path: NodePath): TestyAST | null {
     try {
-        // Verify we're starting with a valid testy call
-        if (!isValidVerifyCall(path)) {
+        // Check that we're starting with a valid testy call
+        if (!isValidTestyCall(path)) {
             logger.debug('Not a valid testy call');
             return null;
         }
@@ -75,7 +73,7 @@ export function parseTestyDSL(path: NodePath): TestyAST | null {
  * @param path Path to check
  * @returns Whether it's a testy call
  */
-function isValidVerifyCall(path: NodePath): boolean {
+function isValidTestyCall(path: NodePath): boolean {
     if (!path.isCallExpression()) {
         return false;
     }
@@ -101,7 +99,7 @@ function isValidVerifyCall(path: NodePath): boolean {
 }
 
 /**
- * Check if a path is a verification DSL method (.msg(), .with(), .throws()).
+ * Check if a path is a testy DSL method (.msg(), .with(), .throws()).
  *
  * @param path Path to check
  * @returns Whether it's a DSL method
@@ -142,13 +140,13 @@ function parseDSL(rootPath: NodePath): TestyAST | null {
     // Get the testy(<expression_nodes>)
     const args = rootPath.get('arguments');
     if (!args.length) {
-        throw new Error('Missing verification expression');
+        throw new Error('Missing validation expression');
     }
 
     const testyTarget = args[0];
 
     if (!testyTarget) {
-        throw new Error('Missing verification expression');
+        throw new Error('Missing validation expression');
     }
 
     // Create basic TestyAST instance with the testy expression
@@ -286,7 +284,7 @@ function parseDSLMethod(path: NodePath, testyAST: TestyAST): void {
 function validateTestyAST(testyAST: TestyAST): void {
     // call-chain must start with a testy() expression
     if (!testyAST.testy || !testyAST.testy.expression) {
-        throw new Error('Missing verification expression');
+        throw new Error('Missing validation expression');
     }
 
     // TODO:

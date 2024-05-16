@@ -1,5 +1,5 @@
 /**
- * Utility functions for the Testy verification system.
+ * Utility functions for the Testy validation system.
  */
 
 /**

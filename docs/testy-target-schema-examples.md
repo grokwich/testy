@@ -1,6 +1,6 @@
-# Testy: Verify Target Schema Examples
+# Testy: Testy Target Schema Examples
 
-This document provides examples of the TestyTarget structure for various verification scenarios.
+This document provides examples of the TestyTarget structure for various validation scenarios.
 
 ## Basic Examples
 
@@ -401,6 +401,6 @@ Generated structure (with constant folding):
 
 ## See Also
 
-- [Verify Target Schema](./testy-target-schema.md)
+- [Testy Target Schema](./testy-target-schema.md)
 - [Expression Node Generator](./testy-expression-node-generator.md)
-- [Verify Target Builder](./testy-testy-expression-builder.md)
+- [Testy Target Builder](./testy-testy-expression-builder.md)

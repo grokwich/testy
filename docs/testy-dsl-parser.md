@@ -1,6 +1,6 @@
 # Testy: TestyDSL Parser
 
-This document outlines the process of extracting information from verification DSL in the source code to create a TestyAST structure.
+This document outlines the process of extracting information from testy DSL in the source code to create a TestyAST structure.
 
 ## Overview
 
@@ -36,7 +36,7 @@ interface TestyAST {
     errorType: string;     // Error type to expect
     loc?: [number, number]; // Source location
   };
-  enabled?: boolean;       // Whether verification is enabled
+  enabled?: boolean;       // Whether validation is enabled
 }
 ```
 
@@ -48,9 +48,9 @@ interface TestyAST {
 function parseTestyDSL(path: NodePath): TestyAST | null {
   try {
     // Check if path is a valid testy call
-    if (!isValidVerifyCall(path)) {
+    if (!isValidTestyCall(path)) {
       throw new UserError({
-        code: 'NOT_A_VERIFY_CALL',
+        code: 'NOT_A_TESTY_CALL',
         message: 'Not a testy() call',
         details: { path: path.toString() }
       });
@@ -65,8 +65,8 @@ function parseTestyDSL(path: NodePath): TestyAST | null {
     return testyAST;
   } catch (error) {
     // Handle errors according to type
-    if (error instanceof VerificationError) {
-      throw error; // Bubble up verification errors
+    if (error instanceof ValidationError) {
+      throw error; // Bubble up validation errors
     } else if (error instanceof UserError) {
       reportUserError(error);
       return null;
@@ -79,7 +79,7 @@ function parseTestyDSL(path: NodePath): TestyAST | null {
       } else {
         unexpectedError = new DslParserError({
           code: 'DSL_PARSING_FAILED',
-          message: 'Failed to parse verification DSL',
+          message: 'Failed to parse testy DSL',
           details: {
             path: path.toString(),
             originalError: error
@@ -94,10 +94,10 @@ function parseTestyDSL(path: NodePath): TestyAST | null {
 }
 ```
 
-### 2. Verify Check
+### 2.  Check
 
 ```typescript
-function isValidVerifyCall(path: NodePath): boolean {
+function isValidTestyCall(path: NodePath): boolean {
   if (!path.isCallExpression()) {
     return false;
   }
@@ -121,8 +121,8 @@ function parseDSL(callExprPath: NodePath): TestyAST {
   
   if (!args.length) {
     throw new UserError({
-      code: 'MISSING_VERIFY_EXPRESSION',
-      message: 'Missing verification expression',
+      code: 'MISSING_TESTY_EXPRESSION',
+      message: 'Missing validation expression',
       details: { path: callExprPath.toString() }
     });
   }
@@ -266,8 +266,8 @@ function validateTestyAST(testyAST: TestyAST): void {
   // testyAST is required
   if (!testyAST.testy || !testyAST.testy.expression) {
     throw new UserError({
-      code: 'MISSING_VERIFICATION_EXPRESSION',
-      message: 'Missing verification expression',
+      code: 'MISSING_TESTY_EXPRESSION',
+      message: 'Missing validation expression',
       details: { testyAST }
     });
   }
@@ -304,7 +304,7 @@ function extractTemplateVariables(template: string): string[] {
 
 The source DSL parser follows Testy's three-tier error handling approach:
 
-### 1. VerificationError
+### 1. ValidationError
 
 Not typically thrown during parsing, but will be passed through if encountered.
 
@@ -313,11 +313,11 @@ Not typically thrown during parsing, but will be passed through if encountered.
 For developer mistakes in the DSL structure:
 
 ```typescript
-// Missing verification expression
+// Missing validation expression
 throw new UserError({
-  code: 'MISSING_VERIFICATION_EXPRESSION',
-  message: 'Missing verification expression',
-  details: { verifySource }
+  code: 'MISSING_TESTY_EXPRESSION',
+  message: 'Missing validation expression',
+  details: { testySource }
 });
 
 // Invalid DSL method arguments
@@ -365,7 +365,7 @@ testy(user.age > 18)
   .with("min", 18);
 
 // Parsing process
-const callExprPath = findVerifyCall(babelAST);
+const callExprPath = findCall(babelAST);
 const testyAST = parseTestyDSL(callExprPath);
 
 // Resulting TestyAST
@@ -397,4 +397,4 @@ const testyAST = parseTestyDSL(callExprPath);
 
 - [Layered Architecture](./testy-layered-architecture.md)
 - [Expression Node Generator](./testy-expression-node-generator.md)
-- [Verify Target Schema](./testy-target-schema.md)
+- [Testy Target Schema](./testy-target-schema.md)

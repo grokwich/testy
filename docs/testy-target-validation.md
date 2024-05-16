@@ -1,13 +1,13 @@
 # Testy: Runtime Expression Verification
 
-This document details the runtime verification process that evaluates TestyTarget structures.
+This document details the runtime validation process that evaluates TestyTarget structures.
 
 ## Overview
 
-The runtime verification system evaluates a TestyTarget by:
+The runtime validation system evaluates a TestyTarget by:
 1. Building the evaluation context from with expressions
 2. Evaluating the main expression using parent-based traversal
-3. Handling verification failures with detailed context information
+3. Handling validation failures with detailed context information
 4. Formatting error messages with template substitution
 
 ## Entry Point
@@ -32,7 +32,7 @@ function __testy_eval(
     
     // Check result
     if (!result) {
-      throw new VerificationError({
+      throw new ValidationError({
         message: formatMessage(testyTarget, withContext),
         context: withContext,
         result: false
@@ -41,8 +41,8 @@ function __testy_eval(
     
     return true;
   } catch (error) {
-    // Primary verification failures bubble up
-    if (error instanceof VerificationError) {
+    // Primary validation failures bubble up
+    if (error instanceof ValidationError) {
       throw error;
     }
 
@@ -61,7 +61,7 @@ function __testy_eval(
       // Wrap unknown errors
       unexpectedError = new InternalError({
         code: 'UNEXPECTED_ERROR',
-        message: 'An unexpected error occurred during verification',
+        message: 'An unexpected error occurred during validation',
         details: {
           originalError: error,
           source: testyTarget?.testy?.code || 'unknown',
@@ -320,21 +320,21 @@ class TestyError extends Error {
 }
 ```
 
-### 1. VerificationError
+### 1. ValidationError
 
-This is the primary error type representing a legitimate verification failure:
+This is the primary error type representing a legitimate validation failure:
 
 ```typescript
 // For when testy() expression evaluates to false
-class VerificationError extends TestyError {
+class ValidationError extends TestyError {
   constructor(details: {
     message: string;
     context?: Record<string, any>;
     result?: boolean;
   }) {
     super(details.message, details);
-    this.name = 'VerificationError';
-    this.code = 'VERIFICATION_FAILED';
+    this.name = 'ValidationError';
+    this.code = 'VALIDATION_ERROR';
   }
 }
 ```
@@ -368,7 +368,7 @@ class ContextError extends UserError {}
 // Example of throwing a user error
 throw new DslSyntaxError({
   code: 'INVALID_DSL_ORDER',
-  message: 'msg() must come before with() in verification DSL',
+  message: 'msg() must come before with() in testy DSL',
   details: { dslSource: 'testy(x > 5).with("x", 10).msg("Error")' }
 });
 ```
@@ -399,7 +399,7 @@ class ContextEvaluationError extends InternalError {}
 // Example of throwing an internal error
 throw new DslParserError({
   code: 'PARSER_FAILED',
-  message: 'Failed to parse verification DSL',
+  message: 'Failed to parse testy DSL',
   details: { 
     astNode: node,
     originalError: error
@@ -409,16 +409,16 @@ throw new DslParserError({
 
 ### Error Handling Strategy
 
-1. **VerificationError**: Allow to propagate up to application code.
+1. **ValidationError**: Allow to propagate up to application code.
 2. **UserError**: Report with clear guidance but continue execution.
 3. **InternalError**: Log with detailed context but don't break application flow.
 
 ```typescript
 try {
-  // Verification code
+  // ...
 } catch (error) {
-  if (error instanceof VerificationError) {
-    // Expected verification failure - let it bubble up
+  if (error instanceof ValidationError) {
+    // Expected validation failure - let it bubble up
     throw error;
   }
 
@@ -437,7 +437,7 @@ try {
     // Wrap unknown errors
     unexpectedError = new InternalError({
       code: 'UNEXPECTED_ERROR',
-      message: 'An unexpected error occurred during verification',
+      message: 'An unexpected error occurred during validation',
       details: {
         originalError: error,
         source: testyTarget?.testy?.code || 'unknown',
@@ -454,11 +454,11 @@ try {
 
 ### Error Examples
 
-**1. VerificationError (Primary)**
+**1. ValidationError (Primary)**
 ```typescript
 // Expression: age >= minAge
 // Context: { age: 16, minAge: 18 }
-throw new VerificationError({
+throw new ValidationError({
   message: 'User age 16 must be at least 18',
   context: { age: 16, minAge: 18 },
   result: false
@@ -470,7 +470,7 @@ throw new VerificationError({
 // Invalid DSL: testy().msg().testy()
 throw new DslSyntaxError({
   code: 'INVALID_DSL_STRUCTURE',
-  message: 'Verification DSL cannot contain multiple testy() calls',
+  message: 'Testy DSL cannot contain multiple testy() calls',
   details: { dslSource: 'testy(x > 5).msg("Error").testy(y < 10)' }
 });
 
@@ -497,7 +497,7 @@ reportUnexpectedError(error); // Logs with detailed context for debugging
 
 ## Implementation Example
 
-Here's a complete example of the verification process with error handling:
+Here's a complete example of the validation process with error handling:
 
 ```typescript
 // Original code
@@ -532,25 +532,25 @@ try {
   );
   
   // 3. Check result (false)
-  throw new VerificationError({
+  throw new ValidationError({
     message: 'User age 16 must be at least 18',
     context: withContext,
     result: false
   });
 } catch (error) {
   // 4. Error handling
-  if (error instanceof VerificationError) {
-    // This is an expected verification failure - bubble up
+  if (error instanceof ValidationError) {
+    // This is an expected validation failure - bubble up
     throw error;
   }
 
   // For all other errors (whether user or internal)
   // we log appropriately but don't break app flow
-  handleNonVerificationError(error, testyTarget, context);
+  handleNonValidationError(error, testyTarget, context);
   return true;
 }
 
-function handleNonVerificationError(error, testyTarget, context) {
+function handleNonValidationError(error, testyTarget, context) {
   if (error instanceof UserError) {
     reportUserError(error);
     return;
@@ -562,7 +562,7 @@ function handleNonVerificationError(error, testyTarget, context) {
   } else {
     unexpectedError = new InternalError({
       code: 'UNEXPECTED_ERROR',
-      message: 'An unexpected error occurred during verification',
+      message: 'An unexpected error occurred during validation',
       details: {
         originalError: error,
         source: testyTarget?.testy?.code || 'unknown',
@@ -577,6 +577,6 @@ function handleNonVerificationError(error, testyTarget, context) {
 
 ## See Also
 
-- [Verify Target Schema](./testy-target-schema.md)
+- [Testy Target Schema](./testy-target-schema.md)
 - [Expression Node Generator](./testy-expression-node-generator.md)
 - [Testing Strategy](./testy-testing-strategy.md)

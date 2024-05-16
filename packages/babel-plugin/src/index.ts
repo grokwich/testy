@@ -1,7 +1,5 @@
 /**
- * Babel plugin for Testy verification DSL.
- *
- * This plugin transforms verification DSL into optimized runtime calls.
+ * Babel plugin to transform testy DSL into optimized runtime calls.
  */
 
 import { declare } from '@babel/helper-plugin-utils';
@@ -43,7 +41,7 @@ const DEFAULT_OPTIONS: PluginOptions = {
 };
 
 /**
- * Babel plugin for Testy verification DSL.
+ * Babel plugin for testy DSL.
  */
 export default declare((api: BabelAPI, opts: PluginOptions) => {
     api.assertVersion(7);
@@ -63,7 +61,7 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
     }
 
     // Imported runtime identifier reference
-    let testyVerifyIdentifier: t.Identifier | null = null;
+    let testyEvaluatorIdentifier: t.Identifier | null = null;
 
     return {
         name: 'babel-plugin-testy',
@@ -90,7 +88,7 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                     path.unshiftContainer('body', importDeclaration);
 
                     // Save the imported identifier for later use
-                    testyVerifyIdentifier = t.identifier('__testy_eval');
+                    testyEvaluatorIdentifier = t.identifier('__testy_eval');
                 }
             },
 
@@ -102,7 +100,7 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                         return;
                     }
 
-                    // Parse the verification DSL
+                    // Parse the testy DSL
                     const testyAST = parseTestyDSL(path);
 
                     // Skip if not a testy DSL
@@ -118,7 +116,7 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                         return nodes;
                     });
 
-                    // Generate the verify target
+                    // Generate the testy target
                     const testyTarget = buildTestyTarget(
                         testyAST,
                         testyExprNodes,
@@ -127,7 +125,7 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                     );
 
                     // Transform to __testy_eval call
-                    const testyCall = generateTestyScript(testyTarget, testyVerifyIdentifier);
+                    const testyCall = generateTestyScript(testyTarget, testyEvaluatorIdentifier);
 
                     // Mark as processed to avoid re-processing
                     (testyCall as any).skipProcessing = true;
@@ -145,22 +143,22 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
 });
 
 /**
- * Create the final __testy_eval() call with the given verify target.
+ * Create the final __testy_eval() call with the given testy target.
  *
- * @param testyTarget Verify Target to convert to BabelAST.
- * @param testyVerifyId Identifier for the __testy_eval function
+ * @param testyTarget Testy Target to convert to BabelAST.
+ * @param testyTestyId Identifier for the __testy_eval function
  * @returns Babel-AST node for the complete Javascript representation.
  */
 function generateTestyScript(
     testyTarget: any,
-    testyVerifyId: t.Identifier | null
+    testyTestyId: t.Identifier | null
 ): t.CallExpression {
     // Create a object expression representing the testy expression
     const verifyArg = targetToBabelAST(testyTarget);
 
     // Create the function call
     return t.callExpression(
-        testyVerifyId || t.identifier('__testy_eval'),
+        testyTestyId || t.identifier('__testy_eval'),
         [verifyArg]
     );
 }
@@ -168,13 +166,13 @@ function generateTestyScript(
 /**
  * Convert an instance of TestyTarget to Babel-AST (Javascript representation).
  *
- * @param testyTarget Verify Target to transform
+ * @param testyTarget Testy Target to transform
  * @returns Babel-AST (Javascript representation) of TestyTarget.
  */
 function targetToBabelAST(testyTarget: any): t.ObjectExpression {
     const properties: t.ObjectProperty[] = [];
 
-    // Verify Target
+    // Testy Target
     properties.push(target_verify_toBabelAST(testyTarget.testy));
 
     // With expressions
@@ -201,7 +199,7 @@ function targetToBabelAST(testyTarget: any): t.ObjectExpression {
 /**
  * transform target.testy to Babel AST.
  *
- * @param verify Verify object to transform
+ * @param verify Testy object to transform
  * @returns Babel AST property for testy expression
  */
 function target_verify_toBabelAST(testy: any): t.ObjectProperty {

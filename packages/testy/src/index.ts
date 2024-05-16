@@ -11,7 +11,7 @@ export {
     TestyDSL,
     TestyConfig,
     TestyTarget,
-    VerificationError,
+    ValidationError as ValidationError,
     ExprNode,
     ExprNodes,
     TestyAST,
@@ -42,7 +42,7 @@ export interface PluginOptions {
 }
 
 /**
- * Babel plugin for testy verification DSL.
+ * Babel plugin for testy DSL.
  * @param api Babel API
  * @param opts Plugin options
  * @returns Babel plugin visitor

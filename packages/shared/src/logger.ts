@@ -1,5 +1,5 @@
 /**
- * Shared logger implementation for the Testy verification system.
+ * Shared logger implementation for the Testy validation system.
  */
 
 /**

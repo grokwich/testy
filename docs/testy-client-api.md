@@ -9,7 +9,7 @@ function createTesty(config: TestyConfig): typeof testy;
 
 interface TestyConfig {
   name: string;          // Name of this testy instance
-  enabled: boolean;      // Whether verifications are enabled
+  enabled: boolean;      // Whether validations are enabled
   formatter?: Formatter; // Custom error formatter
   reporter?: Reporter;   // Custom error reporter
 }
@@ -34,20 +34,19 @@ assert(user.age >= 18)
 
 > Note: Future Enhancement
 > 
-> Testy will automatically create an implicit `assert()` function if one has not been 
-> explicitly created by the first call to any verification function. This ensures 
-> there's always a default testy instance available.
+> Testy will automatically create an implicit `assert()` testy function if one has not been 
+> explicitly created by the first call. This ensures there's always a default testy assert() instance available.
 
 ### Configuration Options
 
 - **name**: Identifier for this testy instance
-- **enabled**: Whether verifications are active
+- **enabled**: Whether validations are active
 - **formatter** (optional): Custom error message formatter
 - **reporter** (optional): Custom error reporting handler
 
-## Verification DSL
+## Testy DSL
 
-The verification DSL provides a fluent interface for building verifications. Each verification DSL builder method results it self, supporting method chaining:
+The testy DSL provides a fluent interface for building validations. Each testy DSL builder method results it self, supporting method chaining:
 
 ### TestyDSL Methods
 
@@ -66,22 +65,22 @@ interface TestyDSL {
 
 ### TestyDSL Grammar
 
-Verification method chains must follow this grammar:
+Testy method chains must follow this grammar:
 
 ```
-verify_dsl = testy(<expression>) -> msg(<template>)? -> with(<name>, <value>)* -> throws(<type>)?
+testy_dsl = testy(<expression>) -> msg(<template>)? -> with(<name>, <value>)* -> throws(<type>)?
 ```
 
 Where:
 - `testy(<expression>)` is required and must come first
-- `msg(<template>)` is optional but must come immediately after verify if used
+- `msg(<template>)` is optional but must come immediately after testy if used
 - `with(<name>, <value>)` can be used multiple times after msg
 - `throws(<type>)` is optional and must come last if used
 
 ### Method Details
 
 #### testy(expression)
-Entry point that accepts the verification expression:
+Entry point that accepts the testy expression:
 ```typescript
 assert(user.age >= minAge);
 ```
@@ -116,7 +115,7 @@ assert(divideByZero)
 
 ### TestyDSL Examples
 
-1. **Basic Verification**
+1. **Basic Validation**
    ```typescript
    assert(x > 5);
    ```
@@ -153,7 +152,7 @@ assert(divideByZero)
 
 ### Error Messages
 
-When a verification fails, the error message includes:
+When a validation fails, the error message includes:
 - User-provided template with interpolated values
 - Expression that failed
 - Evaluation steps that led to failure
@@ -175,5 +174,5 @@ Context:
 
 ## See Also
 
-- [Runtime Verification](./testy-target-verification.md)
-- [Verify Target Schema](./testy-target-schema.md)
+- [Runtime Validation](./testy-target-validation.md)
+- [Testy Target Schema](./testy-target-schema.md)

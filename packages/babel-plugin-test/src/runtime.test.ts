@@ -1,7 +1,7 @@
 /**
- * Layer 5 Tests: Runtime Verification
+ * Layer 5 Tests: Runtime Validation
  *
- * These tests validate the runtime verification system's ability to:
+ * These tests validate the runtime validation system's ability to:
  * 1. Evaluate expressions correctly
  * 2. Handle context building and management
  * 3. Provide detailed error reporting
@@ -9,7 +9,7 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { TestyTarget, VerificationError, __testy_eval } from '@cmdr-dev/testy-core';
+import { TestyTarget, ValidationError, __testy_eval } from '@cmdr-dev/testy-core';
 import { buildTestyTarget } from '../../babel-plugin/src/target-builder.js';
 import { buildExpressionNodes } from '../../babel-plugin/src/expr-generator.js';
 import { parseTestyDSL } from '../../babel-plugin/src/dsl-parser.js';
@@ -52,7 +52,7 @@ function parseCode(code: string): t.CallExpression {
 }
 
 function createMockPath(node: t.Node): any {
-    // Basic mock of NodePath properties used by the VerifyDLS parser
+    // Basic mock of NodePath properties used by the TestyDSL parser
     const mockPath: any = {
         node,
         isCallExpression: () => node.type === 'CallExpression',
@@ -109,7 +109,7 @@ function processCode(code: string): TestyTarget | null {
             throw new Error('Failed to parse testy DSL');
         }
 
-        // Generate expression nodes for the main verification expression
+        // Generate expression nodes for the main validation expression
         const { nodes: testyNodes } = buildExpressionNodes(testyAST.testy.expression);
 
         // Generate expression nodes for with expressions
@@ -126,7 +126,7 @@ function processCode(code: string): TestyTarget | null {
     }
 }
 
-describe('Runtime Verification', () => {
+describe('Runtime Validation', () => {
     it('should evaluate a simple expression successfully', () => {
         const code = 'testy(10 > 5)';
         const expr = processCode(code);
@@ -169,7 +169,7 @@ describe('Runtime Verification', () => {
             // Should not reach this point
             expect(true).toBe(false);
         } catch (err: unknown) {
-            const error = err as VerificationError;
+            const error = err as ValidationError;
             expect(error.message).toBe('Value must be less than 5');
         }
     });
@@ -186,7 +186,7 @@ describe('Runtime Verification', () => {
             // Should not reach this point
             expect(true).toBe(false);
         } catch (err: unknown) {
-            const error = err as VerificationError;
+            const error = err as ValidationError;
             expect(error.message).toBe('Value 10 must be less than 5');
         }
     });
@@ -201,7 +201,7 @@ describe('Runtime Verification', () => {
         expect(() => __testy_eval(expr!)).not.toThrow();
     });
 
-    it('should skip disabled verifications', () => {
+    it('should skip disabled validations', () => {
         const code = 'testy(false)';
         const expr = processCode(code);
 
@@ -220,7 +220,7 @@ describe('Runtime Verification', () => {
     });
 
     describe('Error Handling', () => {
-        it('should include evaluation steps in verification errors', () => {
+        it('should include evaluation steps in validation errors', () => {
             const code = 'testy(x > 5).with("x", 3)';
             const expr = processCode(code);
 
@@ -230,8 +230,8 @@ describe('Runtime Verification', () => {
                 __testy_eval(expr!);
                 expect(true).toBe(false); // Should not reach this point
             } catch (err: unknown) {
-                const error = err as VerificationError;
-                expect(error).toBeInstanceOf(VerificationError);
+                const error = err as ValidationError;
+                expect(error).toBeInstanceOf(ValidationError);
                 expect(error.testyTarget).toBe(expr);
                 expect(error.context).toEqual({ x: 3 });
                 expect(error.result).toBe(false);
@@ -253,7 +253,7 @@ describe('Runtime Verification', () => {
                 message: 'Testy Internal Error'
             })).toBe(true);
 
-            // Verify the error code in the captured log
+            // Testy the error code in the captured log
             const entries = testLogger.getEntries();
             const errorEntry = entries.find(e => e.message.includes('Testy Internal Error'));
             expect(errorEntry?.meta?.code).toContain('NODE_EVALUATION_FAILED');
@@ -296,7 +296,7 @@ describe('Runtime Verification', () => {
                 message: 'Testy Internal Error'
             })).toBe(true);
 
-            // Verify the error message in the captured log
+            // Testy the error message in the captured log
             const entries = testLogger.getEntries();
             const errorEntry = entries.find(e => e.message.includes('Testy Internal Error'));
             expect(errorEntry?.meta?.message).toContain('Custom error');

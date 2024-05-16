@@ -10,7 +10,7 @@ export * from './errors/index.js';
 // Group common types of fixtures for easier access
 export const dslAssertions = {
     simple: {
-        basic: () => import('./basic/simple.js').then(m => m.simpleVerification),
+        basic: () => import('./basic/simple.js').then(m => m.simpleValidation),
         withMessage: () => import('./basic/with-msg.js').then(m => m.simpleMessage)
     },
     context: {

@@ -1,5 +1,5 @@
 /**
- * Shared utilities for the Testy verification system.
+ * Shared utilities for the Testy validation system.
  */
 
 /**

@@ -1,6 +1,6 @@
 # Testy: Testing Strategy
 
-This document outlines the testing approach for the verification system, organized by transformation phase.
+This document outlines the testing approach for the validation system, organized by transformation phase.
 
 ## Test Organization
 
@@ -12,7 +12,7 @@ packages/babel-plugin-test/
 │   ├── dsl-parser/        # Phase 1: TestyAST parsing tests
 │   ├── expr-generator/      # Phase 2: Expression node generation tests
 │   ├── testy-builder/      # Phase 3: TestyTarget assembly tests
-│   └── runtime/             # Phase 4: Runtime verification tests
+│   └── runtime/             # Phase 4: Runtime validation tests
 ```
 
 ## 1. TestyDSL Parser Tests
@@ -21,7 +21,7 @@ Tests for extracting TestyAST structures from a source Testy DSL:
 
 ```typescript
 describe('TestyDSL Parser', () => {
-  it('extracts verify dsl', () => {
+  it('extracts testy dsl', () => {
     const babelAST = parseJavascript(`testy(x > 5)`);
     const testyAST = parseTestyDSL(babelAST);
     
@@ -207,7 +207,7 @@ describe('TestyTarget Builder', () => {
     expect(testyTarget.with[0].code).toBe('config.minValue');
     expect(Object.keys(testyTarget.with[0].nodes)).toHaveLength(2);
     
-    // Verify root nodes exist
+    // Testy root nodes exist
     expect(Object.values(testyTarget.testy.nodes)
       .some(n => n.parent === null)).toBe(true);
     expect(Object.values(testyTarget.with[0].nodes)
@@ -228,12 +228,12 @@ describe('TestyTarget Builder', () => {
 });
 ```
 
-## 4. Runtime Verification Tests
+## 4. Runtime Validation Tests
 
-Tests for runtime verification behavior:
+Tests for runtime validation behavior:
 
 ```typescript
-describe('Runtime Verification', () => {
+describe('Runtime Validation', () => {
   it('evaluates expressions correctly', () => {
     const testyTarget = createTestTestyTarget('x > 5');
     
@@ -434,7 +434,7 @@ Coverage requirements by transformation phase:
 
 1. Property-Based Testing
    - Generate test cases for expressions
-   - Verify invariants hold for all valid inputs
+   - Testy invariants hold for all valid inputs
    - Test error handling for invalid inputs
 
 2. Performance Testing

@@ -1,6 +1,6 @@
 # Testy: Development Plan
 
-This document outlines the implementation plan for the Testy verification system, focusing on the transformation pipeline and runtime verification.
+This document outlines the implementation plan for the Testy validation system, focusing on the transformation pipeline and runtime validation.
 
 ## Phase 1: Core Transformation Pipeline
 
@@ -33,31 +33,31 @@ This document outlines the implementation plan for the Testy verification system
 
 ### 1.5 End-to-End Transformation Test
 - Create test harness for transformation pipeline
-- Implement sample verification cases
+- Implement sample validation cases
 - Validate complete transformation flow
 - Test against examples in `testy-testy-expr-schema-examples.md`
 
 ## Phase 2: Runtime Implementation
 
-### 2.1 Runtime Verification Function
+### 2.1 Runtime Validation Function
 - Implement `__testy_eval` function in `packages/core/src/testy.ts`
 - Create context building from with expressions
 - Implement expression evaluation with parent references
 - Add error handling and message formatting
-- Implement as documented in `testy-target-verification.md`
+- Implement as documented in `testy-target-validation.md`
 
 ### 2.2 Factory Function Implementation
 - Implement `createTesty` in `packages/core/src/index.ts`
-- Create verification DSL methods (testy, msg, with, throws)
+- Create testy DSL methods (testy, msg, with, throws)
 - Add configuration options (name, enabled, formatter, reporter)
 - Implement auto-creation feature
 - Implement as documented in `testy-client-api.md`
 
 ### 2.3 Runtime Testing
-- Create test framework for runtime verification
+- Create test framework for runtime validation
 - Implement context mocking
-- Add error verification utilities
-- Test various verification scenarios
+- Add error validation utilities
+- Test various validation scenarios
 - Follow testing approach in `testy-testing-strategy.md`
 
 ## Phase 3: Babel Plugin Integration
@@ -73,8 +73,8 @@ This document outlines the implementation plan for the Testy verification system
 
 ### 3.2 Plugin Testing
 - Create test cases in `packages/babel-plugin-test`
-- Test different verification patterns:
-  - Basic verifications
+- Test different validation patterns:
+  - Basic validations
   - Message templates
   - With expressions
   - Throws conditions
@@ -83,7 +83,7 @@ This document outlines the implementation plan for the Testy verification system
 
 ### 3.3 End-to-End Testing
 - Test complete pipeline from source to runtime
-- Verify error reporting
+-  error reporting
 - Test optimization effectiveness
 - Validate against examples in docs
 
@@ -91,7 +91,7 @@ This document outlines the implementation plan for the Testy verification system
 
 ### Core Package
 - `types.ts`: Core type definitions (TestyAST, ExprNode, TestyTarget)
-- `testy.ts`: Runtime verification (__testy_eval implementation)
+- `testy.ts`: Runtime validation (__testy_eval implementation)
 - `index.ts`: Factory function and public API (createTesty, TestyDSL)
 - `utils.ts`: Helper utilities (propAccess, formatMessage)
 
@@ -106,7 +106,7 @@ This document outlines the implementation plan for the Testy verification system
 - Expression node generator tests (strings to ExprNodes)
 - TestyTarget builder tests (assembly and validation)
 - Runtime tests (evaluation and error handling)
-- End-to-end tests (source to runtime verification)
+- End-to-end tests (source to runtime validation)
 
 ## Implementation Notes
 

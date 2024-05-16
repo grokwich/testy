@@ -1,5 +1,5 @@
 /**
- * Testy verification system public API.
+ * Testy validation system public API.
  *
  * This is the main entry point for the core package.
  */
@@ -11,14 +11,14 @@ import { getLogger } from '@cmdr-dev/testy-shared';
 // Export all types from types.js
 export * from './types.js';
 
-// Export runtime verification
+// Export runtime validation
 export { __testy_eval } from './testy.js';
 
 // Module logger
 const logger = getLogger('core');
 
 /**
- * Type definition for a verification function.
+ * Type definition for a validation function.
  */
 export interface TestyFunction {
     (expression: any): TestyDSL;
@@ -42,7 +42,7 @@ const verifyInstances: Record<string, TestyFunction> = {};
  * Create a testy instance with custom configuration.
  *
  * @param config Configuration options
- * @returns Verify function instance with the given config.
+ * @returns Testy function instance with the given config.
  */
 export function createTesty(config: TestyConfig): TestyFunction {
     const testyConfig: TestyConfig = {
@@ -51,7 +51,7 @@ export function createTesty(config: TestyConfig): TestyFunction {
     };
 
     /**
-     * Verification function that initiates a verification DSL.
+     * Validation function that initiates a testy DSL.
      *
      * @param expression Expression to verify
      * @returns TestyDSL
@@ -71,7 +71,7 @@ export function createTesty(config: TestyConfig): TestyFunction {
 }
 
 /**
- * Implementation of the verification DSL.
+ * Implementation of the testy DSL.
  */
 class TestyDSLImpl implements TestyDSL {
     private config: TestyConfig;
@@ -81,9 +81,9 @@ class TestyDSLImpl implements TestyDSL {
     private expectedError?: any;
 
     /**
-     * Create a new verification DSL.
+     * Create a new testy DSL.
      *
-     * @param config Verification configuration
+     * @param config Validation configuration
      * @param expression Expression to verify
      */
     constructor(config: TestyConfig, expression: any) {
@@ -129,11 +129,11 @@ class TestyDSLImpl implements TestyDSL {
      * This method is replaced at runtime by the Babel plugin.
      * This implementation is a fallback for non-transformed code.
      *
-     * @returns True if verification succeeds
-     * @throws Error if verification fails
+     * @returns True if validation succeeds
+     * @throws Error if validation fails
      */
     [Symbol.toPrimitive](): boolean {
-        // Check if the verification is enabled
+        // Check if the validation is enabled
         if (!this.config.enabled) {
             return true;
         }
@@ -142,8 +142,8 @@ class TestyDSLImpl implements TestyDSL {
         // If this code runs, it means the code wasn't transformed by the plugin
 
         logger.warn(
-            `Verification was not transformed by the Babel plugin. ` +
-            `Using fallback runtime verification with reduced capabilities.`
+            `Validation was not transformed by the Babel plugin. ` +
+            `Using fallback runtime validation with reduced capabilities.`
         );
 
         try {
@@ -157,7 +157,7 @@ class TestyDSLImpl implements TestyDSL {
             const result = Boolean(this.expression);
 
             if (!result) {
-                const errorMessage = this.message || "Verification failed";
+                const errorMessage = this.message || "Validation failed";
                 throw new Error(errorMessage);
             }
 

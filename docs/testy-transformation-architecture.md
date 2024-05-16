@@ -65,14 +65,14 @@ function buildTestyTarget(
 The transformation is orchestrated through a simple functional pipeline:
 
 ```typescript
-function transformVerifyCall(astNode: BabelNodePath): TestyTarget {
+function transformTestyCall(astNode: BabelNodePath): TestyTarget {
   try {
     // Phase 1: Parse the Testy DSL
     const testyAST = parseTestyDSL(astNode);
     if (!testyAST) {
       throw new UserError({
         code: 'INVALID_DSL',
-        message: 'Invalid verification DSL structure',
+        message: 'Invalid testy DSL structure',
         details: { node: astNode.toString() }
       });
     }
@@ -89,14 +89,14 @@ function transformVerifyCall(astNode: BabelNodePath): TestyTarget {
     // Handle errors according to type
     handleTransformationError(error, astNode);
     
-    // Return a placeholder expression that will pass verification
+    // Return a placeholder expression that will pass validation
     return createPlaceholderExpression();
   }
 }
 
 function handleTransformationError(error, astNode) {
-  // Primary verification errors bubble up
-  if (error instanceof VerificationError) {
+  // Primary validation errors bubble up
+  if (error instanceof ValidationError) {
     throw error;
   }
 
@@ -149,9 +149,9 @@ function handleTransformationError(error, astNode) {
 
 Testy's transformation pipeline uses a consistent three-tier error handling approach:
 
-### 1. VerificationError
+### 1. ValidationError
 
-Represents a legitimate verification failure during runtime. These errors bubble up to the application code.
+Represents a legitimate validation failure during runtime. These errors bubble up to the application code.
 
 - Not typically thrown during transformation
 - Will be passed through if encountered
@@ -164,7 +164,7 @@ Represents developer mistakes in using the Testy API.
 // Invalid DSL structure
 throw new UserError({
   code: 'INVALID_DSL_STRUCTURE',
-  message: 'Verification DSL chain cannot contain multiple testy() calls',
+  message: 'Testy DSL chain cannot contain multiple testy() calls',
   details: { dslSource: 'testy(x > 5).msg("Error").testy(y < 10)' }
 });
 
@@ -208,7 +208,7 @@ throw new NodeGenerationError({
 
 ### Error Handling Strategy
 
-1. **VerificationError**: Allow to propagate up to application code.
+1. **ValidationError**: Allow to propagate up to application code.
 2. **UserError**: Report with clear guidance but continue execution.
 3. **InternalError**: Log with detailed context but don't break transformation.
 
@@ -216,15 +216,15 @@ throw new NodeGenerationError({
 try {
   // Transformation code
 } catch (error) {
-  if (error instanceof VerificationError) {
+  if (error instanceof ValidationError) {
     // Let it bubble up
     throw error;
   }
 
   // For UserError and InternalError
-  handleNonVerificationError(error, sourceContext);
+  handleNonValidationError(error, sourceContext);
   
-  // Return a placeholder that will pass verification
+  // Return a placeholder that will pass validation
   return createPlaceholderExpression();
 }
 ```
@@ -272,5 +272,5 @@ The transformation pipeline is designed for memory efficiency:
 
 - [TestyDSL Parser](./testy-testy-dsl-parser.md)
 - [Expression Node Generator](./testy-expression-node-generator.md)
-- [Verify Target Builder](./testy-testy-expression-builder.md)
-- [Verify Target Schema](./testy-target-schema.md)
+- [Testy Target Builder](./testy-testy-expression-builder.md)
+- [Testy Target Schema](./testy-target-schema.md)

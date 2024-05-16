@@ -247,7 +247,7 @@ describe('L3: Expression Node Generation', () => {
             expect(nodes[rootId]).toBeDefined();
             expect(nodes[rootId].code).toBe(expr);
 
-            // Verify node count (should have multiple nodes)
+            // Confirm node count (should have multiple nodes)
             expect(Object.keys(nodes).length).toBeGreaterThan(5);
         });
 

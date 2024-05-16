@@ -1,5 +1,5 @@
 /**
- * Verification functions for examples.
+ * Validation functions for examples.
  */
 
 import { createTesty } from '@cmdr-dev/testy-core';
@@ -10,7 +10,7 @@ export const assert = createTesty({
     enabled: true
 });
 
-// Development-only verifications
+// Development-only validations
 export const testy = createTesty({
     name: 'testy',
     enabled: process.env.NODE_ENV !== 'production'

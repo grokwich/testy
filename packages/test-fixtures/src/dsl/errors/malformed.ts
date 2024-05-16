@@ -1,5 +1,5 @@
 /**
- * Malformed verification DSL
+ * Malformed testy DSL
  *
  * These fixtures demonstrate problematic or malformed call-chains.
  */
@@ -9,7 +9,7 @@ import { createTesty } from '@cmdr-dev/testy-core';
 export const malTesty = createTesty({ name: 'testy', enabled: true });
 
 /**
- * Verification with a missing with argument.
+ * Validation with a missing with argument.
  */
 export const missingWithArg = () => {
     // @ts-expect-error Intentionally malformed call-chain
@@ -17,14 +17,14 @@ export const missingWithArg = () => {
 };
 
 /**
- * Verification with an invalid message template.
+ * Validation with an invalid message template.
  */
 export const invalidMessage = () => {
     malTesty(true).msg("Missing closing brace: #{x");
 };
 
 /**
- * Verification with circular references.
+ * Validation with circular references.
  */
 export const circularReference = () => {
     const obj: any = {};
@@ -33,7 +33,7 @@ export const circularReference = () => {
 };
 
 /**
- * Sample malformed verification DSL for use in tests.
+ * Sample malformed testy DSL for use in tests.
  */
 export const malformedChains = {
     missingArg: {

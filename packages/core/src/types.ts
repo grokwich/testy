@@ -1,5 +1,5 @@
 /**
- * Core type definitions for the Testy verification system.
+ * Core type definitions for the Testy validation system.
  */
 
 /**
@@ -7,7 +7,7 @@
  */
 export interface TestyAST {
     /**
-     * Main verification expression.
+     * Main validation expression.
      */
     testy: {
         /**
@@ -72,7 +72,7 @@ export interface TestyAST {
     };
 
     /**
-     * Whether verification is enabled.
+     * Whether validation is enabled.
      */
     enabled?: boolean;
 }
@@ -106,11 +106,11 @@ export interface ExprNode {
 export type ExprNodes = Record<number, ExprNode>;
 
 /**
- * Complete verification expression structure.
+ * Complete validation expression structure.
  */
 export interface TestyTarget {
     /**
-     * Main verification expression.
+     * Main validation expression.
      */
     testy: {
         /**
@@ -185,7 +185,7 @@ export interface TestyTarget {
     };
 
     /**
-     * Whether verification is enabled.
+     * Whether validation is enabled.
      */
     enabled?: boolean;
 }
@@ -227,7 +227,7 @@ export interface TestyConfig {
     name: string;
 
     /**
-     * Whether verifications are enabled.
+     * Whether validations are enabled.
      */
     enabled: boolean;
 
@@ -248,7 +248,7 @@ export interface TestyConfig {
 export interface Formatter {
     /**
      * Format error message.
-     * @param error Verification error
+     * @param error Validation error
      * @returns Formatted message
      */
     format(error: Error): string;
@@ -260,7 +260,7 @@ export interface Formatter {
 export interface Reporter {
     /**
      * Report error.
-     * @param error Verification error
+     * @param error Validation error
      */
     report(error: Error): void;
 }
@@ -293,9 +293,9 @@ export class TestyError extends Error {
 }
 
 /**
- * Primary error type representing a legitimate verification failure
+ * Primary error type representing a legitimate Testy validation failure.
  */
-export class VerificationError extends TestyError {
+export class ValidationError extends TestyError {
     /**
      * Failed node ID.
      */
@@ -337,7 +337,7 @@ export class VerificationError extends TestyError {
     originalError?: Error;
 
     /**
-     * Verification expression that failed
+     * Validation expression that failed
      */
     testyTarget?: TestyTarget;
 
@@ -362,8 +362,8 @@ export class VerificationError extends TestyError {
         testyTarget?: TestyTarget;
         code?: string;
     }) {
-        super(details.message, { code: details.code || 'VERIFICATION_FAILED', ...details });
-        this.name = 'VerificationError';
+        super(details.message, { code: details.code || 'VALIDATION_ERROR', ...details });
+        this.name = 'ValidationError';
 
         this.failedNode = details.failedNode;
         this.nodeCode = details.nodeCode;
@@ -464,7 +464,7 @@ export class NodeEvaluationError extends InternalError {
 }
 
 /**
- * Error for VerifyDLS parser failures
+ * Error for TestyDSL parser failures
  */
 export class DslParserError extends InternalError {
     constructor(details: {

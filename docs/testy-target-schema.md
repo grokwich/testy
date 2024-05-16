@@ -1,14 +1,14 @@
-# Testy: Verify Target Schema
+# Testy: Testy Target Schema
 
 ## Overview
 
-The TestyTarget is the core data structure that represents a complete verification DSL. It combines the verification expression, message template, and associated expressions into a single, optimized structure for runtime evaluation.
+The TestyTarget is the core data structure that represents a complete testy DSL. It combines the validation expression, message template, and associated expressions into a single, optimized structure for runtime evaluation.
 
 ## Schema Definition
 
 ```typescript
 interface TestyTarget {
-  // Main verification expression
+  // Main validation expression
   testy: {
     code: string;              // Source code of expression
     loc: [number, number];     // [line, column]
@@ -30,7 +30,7 @@ interface TestyTarget {
   }>;
   
   // Runtime options
-  enabled?: boolean;          // Whether verification is enabled
+  enabled?: boolean;          // Whether validation is enabled
 }
 
 // Expression node structure
@@ -46,9 +46,9 @@ type ExprNodes = Record<number, ExprNode>;
 
 ## Schema Components
 
-### 1. Verify Target
+### 1. Testy Target
 
-The main verification expression:
+The main validation expression:
 
 ```typescript
 {
@@ -176,7 +176,7 @@ Optional configuration flags:
 
 ```typescript
 {
-  enabled: true  // Whether verification is enabled
+  enabled: true  // Whether validation is enabled
 }
 ```
 
@@ -262,4 +262,4 @@ const testyTarget: TestyTarget = {
 - [Transformation Architecture](./testy-transformation-architecture.md)
 - [TestyDSL Parser](./testy-testy-dsl-parser.md)
 - [Expression Node Generator](./testy-expression-node-generator.md)
-- [Verify Target Builder](./testy-testy-expression-builder.md)
+- [Testy Target Builder](./testy-testy-expression-builder.md)

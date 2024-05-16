@@ -1,5 +1,5 @@
 /**
- * Layer 4 Tests: Verify Target Builder
+ * Layer 4 Tests: Testy Target Builder
  *
  * These tests validate the TestyTarget builder's ability to:
  * 1. Assemble TestyAST and expression nodes into TestyTarget
@@ -17,7 +17,7 @@ import {
 } from './target-builder.js';
 import { ExprNodes } from './expr-generator.js';
 
-describe('L4: Verify Target Builder', () => {
+describe('L4: Testy Target Builder', () => {
     // Mocks for console methods
     beforeEach(() => {
         vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -29,7 +29,7 @@ describe('L4: Verify Target Builder', () => {
     });
 
     describe('Basic Structure Assembly', () => {
-        it('should assemble a basic verification expression', () => {
+        it('should assemble a basic validation expression', () => {
             // Create source TestyAST
             const testyAST: TestyAST = {
                 testy: {
@@ -57,7 +57,7 @@ describe('L4: Verify Target Builder', () => {
             expect(testyTarget.with).toHaveLength(0);
         });
 
-        it('should assemble a verification with message template', () => {
+        it('should assemble a validation with message template', () => {
             // Create source TestyAST
             const testyAST: TestyAST = {
                 testy: {
@@ -88,7 +88,7 @@ describe('L4: Verify Target Builder', () => {
             expect(testyTarget.msg?.loc).toEqual([2, 1]);
         });
 
-        it('should assemble a verification with with expressions', () => {
+        it('should assemble a validation with with expressions', () => {
             // Create source TestyAST
             const testyAST: TestyAST = {
                 testy: {
@@ -137,7 +137,7 @@ describe('L4: Verify Target Builder', () => {
             expect(testyTarget.with[1].nodes).toBe(withNodes[1]);
         });
 
-        it('should assemble a verification with throws clause', () => {
+        it('should assemble a validation with throws clause', () => {
             // Create source TestyAST
             const testyAST: TestyAST = {
                 testy: {
@@ -167,7 +167,7 @@ describe('L4: Verify Target Builder', () => {
             expect(testyTarget.throws?.loc).toEqual([2, 1]);
         });
 
-        it('should assemble a complete verification DSL', () => {
+        it('should assemble a complete testy DSL', () => {
             // Create source TestyAST
             const testyAST: TestyAST = {
                 testy: {
@@ -222,7 +222,7 @@ describe('L4: Verify Target Builder', () => {
     });
 
     describe('Input Validation', () => {
-        it('should throw when verification expression is missing', () => {
+        it('should throw when validation expression is missing', () => {
             // Create incomplete TestyAST
             const testyAST = {
                 testy: {
@@ -266,7 +266,7 @@ describe('L4: Verify Target Builder', () => {
             try {
                 buildTestyTarget(testyAST, testyNodes, []);
             } catch (error) {
-                expect((error as InternalError).code).toBe('MISSING_VERIFY_NODES');
+                expect((error as InternalError).code).toBe('MISSING_TESTY_NODES');
             }
         });
 
@@ -336,7 +336,7 @@ describe('L4: Verify Target Builder', () => {
             try {
                 buildTestyTarget(testyAST, testyNodes, []);
             } catch (error) {
-                expect((error as InternalError).code).toBe('MISSING_VERIFY_ROOT');
+                expect((error as InternalError).code).toBe('MISSING_TESTY_ROOT');
             }
         });
 

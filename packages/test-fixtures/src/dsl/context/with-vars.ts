@@ -16,14 +16,14 @@ export const min = 5;
 export const max = 20;
 
 /**
- * Verification with a single context variable.
+ * Validation with a single context variable.
  */
 export const singleVarContext = () => {
     varTesty(x > 5).with("x", x);
 };
 
 /**
- * Verification with multiple context variables.
+ * Validation with multiple context variables.
  */
 export const multiVarContext = () => {
     varTesty(x > min && x < max)
@@ -33,7 +33,7 @@ export const multiVarContext = () => {
 };
 
 /**
- * Verification with message and context variables.
+ * Validation with message and context variables.
  */
 export const messageWithContext = () => {
     varTesty(x > min)
@@ -43,7 +43,7 @@ export const messageWithContext = () => {
 };
 
 /**
- * Sample verification DSL with context variables for use in tests.
+ * Sample testy DSL with context variables for use in tests.
  */
 export const varChains = {
     singleVar: {
