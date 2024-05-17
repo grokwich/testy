@@ -3,7 +3,7 @@
  * This file is used by the integration test to check the Babel plugin.
  */
 
-import { assert, testy } from './testy.js';
+import { assert, testy } from './testies.js';
 
 /**
  * Basic test cases

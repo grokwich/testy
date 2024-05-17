@@ -11,8 +11,11 @@ import { getLogger } from '@cmdr-dev/testy-shared';
 // Export all types from types.js
 export * from './types.js';
 
+// Export all error types and utilities
+export * from './errors.js';
+
 // Export runtime validation
-export { __testy_eval } from './testy.js';
+export { __testy_validate } from './validation.js';
 
 // Module logger
 const logger = getLogger('core');

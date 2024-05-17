@@ -1,4 +1,4 @@
-# Testy: Project Layout
+# validation: Project Layout
 
 ## Overview
 
@@ -42,7 +42,7 @@ packages/core/
 ├── src/
 │   ├── index.ts           # Public API and factory function
 │   ├── types.ts           # Core type definitions
-│   ├── testy.ts          # Runtime validation
+│   ├── validation.ts          # Runtime validation
 │   └── utils.ts           # Helper utilities
 ```
 
@@ -51,7 +51,7 @@ packages/core/
 - `ExprNode`/`ExprNodes` types - Expression node structure
 - `TestyTarget` interface - Final validation structure
 - `createTesty` factory function - Creates testy instances
-- `__testy_eval` function - Runtime validation
+- `__testy_validate` function - Runtime validation
 
 ## Babel Plugin Package
 
@@ -184,7 +184,7 @@ Key configuration files:
    - Combines components
    - Produces final structure
 
-5. **Runtime Layer** (`packages/core/src/testy.ts`)
+5. **Runtime Layer** (`packages/core/src/validation.ts`)
    - Evaluates expressions
    - Manages context
    - Handles errors

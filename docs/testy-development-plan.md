@@ -1,4 +1,4 @@
-# Testy: Development Plan
+# validation: Development Plan
 
 This document outlines the implementation plan for the Testy validation system, focusing on the transformation pipeline and runtime validation.
 
@@ -40,7 +40,7 @@ This document outlines the implementation plan for the Testy validation system, 
 ## Phase 2: Runtime Implementation
 
 ### 2.1 Runtime Validation Function
-- Implement `__testy_eval` function in `packages/core/src/testy.ts`
+- Implement `__testy_validate` function in `packages/core/src/validation.ts`
 - Create context building from with expressions
 - Implement expression evaluation with parent references
 - Add error handling and message formatting
@@ -68,7 +68,7 @@ This document outlines the implementation plan for the Testy validation system, 
   - parseTestyDSL
   - buildExpressionNodes
   - buildTestyTarget
-- Implement code generation for `__testy_eval` calls
+- Implement code generation for `__testy_validate` calls
 - Implement as documented in `testy-transformation-architecture.md`
 
 ### 3.2 Plugin Testing
@@ -91,7 +91,7 @@ This document outlines the implementation plan for the Testy validation system, 
 
 ### Core Package
 - `types.ts`: Core type definitions (TestyAST, ExprNode, TestyTarget)
-- `testy.ts`: Runtime validation (__testy_eval implementation)
+- `validation.ts`: Runtime validation (__testy_validate implementation)
 - `index.ts`: Factory function and public API (createTesty, TestyDSL)
 - `utils.ts`: Helper utilities (propAccess, formatMessage)
 

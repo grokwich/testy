@@ -29,7 +29,7 @@ describe('Testy Babel Plugin Integration', () => {
         expect(result).not.toBeNull();
 
         const transformedCode = result?.code || '';
-        expect(transformedCode).toContain('__testy_eval(');
+        expect(transformedCode).toContain('__testy_validate(');
 
         // Confirm no original chain methods remain
         expect(transformedCode).not.toContain('.msg(');
@@ -37,11 +37,11 @@ describe('Testy Babel Plugin Integration', () => {
         expect(transformedCode).not.toContain('.throws(');
 
         // Confirm structure of transformed code
-        expect(transformedCode).toContain('testy:');
+        expect(transformedCode).toContain('validation:');
         expect(transformedCode).toContain('with:');
 
         // Check for imports
-        expect(transformedCode).toContain('import { __testy_eval }');
+        expect(transformedCode).toContain('import { __testy_validate }');
     });
 
     it('should pass runtime validation tests', () => {
@@ -79,7 +79,7 @@ describe('Testy Babel Plugin Integration', () => {
                 babelrc: false
             });
 
-            expect(transformed?.code).toContain('__testy_eval({');
+            expect(transformed?.code).toContain('__testy_validate({');
         }).not.toThrow();
     });
 });

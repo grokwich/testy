@@ -37,7 +37,7 @@ export const circularReference = () => {
  */
 export const malformedChains = {
     missingArg: {
-        testy: {
+        validation: {
             expression: 'x > 5',
             loc: [1, 10]
         },
@@ -51,7 +51,7 @@ export const malformedChains = {
         ]
     },
     invalidMsg: {
-        testy: {
+        validation: {
             expression: 'true',
             loc: [1, 10]
         },
@@ -62,7 +62,7 @@ export const malformedChains = {
         with: []
     },
     invalidExpr: {
-        testy: {
+        validation: {
             // Invalid expression syntax
             expression: 'if (x > 5) { return true; }',
             loc: [1, 10]
@@ -70,7 +70,7 @@ export const malformedChains = {
         with: []
     },
     unreferencedVariable: {
-        testy: {
+        validation: {
             expression: 'x > 5',
             loc: [1, 10]
         },

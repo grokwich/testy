@@ -1,4 +1,4 @@
-# Testy: Testy Target Schema Examples
+# validation: Testy Target Schema Examples
 
 This document provides examples of the TestyTarget structure for various validation scenarios.
 
@@ -14,7 +14,7 @@ testy(x > 5);
 Generated structure:
 ```typescript
 {
-  testy: {
+  validation: {
     code: "x > 5",
     loc: [1, 7],
     nodes: {
@@ -51,7 +51,7 @@ testy(x > 5)
 Generated structure:
 ```typescript
 {
-  testy: {
+  validation: {
     code: "x > 5",
     loc: [1, 7],
     nodes: {
@@ -93,7 +93,7 @@ testy(user.age >= minAge);
 Generated structure:
 ```typescript
 {
-  testy: {
+  validation: {
     code: "user.age >= minAge",
     loc: [1, 7],
     nodes: {
@@ -137,7 +137,7 @@ testy(user.profile.age >= minAge)
 Generated structure:
 ```typescript
 {
-  testy: {
+  validation: {
     code: "user.profile.age >= minAge",
     loc: [1, 7],
     nodes: {
@@ -229,7 +229,7 @@ testy(getData() > threshold);
 Generated structure:
 ```typescript
 {
-  testy: {
+  validation: {
     code: "getData() > threshold",
     loc: [1, 7],
     nodes: {
@@ -271,7 +271,7 @@ testy(response.status === 200)
 Generated structure:
 ```typescript
 {
-  testy: {
+  validation: {
     code: "response.status === 200",
     loc: [1, 7],
     nodes: {
@@ -327,7 +327,7 @@ testy(user.profile.age > user.profile.minAge);
 Generated structure (with node reuse):
 ```typescript
 {
-  testy: {
+  validation: {
     code: "user.profile.age > user.profile.minAge",
     loc: [1, 7],
     nodes: {
@@ -373,7 +373,7 @@ testy(1 + 2 > value);
 Generated structure (with constant folding):
 ```typescript
 {
-  testy: {
+  validation: {
     code: "1 + 2 > value",
     loc: [1, 7],
     nodes: {

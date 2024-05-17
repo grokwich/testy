@@ -30,7 +30,7 @@ export const templateMessage = () => {
  */
 export const messageChains = {
     simple: {
-        testy: {
+        validation: {
             expression: 'x > 5',
             loc: [1, 10]
         },
@@ -41,7 +41,7 @@ export const messageChains = {
         with: []
     },
     template: {
-        testy: {
+        validation: {
             expression: 'x > min',
             loc: [1, 10]
         },
@@ -52,7 +52,7 @@ export const messageChains = {
         with: []
     },
     withContext: {
-        testy: {
+        validation: {
             expression: 'x > min',
             loc: [1, 10]
         },

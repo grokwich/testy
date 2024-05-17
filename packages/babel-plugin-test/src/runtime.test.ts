@@ -9,7 +9,7 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest';
-import { TestyTarget, ValidationError, __testy_eval } from '@cmdr-dev/testy-core';
+import { TestyTarget, ValidationError, __testy_validate } from '@cmdr-dev/testy-core';
 import { buildTestyTarget } from '../../babel-plugin/src/target-builder.js';
 import { buildExpressionNodes } from '../../babel-plugin/src/expr-generator.js';
 import { parseTestyDSL } from '../../babel-plugin/src/dsl-parser.js';
@@ -110,7 +110,7 @@ function processCode(code: string): TestyTarget | null {
         }
 
         // Generate expression nodes for the main validation expression
-        const { nodes: testyNodes } = buildExpressionNodes(testyAST.testy.expression);
+        const { nodes: testyNodes } = buildExpressionNodes(testyAST.validation.expression);
 
         // Generate expression nodes for with expressions
         const withNodes = testyAST.with.map(w => {
@@ -134,7 +134,7 @@ describe('Runtime Validation', () => {
         expect(expr).not.toBeNull();
 
         // Should not throw for a true condition
-        expect(() => __testy_eval(expr!)).not.toThrow();
+        expect(() => __testy_validate(expr!)).not.toThrow();
     });
 
     it('should throw for a failing expression', () => {
@@ -144,7 +144,7 @@ describe('Runtime Validation', () => {
         expect(expr).not.toBeNull();
 
         // Should throw for a false condition
-        expect(() => __testy_eval(expr!)).toThrow();
+        expect(() => __testy_validate(expr!)).toThrow();
     });
 
     it('should evaluate with expressions for context', () => {
@@ -154,7 +154,7 @@ describe('Runtime Validation', () => {
         expect(expr).not.toBeNull();
 
         // Should not throw for a true condition
-        expect(() => __testy_eval(expr!)).not.toThrow();
+        expect(() => __testy_validate(expr!)).not.toThrow();
     });
 
     it('should throw with custom message', () => {
@@ -165,7 +165,7 @@ describe('Runtime Validation', () => {
 
         // Should throw with custom message
         try {
-            __testy_eval(expr!);
+            __testy_validate(expr!);
             // Should not reach this point
             expect(true).toBe(false);
         } catch (err: unknown) {
@@ -182,7 +182,7 @@ describe('Runtime Validation', () => {
 
         // Should throw with interpolated message
         try {
-            __testy_eval(expr!);
+            __testy_validate(expr!);
             // Should not reach this point
             expect(true).toBe(false);
         } catch (err: unknown) {
@@ -198,7 +198,7 @@ describe('Runtime Validation', () => {
         expect(expr).not.toBeNull();
 
         // Should not throw for a true condition
-        expect(() => __testy_eval(expr!)).not.toThrow();
+        expect(() => __testy_validate(expr!)).not.toThrow();
     });
 
     it('should skip disabled validations', () => {
@@ -211,7 +211,7 @@ describe('Runtime Validation', () => {
         expr!.enabled = false;
 
         // Should not throw even though condition is false
-        expect(() => __testy_eval(expr!)).not.toThrow();
+        expect(() => __testy_validate(expr!)).not.toThrow();
     });
 
     // Setup and teardown for test logger
@@ -227,14 +227,13 @@ describe('Runtime Validation', () => {
             expect(expr).not.toBeNull();
 
             try {
-                __testy_eval(expr!);
+                __testy_validate(expr!);
                 expect(true).toBe(false); // Should not reach this point
             } catch (err: unknown) {
                 const error = err as ValidationError;
                 expect(error).toBeInstanceOf(ValidationError);
-                expect(error.testyTarget).toBe(expr);
+                expect(error.failedTarget).toBe(expr);
                 expect(error.context).toEqual({ x: 3 });
-                expect(error.result).toBe(false);
             }
         });
 
@@ -245,7 +244,7 @@ describe('Runtime Validation', () => {
             expect(expr).not.toBeNull();
 
             // Should not throw a direct error but log it
-            expect(() => __testy_eval(expr!)).not.toThrow();
+            expect(() => __testy_validate(expr!)).not.toThrow();
 
             // Instead, it should log an error
             expect(testLogger.containsEntry({
@@ -267,7 +266,7 @@ describe('Runtime Validation', () => {
             expect(expr).not.toBeNull();
 
             // Should not throw
-            expect(() => __testy_eval(expr!, {})).not.toThrow();
+            expect(() => __testy_validate(expr!, {})).not.toThrow();
 
             // Error should be reported
             expect(testLogger.containsEntry({
@@ -287,8 +286,8 @@ describe('Runtime Validation', () => {
 
             expect(expr).not.toBeNull();
 
-            // Should not throw from __testy_eval
-            expect(() => __testy_eval(expr!, context)).not.toThrow();
+            // Should not throw from __testy_validate
+            expect(() => __testy_validate(expr!, context)).not.toThrow();
 
             // Error should be reported
             expect(testLogger.containsEntry({

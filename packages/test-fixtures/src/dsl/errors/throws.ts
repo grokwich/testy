@@ -49,7 +49,7 @@ export const expectSpecificError = () => {
  */
 export const throwsChains = {
     basic: {
-        testy: {
+        validation: {
             expression: 'validateEmail("invalid")',
             loc: [1, 10]
         },
@@ -60,7 +60,7 @@ export const throwsChains = {
         with: []
     },
     withMessage: {
-        testy: {
+        validation: {
             expression: 'validateEmail(email)',
             loc: [1, 10]
         },
@@ -81,7 +81,7 @@ export const throwsChains = {
         ]
     },
     specificError: {
-        testy: {
+        validation: {
             expression: '() => { throw new TypeError("Type error"); }',
             loc: [1, 10]
         },

@@ -121,7 +121,7 @@ function processCode(code: string): TestyTarget | null {
         }
 
         // Generate expression nodes for the main validation expression
-        const { nodes: testyNodes } = buildExpressionNodes(testyAST.testy.expression);
+        const { nodes: testyNodes } = buildExpressionNodes(testyAST.validation.expression);
 
         // Generate expression nodes for with expressions
         const withNodes = testyAST.with.map(w => {
@@ -143,7 +143,7 @@ describe('TestyTarget Builder', () => {
         const expr = processCode(code);
 
         expect(expr).not.toBeNull();
-        expect(expr?.testy.code).toBe('x > 5');
+        expect(expr?.validation.code).toBe('x > 5');
         expect(expr?.with).toHaveLength(0);
         expect(expr?.msg).toBeUndefined();
         expect(expr?.throws).toBeUndefined();
@@ -154,7 +154,7 @@ describe('TestyTarget Builder', () => {
         const expr = processCode(code);
 
         expect(expr).not.toBeNull();
-        expect(expr?.testy.code).toBe('x > 5');
+        expect(expr?.validation.code).toBe('x > 5');
         expect(expr?.with).toHaveLength(0);
         expect(expr?.msg).toBeDefined();
         expect(expr?.msg?.template).toBe('Value must be greater than 5');
@@ -165,7 +165,7 @@ describe('TestyTarget Builder', () => {
         const expr = processCode(code);
 
         expect(expr).not.toBeNull();
-        expect(expr?.testy.code).toBe('x > 5');
+        expect(expr?.validation.code).toBe('x > 5');
         expect(expr?.with).toHaveLength(1);
         expect(expr?.with[0].name).toBe('value');
         expect(expr?.with[0].code).toBe('x');
@@ -176,7 +176,7 @@ describe('TestyTarget Builder', () => {
         const expr = processCode(code);
 
         expect(expr).not.toBeNull();
-        expect(expr?.testy.code).toBe('x > 5');
+        expect(expr?.validation.code).toBe('x > 5');
         expect(expr?.with).toHaveLength(2);
         expect(expr?.msg).toBeDefined();
         expect(expr?.msg?.template).toBe('Value #{value} must be greater than #{min}');
@@ -203,7 +203,7 @@ describe('TestyTarget Builder', () => {
         expect(expr).not.toBeNull();
 
         // Get the nodes
-        const nodes = expr?.testy.nodes || {};
+        const nodes = expr?.validation.nodes || {};
 
         // Should have at least 3 nodes (x, 5, x > 5)
         expect(Object.keys(nodes).length).toBeGreaterThanOrEqual(3);

@@ -2,15 +2,18 @@
  * Runtime validation system for Testy.
  */
 
+import { TestyTarget } from "./types.js";
 import {
-    TestyTarget,
     ValidationError,
     TestyError,
     UserError,
     InternalError,
     NodeEvaluationError,
-    ContextEvaluationError
-} from "./types.js";
+    ContextEvaluationError,
+    ErrorCodes,
+    UnexpectedError,
+    BadValidationExpressionError
+} from "./errors.js";
 import { formatMessage, buildEvaluationSteps, findRootNode } from "./utils.js";
 import { getLogger, LogLevel } from '@cmdr-dev/testy-shared';
 
@@ -25,7 +28,7 @@ const logger = getLogger('core:testy');
  * @returns true if validation succeeds, never returns false (throws instead)
  * @throws ValidationError if validation fails
  */
-export function __testy_eval(testyTarget: TestyTarget, context: Record<string, any> = {}): boolean {
+export function __testy_validate(testyTarget: TestyTarget, context: Record<string, any> = {}): boolean {
     // Skip if disabled
     if (testyTarget.enabled === false) {
         return true;
@@ -36,19 +39,17 @@ export function __testy_eval(testyTarget: TestyTarget, context: Record<string, a
         const withContext = buildWithContext(testyTarget, context);
 
         // Then evaluate main expression
-        const result = evaluateExpression(testyTarget.testy.nodes, withContext);
+        const result = testyValidation(testyTarget.validation.nodes, withContext);
 
         // Check result
         if (!result) {
-            throw new ValidationError({
-                message: formatErrorMessage(testyTarget, withContext),
-                context: withContext,
-                result: false,
-                testyTarget
-            });
-        }
-
+            throw new ValidationError(
+                formatErrorMessage(testyTarget, withContext),
+                testyTarget,
+                context);
+        };
         return true;
+
     } catch (err: unknown) {
         // Primary validation failures bubble up
         if (err instanceof ValidationError) {
@@ -69,22 +70,22 @@ export function __testy_eval(testyTarget: TestyTarget, context: Record<string, a
         } else {
             // Wrap unknown errors
             const wrappedError = err instanceof Error ? err : new Error(String(err));
-            unexpectedError = new InternalError({
-                code: 'UNEXPECTED_ERROR',
-                message: `An unexpected error occurred during validation: ${wrappedError.message}`,
-                details: {
-                    originalError: wrappedError,
-                    source: testyTarget?.testy?.code || 'unknown',
-                    context
-                }
-            });
+            unexpectedError = new UnexpectedError(
+                `An unexpected error occurred during validation: ${wrappedError.message}`,
+                {
+                    cause: err,
+                    details: {
+                        source: testyTarget?.validation?.code || 'unknown',
+                        context
+                    }
+                });
         }
-
         // Report the unexpected error but don't throw
         reportUnexpectedError(unexpectedError);
         return true;
     }
 }
+
 
 /**
  * Build context from with expressions.
@@ -99,21 +100,21 @@ function buildWithContext(testyTarget: TestyTarget, outerContext: Record<string,
     // Evaluate each with expression
     for (const withExpr of testyTarget.with) {
         try {
-            const result = evaluateExpression(withExpr.nodes, context);
+            const result = testyValidation(withExpr.nodes, context);
             context[withExpr.name] = result;
         } catch (err: unknown) {
             // Wrap non-TestyError exceptions
             if (!(err instanceof TestyError)) {
                 const error = err instanceof Error ? err : new Error(String(err));
-                throw new ContextEvaluationError({
-                    code: 'WITH_EXPRESSION_FAILED',
-                    message: `Failed to evaluate with expression: ${withExpr.name}`,
-                    details: {
-                        withExpression: withExpr.name,
-                        code: withExpr.code,
-                        originalError: error
-                    }
-                });
+                throw new ContextEvaluationError(`Failed to evaluate with expression: ${withExpr.name}`,
+                    {
+                        cause: err,
+                        details: {
+                            withExpression: withExpr.name,
+                            code: withExpr.code,
+                            originalError: error
+                        }
+                    });
             }
 
             // Re-throw TestyError
@@ -131,7 +132,7 @@ function buildWithContext(testyTarget: TestyTarget, outerContext: Record<string,
  * @param context Context object
  * @returns Evaluation result
  */
-function evaluateExpression(nodes: Record<number, any>, context: Record<string, any>): any {
+function testyValidation(nodes: Record<number, any>, context: Record<string, any>): any {
     // Track results for each node
     const results: Record<number, any> = {};
 
@@ -139,11 +140,9 @@ function evaluateExpression(nodes: Record<number, any>, context: Record<string, 
     const rootId = findRootNode(nodes);
 
     if (rootId === null) {
-        throw new InternalError({
-            code: 'MISSING_ROOT_NODE',
-            message: 'No root node found in expression',
-            details: { nodes }
-        });
+        throw new BadValidationExpressionError(
+            'No root node found in expression', { details: { nodes } }
+        );
     }
 
     // Evaluate from root (recursively evaluates children first)
@@ -184,9 +183,8 @@ function evaluateNode(
             // Wrap non-TestyError exceptions
             if (!(err instanceof TestyError)) {
                 const error = err instanceof Error ? err : new Error(String(err));
-                throw new NodeEvaluationError({
-                    code: 'CHILD_EVALUATION_FAILED',
-                    message: `Failed to evaluate node: ${nodes[childId]?.code}`,
+                throw new NodeEvaluationError(`Failed to evaluate node: ${nodes[childId]?.code}`, {
+                    cause: err,
                     details: {
                         nodeId: childId,
                         code: nodes[childId]?.code,
@@ -207,16 +205,7 @@ function evaluateNode(
         // Wrap non-TestyError exceptions
         if (!(err instanceof TestyError)) {
             const error = err instanceof Error ? err : new Error(String(err));
-            throw new NodeEvaluationError({
-                code: 'NODE_EVALUATION_FAILED',
-                message: `Failed to evaluate node: ${node.code}`,
-                details: {
-                    nodeId,
-                    code: node.code,
-                    originalError: error,
-                    evaluationSteps: buildEvaluationSteps(results, nodes)
-                }
-            });
+            throw new NodeEvaluationError(`Failed to evaluate node: ${node.code}`, { cause: err })
         } else {
             throw err;
         }
@@ -276,12 +265,12 @@ function reportUnexpectedError(error: InternalError): void {
 function getErrorGuidance(error: UserError): string {
     const errorName = error.constructor.name;
 
-    switch (errorName) {
-        case 'DslSyntaxError':
+    switch (error.code) {
+        case ErrorCodes.DSL_SYNTAX_USER_ERROR:
             return 'Check the order of your chain methods. The correct order is: testy() → msg() → with() → throws()';
-        case 'ExpressionSyntaxError':
+        case ErrorCodes.EXPRESSION_SYNTAX_USER_ERROR:
             return 'The expression contains syntax errors. Check for missing parentheses, operators, or typos.';
-        case 'ContextError':
+        case ErrorCodes.CONTEXT_USER_ERROR:
             return 'Check that all variables referenced in your template are properly defined with .with() calls.';
         default:
             return 'See the documentation for correct usage.';

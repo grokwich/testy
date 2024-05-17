@@ -9,12 +9,18 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { TestyAST } from './dsl-parser.js';
+import { buildTestyTarget, TestyTarget } from './target-builder.js';
 import {
-    buildTestyTarget,
-    TestyTarget,
     UserError,
-    InternalError
-} from './target-builder.js';
+    InternalError,
+    DslSyntaxError,
+    ContextError,
+    BadValidationExpressionError,
+    TransformationError,
+    NodeEvaluationError,
+    ErrorCodes,
+    TestyError
+} from '@cmdr-dev/testy-core';
 import { ExprNodes } from './expr-generator.js';
 
 describe('L4: Testy Target Builder', () => {
@@ -32,7 +38,7 @@ describe('L4: Testy Target Builder', () => {
         it('should assemble a basic validation expression', () => {
             // Create source TestyAST
             const testyAST: TestyAST = {
-                testy: {
+                validation: {
                     expression: 'x > 5',
                     loc: [1, 1]
                 },
@@ -51,16 +57,16 @@ describe('L4: Testy Target Builder', () => {
 
             // Check structure
             expect(testyTarget).toBeDefined();
-            expect(testyTarget.testy.code).toBe('x > 5');
-            expect(testyTarget.testy.loc).toEqual([1, 1]);
-            expect(testyTarget.testy.nodes).toBe(testyNodes);
+            expect(testyTarget.validation.code).toBe('x > 5');
+            expect(testyTarget.validation.loc).toEqual([1, 1]);
+            expect(testyTarget.validation.nodes).toBe(testyNodes);
             expect(testyTarget.with).toHaveLength(0);
         });
 
         it('should assemble a validation with message template', () => {
             // Create source TestyAST
             const testyAST: TestyAST = {
-                testy: {
+                validation: {
                     expression: 'x > 5',
                     loc: [1, 1]
                 },
@@ -91,7 +97,7 @@ describe('L4: Testy Target Builder', () => {
         it('should assemble a validation with with expressions', () => {
             // Create source TestyAST
             const testyAST: TestyAST = {
-                testy: {
+                validation: {
                     expression: 'x > min',
                     loc: [1, 1]
                 },
@@ -140,7 +146,7 @@ describe('L4: Testy Target Builder', () => {
         it('should assemble a validation with throws clause', () => {
             // Create source TestyAST
             const testyAST: TestyAST = {
-                testy: {
+                validation: {
                     expression: 'validateEmail(email)',
                     loc: [1, 1]
                 },
@@ -170,7 +176,7 @@ describe('L4: Testy Target Builder', () => {
         it('should assemble a complete testy DSL', () => {
             // Create source TestyAST
             const testyAST: TestyAST = {
-                testy: {
+                validation: {
                     expression: 'user.age >= minAge',
                     loc: [1, 1]
                 },
@@ -211,8 +217,8 @@ describe('L4: Testy Target Builder', () => {
 
             // Check structure
             expect(testyTarget).toBeDefined();
-            expect(testyTarget.testy.code).toBe('user.age >= minAge');
-            expect(testyTarget.testy.nodes).toBe(testyNodes);
+            expect(testyTarget.validation.code).toBe('user.age >= minAge');
+            expect(testyTarget.validation.nodes).toBe(testyNodes);
             expect(testyTarget.msg?.template).toBe('User age #{age} must be at least #{required}');
             expect(testyTarget.with).toHaveLength(2);
             expect(testyTarget.with[0].name).toBe('age');
@@ -225,7 +231,7 @@ describe('L4: Testy Target Builder', () => {
         it('should throw when validation expression is missing', () => {
             // Create incomplete TestyAST
             const testyAST = {
-                testy: {
+                validation: {
                     // Missing expression
                     expression: '',  // Empty string, will still fail validation
                     loc: [1, 1]
@@ -238,19 +244,19 @@ describe('L4: Testy Target Builder', () => {
             };
 
             // Should throw an error
-            expect(() => buildTestyTarget(testyAST, testyNodes, [])).toThrow(UserError);
+            expect(() => buildTestyTarget(testyAST, testyNodes, [])).toThrow(DslSyntaxError);
 
             try {
                 buildTestyTarget(testyAST, testyNodes, []);
             } catch (error) {
-                expect((error as UserError).code).toBe('MISSING_VERIFICATION_EXPRESSION');
+                expect((error as UserError).code).toBe(ErrorCodes.DSL_SYNTAX_USER_ERROR);
             }
         });
 
         it('should throw when testy expression nodes are missing', () => {
             // Create source TestyAST
             const testyAST: TestyAST = {
-                testy: {
+                validation: {
                     expression: 'x > 5',
                     loc: [1, 1]
                 },
@@ -261,19 +267,19 @@ describe('L4: Testy Target Builder', () => {
             const testyNodes = {} as ExprNodes;
 
             // Should throw an error
-            expect(() => buildTestyTarget(testyAST, testyNodes, [])).toThrow(InternalError);
+            expect(() => buildTestyTarget(testyAST, testyNodes, [])).toThrow(TransformationError);
 
             try {
                 buildTestyTarget(testyAST, testyNodes, []);
             } catch (error) {
-                expect((error as InternalError).code).toBe('MISSING_TESTY_NODES');
+                expect((error as InternalError).code).toBe(ErrorCodes.TRANSFORMATION_INTERNAL_ERROR);
             }
         });
 
         it('should throw when with expressions and nodes count mismatch', () => {
             // Create source TestyAST with 2 with expressions
             const testyAST: TestyAST = {
-                testy: {
+                validation: {
                     expression: 'x > min',
                     loc: [1, 1]
                 },
@@ -302,12 +308,12 @@ describe('L4: Testy Target Builder', () => {
             ];
 
             // Should throw an error
-            expect(() => buildTestyTarget(testyAST, testyNodes, withNodes)).toThrow(InternalError);
+            expect(() => buildTestyTarget(testyAST, testyNodes, withNodes)).toThrow(TransformationError);
 
             try {
                 buildTestyTarget(testyAST, testyNodes, withNodes);
             } catch (error) {
-                expect((error as InternalError).code).toBe('WITH_NODES_MISMATCH');
+                expect((error as InternalError).code).toBe(ErrorCodes.TRANSFORMATION_INTERNAL_ERROR);
             }
         });
     });
@@ -316,7 +322,7 @@ describe('L4: Testy Target Builder', () => {
         it('should throw when testy expression has no root node', () => {
             // Create source TestyAST
             const testyAST: TestyAST = {
-                testy: {
+                validation: {
                     expression: 'x > 5',
                     loc: [1, 1]
                 },
@@ -331,19 +337,19 @@ describe('L4: Testy Target Builder', () => {
             };
 
             // Should throw an error
-            expect(() => buildTestyTarget(testyAST, testyNodes, [])).toThrow(InternalError);
+            expect(() => buildTestyTarget(testyAST, testyNodes, [])).toThrow(BadValidationExpressionError);
 
             try {
                 buildTestyTarget(testyAST, testyNodes, []);
             } catch (error) {
-                expect((error as InternalError).code).toBe('MISSING_TESTY_ROOT');
+                expect((error as InternalError).code).toBe(ErrorCodes.BAD_VALIDATION_EXPRESSION_INTERNAL_ERROR);
             }
         });
 
         it('should throw when with expression has no root node', () => {
             // Create source TestyAST
             const testyAST: TestyAST = {
-                testy: {
+                validation: {
                     expression: 'x > min',
                     loc: [1, 1]
                 },
@@ -367,19 +373,19 @@ describe('L4: Testy Target Builder', () => {
             ];
 
             // Should throw an error
-            expect(() => buildTestyTarget(testyAST, testyNodes, withNodes)).toThrow(InternalError);
+            expect(() => buildTestyTarget(testyAST, testyNodes, withNodes)).toThrow(BadValidationExpressionError);
 
             try {
                 buildTestyTarget(testyAST, testyNodes, withNodes);
             } catch (error) {
-                expect((error as InternalError).code).toBe('MISSING_WITH_ROOT');
+                expect((error as InternalError).code).toBe(ErrorCodes.BAD_VALIDATION_EXPRESSION_INTERNAL_ERROR);
             }
         });
 
         it('should throw when message template variable is missing', () => {
             // Create source TestyAST with template referencing non-existent with variable
             const testyAST: TestyAST = {
-                testy: {
+                validation: {
                     expression: 'x > 5',
                     loc: [1, 1]
                 },
@@ -408,12 +414,12 @@ describe('L4: Testy Target Builder', () => {
             ];
 
             // Should throw an error
-            expect(() => buildTestyTarget(testyAST, testyNodes, withNodes)).toThrow(UserError);
+            expect(() => buildTestyTarget(testyAST, testyNodes, withNodes)).toThrow(ContextError);
 
             try {
                 buildTestyTarget(testyAST, testyNodes, withNodes);
             } catch (error) {
-                expect((error as UserError).code).toBe('MISSING_TEMPLATE_VARIABLE');
+                expect((error as UserError).code).toBe(ErrorCodes.CONTEXT_USER_ERROR);
                 expect((error as UserError).message).toContain('min');
             }
         });
@@ -421,7 +427,7 @@ describe('L4: Testy Target Builder', () => {
         it('should throw when node is missing evaluator', () => {
             // Create source TestyAST
             const testyAST: TestyAST = {
-                testy: {
+                validation: {
                     expression: 'x > 5',
                     loc: [1, 1]
                 },
@@ -434,19 +440,19 @@ describe('L4: Testy Target Builder', () => {
             };
 
             // Should throw an error
-            expect(() => buildTestyTarget(testyAST, testyNodes, [])).toThrow(InternalError);
+            expect(() => buildTestyTarget(testyAST, testyNodes, [])).toThrow(NodeEvaluationError);
 
             try {
                 buildTestyTarget(testyAST, testyNodes, []);
             } catch (error) {
-                expect((error as InternalError).code).toBe('MISSING_EVALUATOR');
+                expect((error as InternalError).code).toBe(ErrorCodes.NODE_EVALUATION_INTERNAL_ERROR);
             }
         });
 
         it('should throw when with() references later with() expressions', () => {
             // Create source TestyAST with two with expressions
             const testyAST: TestyAST = {
-                testy: {
+                validation: {
                     expression: 'x > 5',
                     loc: [1, 1]
                 },
@@ -490,12 +496,12 @@ describe('L4: Testy Target Builder', () => {
             ];
 
             // Should throw an error
-            expect(() => buildTestyTarget(testyAST, testyNodes, withNodes)).toThrow(UserError);
+            expect(() => buildTestyTarget(testyAST, testyNodes, withNodes)).toThrow(ContextError);
 
             try {
                 buildTestyTarget(testyAST, testyNodes, withNodes);
             } catch (error) {
-                expect((error as UserError).code).toBe('INVALID_WITH_REFERENCE');
+                expect((error as UserError).code).toBe(ErrorCodes.CONTEXT_USER_ERROR);
                 expect((error as UserError).message).toContain('which is defined later in the chain');
             }
         });
@@ -505,7 +511,7 @@ describe('L4: Testy Target Builder', () => {
         it('should provide placeholder expression on user error', () => {
             // Create incomplete AST
             const testyAST = {
-                testy: {
+                validation: {
                     // Missing expression
                     expression: '',  // Empty string, will still fail validation
                     loc: [1, 1]
@@ -524,18 +530,18 @@ describe('L4: Testy Target Builder', () => {
 
             // Should return a placeholder
             expect(result).toBeDefined();
-            expect(result.testy.code).toBe('true');
-            expect(typeof result.testy.nodes[0].eval).toBe('function');
+            expect(result.validation.code).toBe('true');
+            expect(typeof result.validation.nodes[0].eval).toBe('function');
 
             // Placeholder should evaluate to true
-            const evaluator = result.testy.nodes[0].eval;
+            const evaluator = result.validation.nodes[0].eval;
             expect(evaluator({}, {})).toBe(true);
         });
 
         it('should provide placeholder expression on internal error', () => {
             // Create source TestyAST
             const testyAST: TestyAST = {
-                testy: {
+                validation: {
                     expression: 'x > 5',
                     loc: [1, 1]
                 },
@@ -559,13 +565,13 @@ describe('L4: Testy Target Builder', () => {
 
             // Should return a placeholder
             expect(result).toBeDefined();
-            expect(result.testy.code).toBe('true');
+            expect(result.validation.code).toBe('true');
         });
 
         it('should extract template variables correctly', () => {
             // Create source TestyAST with template
             const testyAST: TestyAST = {
-                testy: {
+                validation: {
                     expression: 'x > min',
                     loc: [1, 1]
                 },

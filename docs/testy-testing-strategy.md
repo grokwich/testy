@@ -1,4 +1,4 @@
-# Testy: Testing Strategy
+# validation: Testing Strategy
 
 This document outlines the testing approach for the validation system, organized by transformation phase.
 
@@ -26,7 +26,7 @@ describe('TestyDSL Parser', () => {
     const testyAST = parseTestyDSL(babelAST);
     
     expect(testyAST).toEqual({
-      testy: {
+      validation: {
         expression: 'x > 5',
         loc: [1, 7]
       },
@@ -39,7 +39,7 @@ describe('TestyDSL Parser', () => {
     const TestyAST = parseTestyDSL(babelAST);
     
     expect(testyAST).toEqual({
-      testy: {
+      validation: {
         expression: 'x > 5',
         loc: [1, 7]
       },
@@ -59,7 +59,7 @@ describe('TestyDSL Parser', () => {
     const testyAST = parseTestyDSL(babelAST);
     
     expect(testyAST).toEqual({
-      testy: {
+      validation: {
         expression: 'x > min',
         loc: [2, 7]
       },
@@ -167,7 +167,7 @@ Tests for assembling the final TestyTarget structure:
 describe('TestyTarget Builder', () => {
   it('assembles complete structure', () => {
     const TestyAST = {
-      testy: {
+      validation: {
         expression: 'x > min',
         loc: [1, 7]
       },
@@ -184,7 +184,7 @@ describe('TestyTarget Builder', () => {
       ]
     };
     
-    const testyNodes = buildExpressionNodes(TestyAST.testy.expression);
+    const testyNodes = buildExpressionNodes(TestyAST.validation.expression);
     const withNodes = TestyAST.with.map(w => 
       buildExpressionNodes(w.expression)
     );
@@ -196,9 +196,9 @@ describe('TestyTarget Builder', () => {
     );
     
     // Targeted assertions
-    expect(testyTarget.testy.code).toBe('x > min');
-    expect(testyTarget.testy.loc).toEqual([1, 7]);
-    expect(Object.keys(testyTarget.testy.nodes)).toHaveLength(3);
+    expect(testyTarget.validation.code).toBe('x > min');
+    expect(testyTarget.validation.loc).toEqual([1, 7]);
+    expect(Object.keys(testyTarget.validation.nodes)).toHaveLength(3);
     
     expect(testyTarget.msg.template)
       .toBe('Value #{x} must be greater than #{min}');
@@ -208,7 +208,7 @@ describe('TestyTarget Builder', () => {
     expect(Object.keys(testyTarget.with[0].nodes)).toHaveLength(2);
     
     // Testy root nodes exist
-    expect(Object.values(testyTarget.testy.nodes)
+    expect(Object.values(testyTarget.validation.nodes)
       .some(n => n.parent === null)).toBe(true);
     expect(Object.values(testyTarget.with[0].nodes)
       .some(n => n.parent === null)).toBe(true);
@@ -216,7 +216,7 @@ describe('TestyTarget Builder', () => {
   
   it('validates template variables', () => {
     const TestyAST = {
-      testy: { expression: 'x > 5', loc: [1, 1] },
+      validation: { expression: 'x > 5', loc: [1, 1] },
       msg: { template: 'Value #{missing}', loc: [2, 1] },
       with: []
     };
@@ -238,10 +238,10 @@ describe('Runtime Validation', () => {
     const testyTarget = createTestTestyTarget('x > 5');
     
     // Success case
-    expect(__testy_eval(testyTarget, { x: 10 })).toBe(true);
+    expect(__testy_validate(testyTarget, { x: 10 })).toBe(true);
     
     // Failure case
-    expect(() => __testy_eval(testyTarget, { x: 3 }))
+    expect(() => __testy_validate(testyTarget, { x: 3 }))
       .toThrow();
   });
   
@@ -261,7 +261,7 @@ describe('Runtime Validation', () => {
     };
     
     try {
-      __testy_eval(testyTarget, context);
+      __testy_validate(testyTarget, context);
       fail('Should have thrown');
     } catch (error) {
       // Check error details
@@ -301,7 +301,7 @@ describe('Runtime Validation', () => {
     };
     
     try {
-      __testy_eval(testyTarget, context);
+      __testy_validate(testyTarget, context);
       fail('Should have thrown');
     } catch (error) {
       // Check error message
@@ -358,7 +358,7 @@ export function createTestTestyAST(
   withExpressions?: Array<{ name: string; expression: string; }>
 ): TestyAST {
   return {
-    testy: {
+    validation: {
       expression,
       loc: [1, 1]
     },
@@ -394,7 +394,7 @@ export function createTestTestyTarget(
     withExpressions
   );
   
-  const testyNodes = buildExpressionNodes(TestyAST.testy.expression);
+  const testyNodes = buildExpressionNodes(TestyAST.validation.expression);
   const withNodes = TestyAST.with.map(w =>
     buildExpressionNodes(w.expression)
   );

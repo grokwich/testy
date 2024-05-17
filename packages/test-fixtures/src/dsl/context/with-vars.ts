@@ -47,7 +47,7 @@ export const messageWithContext = () => {
  */
 export const varChains = {
     singleVar: {
-        testy: {
+        validation: {
             expression: 'x > 5',
             loc: [1, 10]
         },
@@ -60,7 +60,7 @@ export const varChains = {
         ]
     },
     multiVar: {
-        testy: {
+        validation: {
             expression: 'x > min && x < max',
             loc: [1, 10]
         },
@@ -83,7 +83,7 @@ export const varChains = {
         ]
     },
     withMessage: {
-        testy: {
+        validation: {
             expression: 'x > min',
             loc: [1, 10]
         },

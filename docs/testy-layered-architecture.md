@@ -1,4 +1,4 @@
-# Testy: Layered Architecture
+# validation: Layered Architecture
 
 ## Overview
 
@@ -18,7 +18,7 @@ flowchart TD
     D --> E[Layer 4:  Builder]
     E --> F[Layer 5: Runtime Validation]
     F --> G[Layer 6: Integration]
-    G --> H[Final Result\n__testy_eval({...})]
+    G --> H[Final Result\n__testy_validate({...})]
 ```
 
 ### Layer 1: Core Types and Utilities
@@ -114,13 +114,13 @@ A set of Expression Nodes are built for the testy() expression and each of the w
 **Output**: Boolean result or thrown error
 
 **Key Components**:
-- Runtime validation (`__testy_eval`)
+- Runtime validation (`__testy_validate`)
 - Context management
 - Error message formatting
 - Error handling
 
 **Packages**:
-- `@cmdr-dev/testy-core` (`testy.ts`)
+- `@cmdr-dev/testy-core` (`validation.ts`)
 
 **Documentation**:
 - [Runtime Validation](./testy-target-validation.md)
@@ -162,7 +162,7 @@ Here's an example of how a validation expression transforms through the layers:
 2. **After Layer 2 (DSL Parsing)**:
    ```js
    {
-     testy: { expression: "x > 5", loc: [1, 10] },
+     validation: { expression: "x > 5", loc: [1, 10] },
      msg: { template: "Value #{x} must be greater than 5", loc: [1, 20] },
      with: [{ name: "x", expression: "x", loc: [1, 30] }]
    }
@@ -184,7 +184,7 @@ Here's an example of how a validation expression transforms through the layers:
 4. **After Layer 4 ( Builder)**:
    ```js
    {
-     testy: {
+     validation: {
        code: "x > 5",
        loc: [1, 10],
        nodes: { ... }
@@ -209,10 +209,10 @@ Here's an example of how a validation expression transforms through the layers:
 
 6. **After Layer 6 (Integration) - transformed code**:
    ```js
-   import { __testy_eval } from '@cmdr-dev/testy-core';
+   import { __testy_validate } from '@cmdr-dev/testy-core';
    
-   __testy_eval({
-     testy: { code: "x > 5", loc: [1, 10], nodes: {...} },
+   __testy_validate({
+     validation: { code: "x > 5", loc: [1, 10], nodes: {...} },
      msg: { template: "Value #{x} must be greater than 5", loc: [1, 20] },
      with: [{ name: "x", code: "x", loc: [1, 30], nodes: {...} }]
    });

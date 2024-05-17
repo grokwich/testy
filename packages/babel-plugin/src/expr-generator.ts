@@ -23,7 +23,8 @@ import {
     UserError,
     InternalError,
     ExpressionSyntaxError as CoreExpressionSyntaxError,
-    NodeEvaluationError as CoreNodeEvaluationError
+    NodeEvaluationError as CoreNodeEvaluationError,
+    ErrorCodes
 } from '@cmdr-dev/testy-core';
 import { getLogger, LogLevel } from '@cmdr-dev/testy-shared';
 
@@ -40,16 +41,8 @@ const logger = getLogger('babel-plugin:expr-generator');
  * This is a module-specific internal error type.
  */
 export class NodeGenerationError extends InternalError {
-    constructor(details: {
-        code?: string;
-        message?: string;
-        details?: Record<string, any>;
-    }) {
-        super({
-            code: details.code || 'NODE_GENERATION_ERROR',
-            message: details.message || 'Failed to generate expression nodes',
-            details: details.details || {}
-        });
+    constructor(message: string, options: { cause?: unknown, details?: Record<string, any> } = {}) {
+        super(message, ErrorCodes.TRANSFORMATION_INTERNAL_ERROR, options);
         this.name = 'NodeGenerationError';
     }
 }
@@ -95,14 +88,16 @@ export function buildExpressionNodes(source: string): {
 
         // Wrap other errors
         const error = err instanceof Error ? err : new Error(String(err));
-        throw new NodeGenerationError({
-            code: 'GENERATION_FAILED',
-            message: `Failed to generate expression nodes: ${error.message}`,
-            details: {
-                source,
-                originalError: error
+        throw new NodeGenerationError(
+            `Failed to generate expression nodes: ${error.message}`,
+            {
+                cause: error,
+                details: {
+                    source,
+                    originalError: error
+                }
             }
-        });
+        );
     }
 }
 
@@ -133,11 +128,10 @@ function parseExpression(source: string): t.Expression {
         }
 
         logger.debug(`ERROR: Could not extract expression`);
-        throw new ExpressionSyntaxError({
-            code: 'INVALID_EXPRESSION',
-            message: 'Failed to parse expression',
-            details: { source }
-        });
+        throw new ExpressionSyntaxError(
+            'Failed to parse expression',
+            { details: { source } }
+        );
     } catch (err: unknown) {
         // Check if it's already a TestyError
         if (err instanceof TestyError) {
@@ -146,14 +140,16 @@ function parseExpression(source: string): t.Expression {
 
         // Otherwise, wrap as ExpressionSyntaxError
         const error = err instanceof Error ? err : new Error(String(err));
-        throw new ExpressionSyntaxError({
-            code: 'PARSE_ERROR',
-            message: `Expression parsing error: ${error.message}`,
-            details: {
-                source,
-                originalError: error
+        throw new ExpressionSyntaxError(
+            `Expression parsing error: ${error.message}`,
+            {
+                cause: error,
+                details: {
+                    source,
+                    originalError: error
+                }
             }
-        });
+        );
     }
 }
 
@@ -175,14 +171,16 @@ function generateEvaluatorFunctions(nodes: ExprNodes): void {
 
         // Wrap other errors
         const error = err instanceof Error ? err : new Error(String(err));
-        throw new NodeGenerationError({
-            code: 'EVALUATOR_GENERATION_FAILED',
-            message: `Failed to generate evaluator functions: ${error.message}`,
-            details: {
-                nodes,
-                originalError: error
+        throw new NodeGenerationError(
+            `Failed to generate evaluator functions: ${error.message}`,
+            {
+                cause: error,
+                details: {
+                    nodes,
+                    originalError: error
+                }
             }
-        });
+        );
     }
 }
 
@@ -206,11 +204,13 @@ function createEvaluatorFunction(
                 try {
                     return ctx[code] !== undefined ? ctx[code] : eval(code);
                 } catch (error) {
-                    throw new NodeEvaluationError({
-                        code: 'IDENTIFIER_EVALUATION_FAILED',
-                        message: `Failed to evaluate identifier: ${code}`,
-                        details: { nodeId, code, error }
-                    });
+                    throw new NodeEvaluationError(
+                        `Failed to evaluate identifier: ${code}`,
+                        {
+                            cause: error,
+                            details: { nodeId, code, error }
+                        }
+                    );
                 }
             };
         }
@@ -221,11 +221,13 @@ function createEvaluatorFunction(
                 try {
                     return eval(code);
                 } catch (error) {
-                    throw new NodeEvaluationError({
-                        code: 'LITERAL_EVALUATION_FAILED',
-                        message: `Failed to evaluate literal: ${code}`,
-                        details: { nodeId, code, error }
-                    });
+                    throw new NodeEvaluationError(
+                        `Failed to evaluate literal: ${code}`,
+                        {
+                            cause: error,
+                            details: { nodeId, code, error }
+                        }
+                    );
                 }
             };
         }
@@ -262,11 +264,13 @@ function createEvaluatorFunction(
                         // Use child results if available
                         return evaluateExpression(code, ctx, res);
                     } catch (error) {
-                        throw new NodeEvaluationError({
-                            code: 'ROOT_EVALUATION_FAILED',
-                            message: `Failed to evaluate root node: ${code}`,
-                            details: { nodeId, code, error, results: res }
-                        });
+                        throw new NodeEvaluationError(
+                            `Failed to evaluate root node: ${code}`,
+                            {
+                                cause: error,
+                                details: { nodeId, code, error, results: res }
+                            }
+                        );
                     }
                 };
             }
@@ -277,11 +281,13 @@ function createEvaluatorFunction(
             try {
                 return evaluateExpression(code, ctx, res);
             } catch (error) {
-                throw new NodeEvaluationError({
-                    code: 'NODE_EVALUATION_FAILED',
-                    message: `Failed to evaluate expression: ${code}`,
-                    details: { nodeId, code, error }
-                });
+                throw new NodeEvaluationError(
+                    `Failed to evaluate expression: ${code}`,
+                    {
+                        cause: error,
+                        details: { nodeId, code, error }
+                    }
+                );
             }
         };
     } catch (err: unknown) {
@@ -292,15 +298,17 @@ function createEvaluatorFunction(
 
         // Wrap other errors
         const error = err instanceof Error ? err : new Error(String(err));
-        throw new NodeGenerationError({
-            code: 'EVALUATOR_CREATION_FAILED',
-            message: `Failed to create evaluator for node ${nodeId}: ${error.message}`,
-            details: {
-                nodeId,
-                code,
-                originalError: error
+        throw new NodeGenerationError(
+            `Failed to create evaluator for node ${nodeId}: ${error.message}`,
+            {
+                cause: error,
+                details: {
+                    nodeId,
+                    code,
+                    originalError: error
+                }
             }
-        });
+        );
     }
 }
 
@@ -365,11 +373,13 @@ function createBinaryEvaluator(
             // Otherwise, evaluate the full expression
             return evaluateExpression(code, ctx, res);
         } catch (error) {
-            throw new NodeEvaluationError({
-                code: 'BINARY_EVALUATION_FAILED',
-                message: `Failed to evaluate binary expression: ${code}`,
-                details: { nodeId, code, error }
-            });
+            throw new NodeEvaluationError(
+                `Failed to evaluate binary expression: ${code}`,
+                {
+                    cause: error,
+                    details: { nodeId, code, error }
+                }
+            );
         }
     };
 }
@@ -403,11 +413,12 @@ function evaluateBinaryOperation(left: any, operator: string, right: any): any {
         case '&&': return left && right;
         case '||': return left || right;
         default:
-            throw new NodeEvaluationError({
-                code: 'UNSUPPORTED_OPERATOR',
-                message: `Unsupported operator: ${operator}`,
-                details: { left, operator, right }
-            });
+            throw new NodeEvaluationError(
+                `Unsupported operator: ${operator}`,
+                {
+                    details: { left, operator, right }
+                }
+            );
     }
 }
 
@@ -432,11 +443,12 @@ function createMemberEvaluator(
 
                 // Check for null/undefined
                 if (object === null || object === undefined) {
-                    throw new NodeEvaluationError({
-                        code: 'NULL_OBJECT_ACCESS',
-                        message: `Cannot access property '${property}' of ${object}`,
-                        details: { nodeId, code, object, property }
-                    });
+                    throw new NodeEvaluationError(
+                        `Cannot access property '${property}' of ${object}`,
+                        {
+                            details: { nodeId, code, object, property }
+                        }
+                    );
                 }
 
                 return object[property];
@@ -445,11 +457,13 @@ function createMemberEvaluator(
             // Otherwise, evaluate the full expression
             return evaluateExpression(code, ctx, res);
         } catch (error) {
-            throw new NodeEvaluationError({
-                code: 'MEMBER_EVALUATION_FAILED',
-                message: `Failed to evaluate member expression: ${code}`,
-                details: { nodeId, code, error }
-            });
+            throw new NodeEvaluationError(
+                `Failed to evaluate member expression: ${code}`,
+                {
+                    cause: error,
+                    details: { nodeId, code, error }
+                }
+            );
         }
     };
 }
@@ -484,11 +498,12 @@ function createFunctionCallEvaluator(
 
                 // Check if the function exists
                 if (typeof func !== 'function') {
-                    throw new NodeEvaluationError({
-                        code: 'NOT_A_FUNCTION',
-                        message: `${func} is not a function`,
-                        details: { nodeId, code, func }
-                    });
+                    throw new NodeEvaluationError(
+                        `${func} is not a function`,
+                        {
+                            details: { nodeId, code, func }
+                        }
+                    );
                 }
 
                 return func(...args);
@@ -497,11 +512,13 @@ function createFunctionCallEvaluator(
             // Otherwise, evaluate the full expression
             return evaluateExpression(code, ctx, res);
         } catch (error) {
-            throw new NodeEvaluationError({
-                code: 'FUNCTION_CALL_FAILED',
-                message: `Failed to call function: ${code}`,
-                details: { nodeId, code, error }
-            });
+            throw new NodeEvaluationError(
+                `Failed to call function: ${code}`,
+                {
+                    cause: error,
+                    details: { nodeId, code, error }
+                }
+            );
         }
     };
 }
@@ -524,11 +541,13 @@ function evaluateExpression(code: string, ctx: any, res: Record<number, any>): a
 
         return evalFunc(ctx, res);
     } catch (error) {
-        throw new NodeEvaluationError({
-            code: 'EXPRESSION_EVALUATION_FAILED',
-            message: `Failed to evaluate expression: ${code}`,
-            details: { code, error, context: ctx }
-        });
+        throw new NodeEvaluationError(
+            `Failed to evaluate expression: ${code}`,
+            {
+                cause: error,
+                details: { code, error, context: ctx }
+            }
+        );
     }
 }
 
@@ -565,11 +584,13 @@ function createLogicalEvaluator(
 
             return evaluateExpression(code, ctx, res);
         } catch (error) {
-            throw new NodeEvaluationError({
-                code: 'LOGICAL_EVALUATION_FAILED',
-                message: `Failed to evaluate logical expression: ${code}`,
-                details: { nodeId, code, error }
-            });
+            throw new NodeEvaluationError(
+                `Failed to evaluate logical expression: ${code}`,
+                {
+                    cause: error,
+                    details: { nodeId, code, error }
+                }
+            );
         }
     };
 }
@@ -642,15 +663,17 @@ class ExprNodeGenerator {
 
             // Wrap other errors
             const error = err instanceof Error ? err : new Error(String(err));
-            throw new NodeGenerationError({
-                code: 'NODE_PROCESSING_FAILED',
-                message: `Failed to process node: ${error.message}`,
-                details: {
-                    nodeType: node.type,
-                    parentId,
-                    originalError: error
+            throw new NodeGenerationError(
+                `Failed to process node: ${error.message}`,
+                {
+                    cause: error,
+                    details: {
+                        nodeType: node.type,
+                        parentId,
+                        originalError: error
+                    }
                 }
-            });
+            );
         }
     }
 
@@ -710,11 +733,12 @@ class ExprNodeGenerator {
 
                 // For unsupported types, throw an error
                 default:
-                    throw new ExpressionSyntaxError({
-                        code: 'UNSUPPORTED_NODE_TYPE',
-                        message: `Unsupported node type: ${node.type}`,
-                        details: { nodeType: node.type }
-                    });
+                    throw new ExpressionSyntaxError(
+                        `Unsupported node type: ${node.type}`,
+                        {
+                            details: { nodeType: node.type }
+                        }
+                    );
             }
         } catch (err: unknown) {
             // Handle errors based on their type
@@ -724,14 +748,16 @@ class ExprNodeGenerator {
 
             // Wrap other errors
             const error = err instanceof Error ? err : new Error(String(err));
-            throw new NodeGenerationError({
-                code: 'NODE_STRING_GENERATION_FAILED',
-                message: `Failed to generate string for node: ${error.message}`,
-                details: {
-                    nodeType: node.type,
-                    originalError: error
+            throw new NodeGenerationError(
+                `Failed to generate string for node: ${error.message}`,
+                {
+                    cause: error,
+                    details: {
+                        nodeType: node.type,
+                        originalError: error
+                    }
                 }
-            });
+            );
         }
     }
 
@@ -824,15 +850,17 @@ class ExprNodeGenerator {
 
             // Wrap other errors
             const error = err instanceof Error ? err : new Error(String(err));
-            throw new NodeGenerationError({
-                code: 'CHILD_PROCESSING_FAILED',
-                message: `Failed to process child nodes: ${error.message}`,
-                details: {
-                    nodeType: node.type,
-                    parentId,
-                    originalError: error
+            throw new NodeGenerationError(
+                `Failed to process child nodes: ${error.message}`,
+                {
+                    cause: error,
+                    details: {
+                        nodeType: node.type,
+                        parentId,
+                        originalError: error
+                    }
                 }
-            });
+            );
         }
     }
 }
@@ -863,11 +891,12 @@ export function generateExpressionEvaluator(
 
                     const node = nodes[nodeId];
                     if (!node) {
-                        throw new NodeEvaluationError({
-                            code: 'MISSING_NODE',
-                            message: `Missing node: ${nodeId}`,
-                            details: { nodeId, availableNodes: Object.keys(nodes) }
-                        });
+                        throw new NodeEvaluationError(
+                            `Missing node: ${nodeId}`,
+                            {
+                                details: { nodeId, availableNodes: Object.keys(nodes) }
+                            }
+                        );
                     }
 
                     // First evaluate child nodes (any node that has this node as parent)
@@ -890,16 +919,18 @@ export function generateExpressionEvaluator(
 
                     // Wrap other errors
                     const error = err instanceof Error ? err : new Error(String(err));
-                    throw new NodeEvaluationError({
-                        code: 'NODE_EVALUATION_FAILED',
-                        message: `Failed to evaluate node ${nodeId}: ${error.message}`,
-                        details: {
-                            nodeId,
-                            code: nodes[nodeId]?.code,
-                            results,
-                            originalError: error
+                    throw new NodeEvaluationError(
+                        `Failed to evaluate node ${nodeId}: ${error.message}`,
+                        {
+                            cause: error,
+                            details: {
+                                nodeId,
+                                code: nodes[nodeId]?.code,
+                                results,
+                                originalError: error
+                            }
                         }
-                    });
+                    );
                 }
             };
 
@@ -913,15 +944,17 @@ export function generateExpressionEvaluator(
 
             // Wrap other errors
             const error = err instanceof Error ? err : new Error(String(err));
-            throw new NodeEvaluationError({
-                code: 'EXPRESSION_EVALUATION_FAILED',
-                message: `Failed to evaluate expression: ${error.message}`,
-                details: {
-                    rootId,
-                    context: ctx,
-                    originalError: error
+            throw new NodeEvaluationError(
+                `Failed to evaluate expression: ${error.message}`,
+                {
+                    cause: error,
+                    details: {
+                        rootId,
+                        context: ctx,
+                        originalError: error
+                    }
                 }
-            });
+            );
         }
     };
 }

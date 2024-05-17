@@ -1,4 +1,4 @@
-# Testy: Transformation Architecture
+# validation: Transformation Architecture
 
 ## Overview
 
@@ -78,7 +78,7 @@ function transformTestyCall(astNode: BabelNodePath): TestyTarget {
     }
     
     // Phase 2: Generate nodes
-    const testyExprNodes = buildExpressionNodes(testyAST.testy.expression);
+    const testyExprNodes = buildExpressionNodes(testyAST.validation.expression);
     const withExprNodes = testyAST.with.map(w => 
       buildExpressionNodes(w.expression)
     );
@@ -165,7 +165,7 @@ Represents developer mistakes in using the Testy API.
 throw new UserError({
   code: 'INVALID_DSL_STRUCTURE',
   message: 'Testy DSL chain cannot contain multiple testy() calls',
-  details: { dslSource: 'testy(x > 5).msg("Error").testy(y < 10)' }
+  details: { dslSource: 'testy(x > 5).msg("Error").validation(y < 10)' }
 });
 
 // Invalid expression syntax

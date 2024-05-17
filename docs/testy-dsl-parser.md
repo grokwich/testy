@@ -1,4 +1,4 @@
-# Testy: TestyDSL Parser
+# validation: TestyDSL Parser
 
 This document outlines the process of extracting information from testy DSL in the source code to create a TestyAST structure.
 
@@ -19,7 +19,7 @@ It converts these DSL call-chains into a unified data structure for later proces
 
 ```typescript
 interface TestyAST {
-  testy: {
+  validation: {
     expression: string;    // Expression to verify
     loc: [number, number]; // Source location [line, column]
   };
@@ -129,7 +129,7 @@ function parseDSL(callExprPath: NodePath): TestyAST {
   
   // Create basic testyAST structure
   const testyAST: TestyAST = {
-    testy: {
+    validation: {
       expression: args[0].toString(),
       loc: getSourceLocation(args[0])
     },
@@ -264,7 +264,7 @@ function processThrowsMethod(args: NodePath[], testyAST: TestyAST): void {
 ```typescript
 function validateTestyAST(testyAST: TestyAST): void {
   // testyAST is required
-  if (!testyAST.testy || !testyAST.testy.expression) {
+  if (!testyAST.validation || !testyAST.validation.expression) {
     throw new UserError({
       code: 'MISSING_TESTY_EXPRESSION',
       message: 'Missing validation expression',
@@ -370,7 +370,7 @@ const testyAST = parseTestyDSL(callExprPath);
 
 // Resulting TestyAST
 {
-  testy: {
+  validation: {
     expression: "user.age > 18",
     loc: [1, 8]
   },

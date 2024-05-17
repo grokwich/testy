@@ -1,4 +1,4 @@
-# Testy: Testy Target Builder
+# validation: Testy Target Builder
 
 ## Overview
 
@@ -20,9 +20,9 @@ function buildTestyTarget(
     
     // Build testy target
     const testyTarget: TestyTarget = {
-      testy: {
-        code: TestyAST.testy.expression,
-        loc: TestyAST.testy.loc,
+      validation: {
+        code: TestyAST.validation.expression,
+        loc: TestyAST.validation.loc,
         nodes: testyExprNodes
       },
       with: []
@@ -82,7 +82,7 @@ function validateInputs(
   withExprNodes: ExprNodes[]
 ): void {
   // Testy ASTs is required
-  if (!TestyAST.testy || !TestyAST.testy.expression) {
+  if (!TestyAST.validation || !TestyAST.validation.expression) {
     throw new UserError({
       code: 'MISSING_TESTY_EXPRESSION',
       message: 'Missing validation expression',
@@ -123,7 +123,7 @@ function validateInputs(
 ```typescript
 function validateFinalStructure(testyTarget: TestyTarget): void {
   // Testy Target must have a root node
-  const testyRootNode = findRootNode(testyTarget.testy.nodes);
+  const testyRootNode = findRootNode(testyTarget.validation.nodes);
   if (!testyRootNode) {
     throw new InternalError({
       code: 'MISSING_TESTY_ROOT',
@@ -178,7 +178,7 @@ function validateFinalStructure(testyTarget: TestyTarget): void {
 ```typescript
 function validateAllNodesHaveEvaluators(testyTarget: TestyTarget): void {
   // Check testy expression nodes
-  Object.entries(testyTarget.testy.nodes).forEach(([id, node]) => {
+  Object.entries(testyTarget.validation.nodes).forEach(([id, node]) => {
     if (!node.eval) {
       throw new InternalError({
         code: 'MISSING_EVALUATOR',
@@ -212,7 +212,7 @@ function validateAllNodesHaveEvaluators(testyTarget: TestyTarget): void {
 ```typescript
 function checkForNodeCycles(testyTarget: TestyTarget): void {
   // Check testy expression nodes
-  checkNodesForCycles(testyTarget.testy.nodes);
+  checkNodesForCycles(testyTarget.validation.nodes);
   
   // Check with expression nodes
   testyTarget.with.forEach(withExpr => {
@@ -370,7 +370,7 @@ function handleBuilderError(error, TestyAST) {
 function createPlaceholderExpression(): TestyTarget {
   // Create a minimal expression that will pass validation
   return {
-    testy: {
+    validation: {
       code: 'true',
       loc: [0, 0],
       nodes: {
@@ -391,7 +391,7 @@ function createPlaceholderExpression(): TestyTarget {
 ```typescript
 // Input
 const TestyAST = {
-  testy: {
+  validation: {
     expression: "user.age >= minAge",
     loc: [1, 8]
   },
@@ -425,7 +425,7 @@ const testyTarget = buildTestyTarget(
 
 // Result
 {
-  testy: {
+  validation: {
     code: "user.age >= minAge",
     loc: [1, 8],
     nodes: { ... }

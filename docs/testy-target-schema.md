@@ -1,4 +1,4 @@
-# Testy: Testy Target Schema
+# validation: Testy Target Schema
 
 ## Overview
 
@@ -9,7 +9,7 @@ The TestyTarget is the core data structure that represents a complete testy DSL.
 ```typescript
 interface TestyTarget {
   // Main validation expression
-  testy: {
+  validation: {
     code: string;              // Source code of expression
     loc: [number, number];     // [line, column]
     nodes: ExprNodes;          // Expression nodes with evaluators
@@ -52,7 +52,7 @@ The main validation expression:
 
 ```typescript
 {
-  testy: {
+  validation: {
     code: "userAge > minAge",
     loc: [1, 7],
     nodes: {
@@ -184,7 +184,7 @@ Optional configuration flags:
 
 ```typescript
 const testyTarget: TestyTarget = {
-  testy: {
+  validation: {
     code: "userAge > minAge",
     loc: [1, 7],
     nodes: {

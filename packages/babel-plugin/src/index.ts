@@ -69,7 +69,7 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
             // Add import for the runtime function
             Program: {
                 enter(path: any) {
-                    // Create import for __testy_eval if it doesn't exist
+                    // Create import for __testy_validate if it doesn't exist
                     const importPath = options.importPath || DEFAULT_OPTIONS.importPath;
 
                     if (!importPath) {
@@ -78,8 +78,8 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
 
                     const importDeclaration = t.importDeclaration(
                         [t.importSpecifier(
-                            t.identifier('__testy_eval'),
-                            t.identifier('__testy_eval')
+                            t.identifier('__testy_validate'),
+                            t.identifier('__testy_validate')
                         )],
                         t.stringLiteral(importPath)
                     );
@@ -88,7 +88,7 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                     path.unshiftContainer('body', importDeclaration);
 
                     // Save the imported identifier for later use
-                    testyEvaluatorIdentifier = t.identifier('__testy_eval');
+                    testyEvaluatorIdentifier = t.identifier('__testy_validate');
                 }
             },
 
@@ -108,7 +108,7 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                         return;
                     }
 
-                    const { nodes: testyExprNodes } = buildExpressionNodes(testyAST.testy.expression)
+                    const { nodes: testyExprNodes } = buildExpressionNodes(testyAST.validation.expression)
 
                     // Generate the with expression nodes
                     const withExprNodes = testyAST.with.map(w => {
@@ -124,7 +124,7 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                         true // suppress errors in production
                     );
 
-                    // Transform to __testy_eval call
+                    // Transform to __testy_validate call
                     const testyCall = generateTestyScript(testyTarget, testyEvaluatorIdentifier);
 
                     // Mark as processed to avoid re-processing
@@ -143,10 +143,10 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
 });
 
 /**
- * Create the final __testy_eval() call with the given testy target.
+ * Create the final __testy_validate() call with the given testy target.
  *
  * @param testyTarget Testy Target to convert to BabelAST.
- * @param testyTestyId Identifier for the __testy_eval function
+ * @param testyTestyId Identifier for the __testy_validate function
  * @returns Babel-AST node for the complete Javascript representation.
  */
 function generateTestyScript(
@@ -158,7 +158,7 @@ function generateTestyScript(
 
     // Create the function call
     return t.callExpression(
-        testyTestyId || t.identifier('__testy_eval'),
+        testyTestyId || t.identifier('__testy_validate'),
         [verifyArg]
     );
 }
@@ -173,7 +173,7 @@ function targetToBabelAST(testyTarget: any): t.ObjectExpression {
     const properties: t.ObjectProperty[] = [];
 
     // Testy Target
-    properties.push(target_verify_toBabelAST(testyTarget.testy));
+    properties.push(target_verify_toBabelAST(testyTarget.validation));
 
     // With expressions
     properties.push(target_with_toBabelAST(testyTarget.with));
@@ -197,26 +197,26 @@ function targetToBabelAST(testyTarget: any): t.ObjectExpression {
 }
 
 /**
- * transform target.testy to Babel AST.
+ * transform target.validation to Babel AST.
  *
  * @param verify Testy object to transform
  * @returns Babel AST property for testy expression
  */
-function target_verify_toBabelAST(testy: any): t.ObjectProperty {
+function target_verify_toBabelAST(validation: any): t.ObjectProperty {
     return t.objectProperty(
         t.identifier('testy'),
         t.objectExpression([
             t.objectProperty(
                 t.identifier('code'),
-                t.stringLiteral(testy.code)
+                t.stringLiteral(validation.code)
             ),
             t.objectProperty(
                 t.identifier('loc'),
-                target_location_toBabelAST(testy.loc)
+                target_location_toBabelAST(validation.loc)
             ),
             t.objectProperty(
                 t.identifier('nodes'),
-                target_expr_nodes_toBabelAST(testy.nodes)
+                target_expr_nodes_toBabelAST(validation.nodes)
             )
         ])
     );

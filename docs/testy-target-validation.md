@@ -1,4 +1,4 @@
-# Testy: Runtime Expression Verification
+# validation: Runtime Expression Verification
 
 This document details the runtime validation process that evaluates TestyTarget structures.
 
@@ -13,7 +13,7 @@ The runtime validation system evaluates a TestyTarget by:
 ## Entry Point
 
 ```typescript
-function __testy_eval(
+function __testy_validate(
   testyTarget: TestyTarget, 
   context: Record<string, any> = {}
 ): boolean {
@@ -26,7 +26,7 @@ function __testy_eval(
     
     // Then evaluate main expression
     const result = evaluateExpression(
-      testyTarget.testy.nodes,
+      testyTarget.validation.nodes,
       withContext
     );
     
@@ -64,7 +64,7 @@ function __testy_eval(
         message: 'An unexpected error occurred during validation',
         details: {
           originalError: error,
-          source: testyTarget?.testy?.code || 'unknown',
+          source: testyTarget?.validation?.code || 'unknown',
           context
         }
       });
@@ -440,7 +440,7 @@ try {
       message: 'An unexpected error occurred during validation',
       details: {
         originalError: error,
-        source: testyTarget?.testy?.code || 'unknown',
+        source: testyTarget?.validation?.code || 'unknown',
         context
       }
     });
@@ -467,11 +467,11 @@ throw new ValidationError({
 
 **2. UserError (Developer Mistake)**
 ```typescript
-// Invalid DSL: testy().msg().testy()
+// Invalid DSL: testy().msg().validation()
 throw new DslSyntaxError({
   code: 'INVALID_DSL_STRUCTURE',
   message: 'Testy DSL cannot contain multiple testy() calls',
-  details: { dslSource: 'testy(x > 5).msg("Error").testy(y < 10)' }
+  details: { dslSource: 'testy(x > 5).msg("Error").validation(y < 10)' }
 });
 
 // Will be handled by
@@ -527,7 +527,7 @@ try {
   
   // 2. Evaluate main expression
   const result = evaluateExpression(
-    testyTarget.testy.nodes,
+    testyTarget.validation.nodes,
     withContext
   );
   
@@ -565,7 +565,7 @@ function handleNonValidationError(error, testyTarget, context) {
       message: 'An unexpected error occurred during validation',
       details: {
         originalError: error,
-        source: testyTarget?.testy?.code || 'unknown',
+        source: testyTarget?.validation?.code || 'unknown',
         context
       }
     });

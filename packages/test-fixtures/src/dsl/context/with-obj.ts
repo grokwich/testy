@@ -52,7 +52,7 @@ export const arrayProperty = () => {
  */
 export const objectChains = {
     simple: {
-        testy: {
+        validation: {
             expression: 'user.age >= 18',
             loc: [1, 10]
         },
@@ -65,7 +65,7 @@ export const objectChains = {
         ]
     },
     nested: {
-        testy: {
+        validation: {
             expression: 'user.settings.theme === "dark"',
             loc: [1, 10]
         },
@@ -83,7 +83,7 @@ export const objectChains = {
         ]
     },
     array: {
-        testy: {
+        validation: {
             expression: 'user.roles.includes("admin")',
             loc: [1, 10]
         },

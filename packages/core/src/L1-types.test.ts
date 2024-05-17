@@ -12,16 +12,16 @@ import {
     ExprNodes,
     TestyTarget,
     TestyConfig,
-    TestyDSL,
-    ValidationError
+    TestyDSL
 } from './types.js';
+import { ValidationError } from './errors.js';
 import { createTesty } from './index.js';
 
 describe('L1: Core Types and Structures', () => {
     describe('TestyAST', () => {
         it('should create a valid TestyAST with required properties', () => {
             const testyAST: TestyAST = {
-                testy: {
+                validation: {
                     expression: 'x > 5',
                     loc: [1, 10]
                 },
@@ -29,14 +29,14 @@ describe('L1: Core Types and Structures', () => {
             };
 
             expect(testyAST).toBeDefined();
-            expect(testyAST.testy.expression).toBe('x > 5');
-            expect(testyAST.testy.loc).toEqual([1, 10]);
+            expect(testyAST.validation.expression).toBe('x > 5');
+            expect(testyAST.validation.loc).toEqual([1, 10]);
             expect(testyAST.with).toBeInstanceOf(Array);
         });
 
         it('should support optional message property', () => {
             const testyAST: TestyAST = {
-                testy: {
+                validation: {
                     expression: 'x > 5',
                     loc: [1, 10]
                 },
@@ -53,7 +53,7 @@ describe('L1: Core Types and Structures', () => {
 
         it('should support with expressions', () => {
             const testyAST: TestyAST = {
-                testy: {
+                validation: {
                     expression: 'x > 5',
                     loc: [1, 10]
                 },
@@ -73,7 +73,7 @@ describe('L1: Core Types and Structures', () => {
 
         it('should support throws property', () => {
             const testyAST: TestyAST = {
-                testy: {
+                validation: {
                     expression: 'validateEmail(email)',
                     loc: [1, 10]
                 },
@@ -144,7 +144,7 @@ describe('L1: Core Types and Structures', () => {
             };
 
             const expr: TestyTarget = {
-                testy: {
+                validation: {
                     code: 'x > 5',
                     loc: [1, 10],
                     nodes: nodes
@@ -153,8 +153,8 @@ describe('L1: Core Types and Structures', () => {
             };
 
             expect(expr).toBeDefined();
-            expect(expr.testy.code).toBe('x > 5');
-            expect(expr.testy.nodes).toBe(nodes);
+            expect(expr.validation.code).toBe('x > 5');
+            expect(expr.validation.nodes).toBe(nodes);
         });
 
         it('should support complete validation structure', () => {
@@ -175,7 +175,7 @@ describe('L1: Core Types and Structures', () => {
             };
 
             const expr: TestyTarget = {
-                testy: {
+                validation: {
                     code: 'x > 5',
                     loc: [1, 10],
                     nodes: mainNodes
@@ -242,28 +242,63 @@ describe('L1: Core Types and Structures', () => {
 
     describe('ValidationError', () => {
         it('should create a proper validation error', () => {
-            const error = new ValidationError({
-                message: 'Test validation failed',
-                nodeCode: 'x > 5',
-                failedNode: 1,
-                context: { x: 3 }
-            });
+            const testyTarget: TestyTarget = {
+                validation: {
+                    code: 'x > 5',
+                    loc: [1, 10],
+                    nodes: {
+                        1: {
+                            code: 'x > 5',
+                            parent: null,
+                            eval: (ctx, res) => true
+                        }
+                    }
+                },
+                with: []
+            };
+
+            const error = new ValidationError(
+                'Test validation failed',
+                testyTarget,
+                {
+                    details: {
+                        context: { x: 3 }
+                    }
+                }
+            );
 
             expect(error).toBeInstanceOf(Error);
             expect(error.message).toBe('Test validation failed');
-            expect(error.nodeCode).toBe('x > 5');
-            expect(error.failedNode).toBe(1);
-            expect(error.context).toEqual({ x: 3 });
+            expect(error.failedTarget).toBe(testyTarget);
+            expect(error.details?.context).toEqual({ x: 3 });
         });
 
         it('should preserve original error if provided', () => {
-            const originalError = new Error('Original error');
-            const error = new ValidationError({
-                message: 'Test failed',
-                error: originalError
-            });
+            const testyTarget: TestyTarget = {
+                validation: {
+                    code: 'x > 5',
+                    loc: [1, 10],
+                    nodes: {
+                        1: {
+                            code: 'x > 5',
+                            parent: null,
+                            eval: (ctx, res) => true
+                        }
+                    }
+                },
+                with: []
+            };
 
-            expect(error.originalError).toBe(originalError);
+            const originalError = new Error('Original error');
+            const error = new ValidationError(
+                'Test failed',
+                testyTarget,
+                {
+                    cause: originalError
+                }
+            );
+
+            expect(error.cause).toBe(originalError);
         });
     });
 });

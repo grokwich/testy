@@ -5,51 +5,38 @@
  * nodes into the final TestyTarget structure.
  */
 
+import {
+    TestyTarget,
+    ErrorCodes,
+    DslSyntaxError,
+    ExpressionSyntaxError,
+    ContextError,
+    TransformationError,
+    NodeEvaluationError,
+    BadValidationExpressionError,
+    UnexpectedError,
+    TestyError
+} from '@cmdr-dev/testy-core';
+import { getLogger } from '@cmdr-dev/testy-shared';
 import { TestyAST } from './dsl-parser.js';
-import { ExprNodes, ExprNode, TestyError, UserError, InternalError } from './expr-generator.js';
+import { ExprNode, ExprNodes } from './expr-generator.js';
 
-// Re-export error types for tests
-export { UserError, InternalError };
+// Module logger
+const logger = getLogger('babel-plugin:testy-builder');
+
+// Re-export types for tests
+export { TestyTarget, TestyError };
 
 /**
  * Error for validation builder failures.
  * This is a module-specific internal error type.
  */
-class TestyBuilderError extends TestyError {
-    constructor(message: string, details: Record<string, any> = {}) {
-        super(message, details);
+class TestyBuilderError extends TransformationError {
+    constructor(message: string, cause?: unknown, details: Record<string, any> = {}) {
+        super(message, { cause, details });
         this.name = 'TestyBuilderError';
     }
 }
-
-// Define TestyTarget locally to avoid import issues
-export interface TestyTarget {
-    testy: {
-        code: string;
-        loc: [number, number];
-        nodes: ExprNodes;
-    };
-    msg?: {
-        template: string;
-        loc: [number, number];
-    };
-    with: Array<{
-        name: string;
-        code: string;
-        loc: [number, number];
-        nodes: ExprNodes;
-    }>;
-    throws?: {
-        errorType: any;
-        loc?: [number, number];
-    };
-    enabled?: boolean;
-}
-
-import { getLogger, LogLevel } from '@cmdr-dev/testy-shared';
-
-// Module logger
-const logger = getLogger('babel-plugin:testy-builder');
 
 
 /**
@@ -74,9 +61,9 @@ export function buildTestyTarget(
 
         // Build testy target
         const testyTarget: TestyTarget = {
-            testy: {
-                code: TestyAST.testy.expression,
-                loc: TestyAST.testy.loc,
+            validation: {
+                code: TestyAST.validation.expression,
+                loc: TestyAST.validation.loc,
                 nodes: testyExprNodes
             },
             with: []
@@ -138,38 +125,34 @@ function validateInputs(
     withExprNodes: ExprNodes[]
 ): void {
     // Testy AST is required
-    if (!TestyAST.testy || !TestyAST.testy.expression) {
-        throw new UserError({
-            code: 'MISSING_VERIFICATION_EXPRESSION',
-            message: 'Missing validation expression',
-            details: { TestyAST }
-        });
+    if (!TestyAST.validation || !TestyAST.validation.expression) {
+        throw new DslSyntaxError(
+            'Missing validation expression',
+            { details: { TestyAST } }
+        );
     }
 
     // Testy expression nodes are required
     if (!testyExprNodes || Object.keys(testyExprNodes).length === 0) {
-        throw new InternalError({
-            code: 'MISSING_TESTY_NODES',
-            message: 'Missing testy expression nodes',
-            details: {
-                TestyAST,
-                testyExprNodes
-            }
-        });
+        throw new TransformationError(
+            'Missing testy expression nodes',
+            { details: { TestyAST, testyExprNodes } }
+        );
     }
 
     // With expression nodes must match with expressions
     if (TestyAST.with.length !== withExprNodes.length) {
-        throw new InternalError({
-            code: 'WITH_NODES_MISMATCH',
-            message: 'With expression nodes count mismatch',
-            details: {
-                sourceWithCount: TestyAST.with.length,
-                nodesWithCount: withExprNodes.length,
-                TestyAST,
-                withExprNodes
+        throw new TransformationError(
+            'With expression nodes count mismatch',
+            {
+                details: {
+                    sourceWithCount: TestyAST.with.length,
+                    nodesWithCount: withExprNodes.length,
+                    TestyAST,
+                    withExprNodes
+                }
             }
-        });
+        );
     }
 }
 
@@ -188,15 +171,16 @@ function validateFinalStructure(testyTarget: TestyTarget): void {
             const found = testyTarget.with.some(w => w.name === variable);
 
             if (!found) {
-                throw new UserError({
-                    code: 'MISSING_TEMPLATE_VARIABLE',
-                    message: `Message template variable not found: ${variable}`,
-                    details: {
-                        variable,
-                        template: testyTarget.msg.template,
-                        withVariables: testyTarget.with.map(w => w.name)
+                throw new ContextError(
+                    `Message template variable not found: ${variable}`,
+                    {
+                        details: {
+                            variable,
+                            template: testyTarget.msg.template,
+                            withVariables: testyTarget.with.map(w => w.name)
+                        }
                     }
-                });
+                );
             }
         }
     }
@@ -237,13 +221,12 @@ function extractTemplateVariables(template: string): string[] {
  */
 function validateAllNodesHaveEvaluators(testyTarget: TestyTarget): void {
     // Check testy expression nodes
-    Object.entries(testyTarget.testy.nodes).forEach(([id, node]) => {
+    Object.entries(testyTarget.validation.nodes).forEach(([id, node]) => {
         if (!node.eval) {
-            throw new InternalError({
-                code: 'MISSING_EVALUATOR',
-                message: `Missing evaluator for node ${id}`,
-                details: { nodeId: id, node }
-            });
+            throw new NodeEvaluationError(
+                `Missing evaluator for node ${id}`,
+                { details: { nodeId: id, node } }
+            );
         }
     });
 
@@ -251,15 +234,16 @@ function validateAllNodesHaveEvaluators(testyTarget: TestyTarget): void {
     testyTarget.with.forEach(withExpr => {
         Object.entries(withExpr.nodes).forEach(([id, node]) => {
             if (!node.eval) {
-                throw new InternalError({
-                    code: 'MISSING_EVALUATOR',
-                    message: `Missing evaluator for with node ${id}`,
-                    details: {
-                        withName: withExpr.name,
-                        nodeId: id,
-                        node
+                throw new NodeEvaluationError(
+                    `Missing evaluator for with node ${id}`,
+                    {
+                        details: {
+                            withName: withExpr.name,
+                            nodeId: id,
+                            node
+                        }
                     }
-                });
+                );
             }
         });
     });
@@ -273,25 +257,23 @@ function validateAllNodesHaveEvaluators(testyTarget: TestyTarget): void {
  */
 function validateExpressionStructure(testyTarget: TestyTarget): void {
     // Validate testy expression has a root node
-    const testyExpr = testyTarget.testy
+    const testyExpr = testyTarget.validation
     const testyRootNode = findRootNode(testyExpr.nodes);
     if (!testyRootNode) {
-        throw new InternalError({
-            code: 'MISSING_TESTY_ROOT',
-            message: 'Testy expression missing',
-            details: { testyTarget }
-        });
+        throw new BadValidationExpressionError(
+            'Testy expression missing',
+            { details: { testyTarget } }
+        );
     }
 
     // Validate each with() expression has a root node
     testyTarget.with.forEach(withExpr => {
         const withRootNode = findRootNode(withExpr.nodes);
         if (!withRootNode) {
-            throw new InternalError({
-                code: 'MISSING_WITH_ROOT',
-                message: `With expression ${withExpr.name} missing`,
-                details: { testyTarget }
-            });
+            throw new BadValidationExpressionError(
+                `With expression ${withExpr.name} missing`,
+                { details: { testyTarget } }
+            );
         }
     });
 
@@ -328,16 +310,17 @@ function validateWithReferences(testyTarget: TestyTarget): void {
             // This is a simple check looking for the variable name in the code
             // Implements the constraint that a with() variable _must_ only reference previous with() variables.
             if (withCode.includes(otherWithName) && otherWithPos >= i) {
-                throw new UserError({
-                    code: 'INVALID_WITH_REFERENCE',
-                    message: `with('${withExpr.name}') references '${otherWithName}' which is defined later in the chain`,
-                    details: {
-                        withExpr,
-                        referencedName: otherWithName,
-                        position: i,
-                        referencedPosition: otherWithPos
+                throw new ContextError(
+                    `with('${withExpr.name}') references '${otherWithName}' which is defined later in the chain`,
+                    {
+                        details: {
+                            withExpr,
+                            referencedName: otherWithName,
+                            position: i,
+                            referencedPosition: otherWithPos
+                        }
                     }
-                });
+                );
             }
         }
     }
@@ -365,34 +348,36 @@ function handleBuilderError(
 
         // Wrap other errors
         const wrappedError = error instanceof Error ? error : new Error(String(error));
-        throw new InternalError({
-            code: 'BUILDER_FAILED',
-            message: `Failed to generate TestyTarget: ${wrappedError.message}`,
-            details: {
+        throw new TestyBuilderError(
+            `Failed to generate TestyTarget: ${wrappedError.message}`,
+            wrappedError,
+            {
                 TestyAST,
                 originalError: wrappedError
             }
-        });
+        );
     }
 
     // Log the error but don't throw
-    if (error instanceof UserError) {
+    if (error instanceof ContextError || error instanceof DslSyntaxError || error instanceof ExpressionSyntaxError) {
         logger.error('Testy Usage Error:', {
-            message: error.message,
-            code: error.code,
-            details: error.details
+            message: error instanceof Error ? error.message : String(error),
+            code: 'USER_ERROR',
+            details: error instanceof TestyError ? error.details : { error }
         });
     } else {
-        const unexpectedError = error instanceof InternalError
+        const unexpectedError = error instanceof TestyError
             ? error
-            : new InternalError({
-                code: 'UNEXPECTED_ERROR',
-                message: 'An unexpected error occurred during expression building',
-                details: {
-                    originalError: error,
-                    TestyAST
+            : new UnexpectedError(
+                'An unexpected error occurred during expression building',
+                {
+                    cause: error,
+                    details: {
+                        originalError: error,
+                        TestyAST
+                    }
                 }
-            });
+            );
 
         logger.error('Testy Internal Error:', {
             message: unexpectedError.message,
@@ -414,7 +399,7 @@ function handleBuilderError(
 function createPlaceholderExpression(): TestyTarget {
     // Create a minimal expression that will pass validation
     return {
-        testy: {
+        validation: {
             code: 'true',
             loc: [0, 0],
             nodes: {

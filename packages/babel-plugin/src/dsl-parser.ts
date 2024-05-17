@@ -11,7 +11,7 @@ const logger = getLogger('babel-plugin:dsl-parser');
 
 // Define TestyAST type locally to avoid module resolution issues
 export interface TestyAST {
-    testy: {
+    validation: {
         expression: string;
         loc: [number, number];
     };
@@ -151,7 +151,7 @@ function parseDSL(rootPath: NodePath): TestyAST | null {
 
     // Create basic TestyAST instance with the testy expression
     const testyAST: TestyAST = {
-        testy: {
+        validation: {
             expression: testyTarget.toString(),
             loc: getLocation(testyTarget)
         },
@@ -283,7 +283,7 @@ function parseDSLMethod(path: NodePath, testyAST: TestyAST): void {
  */
 function validateTestyAST(testyAST: TestyAST): void {
     // call-chain must start with a testy() expression
-    if (!testyAST.testy || !testyAST.testy.expression) {
+    if (!testyAST.validation || !testyAST.validation.expression) {
         throw new Error('Missing validation expression');
     }
 
