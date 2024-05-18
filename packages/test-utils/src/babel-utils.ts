@@ -4,6 +4,7 @@
 
 import { parse } from '@babel/parser';
 import traverse, { NodePath } from '@babel/traverse';
+import * as t from '@babel/types';
 
 // Add type declaration to make traverse callable
 type TraverseFn = (ast: any, visitors: any) => void;
@@ -28,11 +29,11 @@ export function parseJavascript(js_source: string): any {
  * @param source Source code to parse
  * @returns NodePath of the first testy call expression
  */
-export function findFirstCallExpression(source: string): NodePath | null {
+export function findFirstCallExpression(source: string): NodePath<t.CallExpression> | null {
     // Parse the source code
     const ast = parseJavascript(source);
 
-    let callExprPath: NodePath | null = null;
+    let callExprPath: NodePath<t.CallExpression> | null = null;
 
     // Find the first testy call expression
     (traverse as unknown as TraverseFn)(ast, {
@@ -43,7 +44,7 @@ export function findFirstCallExpression(source: string): NodePath | null {
                 callee.isIdentifier() &&
                 callee.node.name === 'testy'
             ) {
-                callExprPath = path;
+                callExprPath = path as NodePath<t.CallExpression>;
                 console.debug(`Found testy call: ${path.toString()}`);
                 path.stop();
             }
@@ -62,18 +63,19 @@ export function findFirstCallExpression(source: string): NodePath | null {
  */
 export function findCallExpression(
     source: string,
-    predicate: (path: NodePath) => boolean
-): NodePath | null {
+    predicate: (path: NodePath<t.CallExpression>) => boolean
+): NodePath<t.CallExpression> | null {
     // Parse the source code
     const ast = parseJavascript(source);
 
-    let callExprPath: NodePath | null = null;
+    let callExprPath: NodePath<t.CallExpression> | null = null;
 
     // Find the first call expression that matches the predicate
     (traverse as unknown as TraverseFn)(ast, {
         CallExpression(path: NodePath) {
-            if (!callExprPath && predicate(path)) {
-                callExprPath = path;
+            const typedPath = path as NodePath<t.CallExpression>;
+            if (!callExprPath && predicate(typedPath)) {
+                callExprPath = typedPath;
                 path.stop();
             }
         }

@@ -19,8 +19,9 @@ import {
     UserError
 } from '@cmdr-dev/testy-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ExprNodes } from './expr-generator.js';
-import { _buildTestyTarget, compileTestyAST } from './target-builder.js';
+import { ExprNodes } from '../layer3/expr-generator.js';
+import { buildTestyTarget, compileTestyAST } from './target-builder.js';
+import { findRootNode, extractTemplateVariables } from './target-validator.js';
 
 describe('L4: Testy Target Builder', () => {
     // Mocks for console methods
@@ -52,7 +53,7 @@ describe('L4: Testy Target Builder', () => {
             };
 
             // Generate the testy expression
-            const testyTarget = _buildTestyTarget(testyAST, testyNodes, []);
+            const testyTarget = buildTestyTarget(testyAST, testyNodes, []);
 
             // Check structure
             expect(testyTarget).toBeDefined();
@@ -84,7 +85,7 @@ describe('L4: Testy Target Builder', () => {
             };
 
             // Generate the testy expression
-            const testyTarget = _buildTestyTarget(testyAST, testyNodes, []);
+            const testyTarget = buildTestyTarget(testyAST, testyNodes, []);
 
             // Check structure
             expect(testyTarget).toBeDefined();
@@ -128,7 +129,7 @@ describe('L4: Testy Target Builder', () => {
             ];
 
             // Generate the testy expression
-            const testyTarget = _buildTestyTarget(testyAST, testyNodes, withNodes);
+            const testyTarget = buildTestyTarget(testyAST, testyNodes, withNodes);
 
             // Check structure
             expect(testyTarget).toBeDefined();
@@ -163,7 +164,7 @@ describe('L4: Testy Target Builder', () => {
             };
 
             // Generate the testy expression
-            const testyTarget = _buildTestyTarget(testyAST, testyNodes, []);
+            const testyTarget = buildTestyTarget(testyAST, testyNodes, []);
 
             // Check structure
             expect(testyTarget).toBeDefined();
@@ -212,7 +213,7 @@ describe('L4: Testy Target Builder', () => {
             ];
 
             // Generate the testy expression
-            const testyTarget = _buildTestyTarget(testyAST, testyNodes, withNodes);
+            const testyTarget = buildTestyTarget(testyAST, testyNodes, withNodes);
 
             // Check structure
             expect(testyTarget).toBeDefined();
@@ -243,10 +244,10 @@ describe('L4: Testy Target Builder', () => {
             };
 
             // Should throw an error
-            expect(() => _buildTestyTarget(testyAST, testyNodes, [])).toThrow(DslSyntaxError);
+            expect(() => buildTestyTarget(testyAST, testyNodes, [])).toThrow(DslSyntaxError);
 
             try {
-                _buildTestyTarget(testyAST, testyNodes, []);
+                buildTestyTarget(testyAST, testyNodes, []);
             } catch (error) {
                 expect((error as UserError).code).toBe(ErrorCodes.DSL_SYNTAX_USER_ERROR);
             }
@@ -266,10 +267,10 @@ describe('L4: Testy Target Builder', () => {
             const testyNodes = {} as ExprNodes;
 
             // Should throw an error
-            expect(() => _buildTestyTarget(testyAST, testyNodes, [])).toThrow(TransformationError);
+            expect(() => buildTestyTarget(testyAST, testyNodes, [])).toThrow(TransformationError);
 
             try {
-                _buildTestyTarget(testyAST, testyNodes, []);
+                buildTestyTarget(testyAST, testyNodes, []);
             } catch (error) {
                 expect((error as InternalError).code).toBe(ErrorCodes.TRANSFORMATION_INTERNAL_ERROR);
             }
@@ -307,10 +308,10 @@ describe('L4: Testy Target Builder', () => {
             ];
 
             // Should throw an error
-            expect(() => _buildTestyTarget(testyAST, testyNodes, withNodes)).toThrow(TransformationError);
+            expect(() => buildTestyTarget(testyAST, testyNodes, withNodes)).toThrow(TransformationError);
 
             try {
-                _buildTestyTarget(testyAST, testyNodes, withNodes);
+                buildTestyTarget(testyAST, testyNodes, withNodes);
             } catch (error) {
                 expect((error as InternalError).code).toBe(ErrorCodes.TRANSFORMATION_INTERNAL_ERROR);
             }
@@ -336,10 +337,10 @@ describe('L4: Testy Target Builder', () => {
             };
 
             // Should throw an error
-            expect(() => _buildTestyTarget(testyAST, testyNodes, [])).toThrow(BadValidationExpressionError);
+            expect(() => buildTestyTarget(testyAST, testyNodes, [])).toThrow(BadValidationExpressionError);
 
             try {
-                _buildTestyTarget(testyAST, testyNodes, []);
+                buildTestyTarget(testyAST, testyNodes, []);
             } catch (error) {
                 expect((error as InternalError).code).toBe(ErrorCodes.BAD_VALIDATION_EXPRESSION_INTERNAL_ERROR);
             }
@@ -372,10 +373,10 @@ describe('L4: Testy Target Builder', () => {
             ];
 
             // Should throw an error
-            expect(() => _buildTestyTarget(testyAST, testyNodes, withNodes)).toThrow(BadValidationExpressionError);
+            expect(() => buildTestyTarget(testyAST, testyNodes, withNodes)).toThrow(BadValidationExpressionError);
 
             try {
-                _buildTestyTarget(testyAST, testyNodes, withNodes);
+                buildTestyTarget(testyAST, testyNodes, withNodes);
             } catch (error) {
                 expect((error as InternalError).code).toBe(ErrorCodes.BAD_VALIDATION_EXPRESSION_INTERNAL_ERROR);
             }
@@ -413,10 +414,10 @@ describe('L4: Testy Target Builder', () => {
             ];
 
             // Should throw an error
-            expect(() => _buildTestyTarget(testyAST, testyNodes, withNodes)).toThrow(ContextError);
+            expect(() => buildTestyTarget(testyAST, testyNodes, withNodes)).toThrow(ContextError);
 
             try {
-                _buildTestyTarget(testyAST, testyNodes, withNodes);
+                buildTestyTarget(testyAST, testyNodes, withNodes);
             } catch (error) {
                 expect((error as UserError).code).toBe(ErrorCodes.CONTEXT_USER_ERROR);
                 expect((error as UserError).message).toContain('min');
@@ -439,10 +440,10 @@ describe('L4: Testy Target Builder', () => {
             };
 
             // Should throw an error
-            expect(() => _buildTestyTarget(testyAST, testyNodes, [])).toThrow(NodeEvaluationError);
+            expect(() => buildTestyTarget(testyAST, testyNodes, [])).toThrow(NodeEvaluationError);
 
             try {
-                _buildTestyTarget(testyAST, testyNodes, []);
+                buildTestyTarget(testyAST, testyNodes, []);
             } catch (error) {
                 expect((error as InternalError).code).toBe(ErrorCodes.NODE_EVALUATION_INTERNAL_ERROR);
             }
@@ -495,10 +496,10 @@ describe('L4: Testy Target Builder', () => {
             ];
 
             // Should throw an error
-            expect(() => _buildTestyTarget(testyAST, testyNodes, withNodes)).toThrow(ContextError);
+            expect(() => buildTestyTarget(testyAST, testyNodes, withNodes)).toThrow(ContextError);
 
             try {
-                _buildTestyTarget(testyAST, testyNodes, withNodes);
+                buildTestyTarget(testyAST, testyNodes, withNodes);
             } catch (error) {
                 expect((error as UserError).code).toBe(ErrorCodes.CONTEXT_USER_ERROR);
                 expect((error as UserError).message).toContain('which is defined later in the chain');
@@ -522,7 +523,7 @@ describe('L4: Testy Target Builder', () => {
             console.error = vi.fn();
 
             // Should not throw but return placeholder
-            const result = _buildTestyTarget(testyAST, {} as ExprNodes, [], true);
+            const result = buildTestyTarget(testyAST, {} as ExprNodes, [], true);
 
             // Error should be reported
             expect(console.error).toHaveBeenCalled();
@@ -557,7 +558,7 @@ describe('L4: Testy Target Builder', () => {
             };
 
             // Should not throw but return placeholder when suppressErrors is true
-            const result = _buildTestyTarget(testyAST, testyNodes, [], true);
+            const result = buildTestyTarget(testyAST, testyNodes, [], true);
 
             // Error should be reported
             expect(console.error).toHaveBeenCalled();
@@ -604,7 +605,7 @@ describe('L4: Testy Target Builder', () => {
             ];
 
             // Should successfully build the expression
-            const result = _buildTestyTarget(testyAST, testyNodes, withNodes);
+            const result = buildTestyTarget(testyAST, testyNodes, withNodes);
 
             // Check that both with expressions are included
             expect(result.with).toHaveLength(2);
@@ -622,36 +623,20 @@ describe('L4: Testy Target Builder', () => {
                 3: { code: 'x > 5', parent: null, eval: () => true }
             };
 
-            // Extract the private function using a test utility
-            const findRootNode = (global as any).__extractPrivateFunction('findRootNode');
-
-            // Test if present
-            if (findRootNode) {
-                const rootNode = findRootNode(nodes);
-                expect(rootNode).toBe(nodes[3]);
-            } else {
-                // Skip if the function extraction isn't working
-                console.warn('Unable to extract findRootNode function for testing');
-            }
+            // Use the imported function directly
+            const rootNode = findRootNode(nodes);
+            expect(rootNode).toBe(nodes[3]);
         });
 
         it('should extract template variables correctly', () => {
-            // Extract the private function using a test utility
-            const extractTemplateVariables = (global as any).__extractPrivateFunction('extractTemplateVariables');
+            // Use the imported function directly
+            const template = 'Value #{value} must be greater than #{min} and less than #{max}';
+            const variables = extractTemplateVariables(template);
 
-            // Test if present
-            if (extractTemplateVariables) {
-                const template = 'Value #{value} must be greater than #{min} and less than #{max}';
-                const variables = extractTemplateVariables(template);
-
-                expect(variables).toContain('value');
-                expect(variables).toContain('min');
-                expect(variables).toContain('max');
-                expect(variables).toHaveLength(3);
-            } else {
-                // Skip if the function extraction isn't working
-                console.warn('Unable to extract extractTemplateVariables function for testing');
-            }
+            expect(variables).toContain('value');
+            expect(variables).toContain('min');
+            expect(variables).toContain('max');
+            expect(variables).toHaveLength(3);
         });
     });
 

@@ -7,7 +7,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { TestyAST } from '@cmdr-dev/testy-core';
-import { parseTestyDSL } from './dsl-parser.js';
+import { babelToTestyAST } from './index.js';
 import { findFirstCallExpression } from '@cmdr-dev/testy-test-utils';
 
 // Mock the basic testy DSL
@@ -181,7 +181,7 @@ describe('L2: Source Text to TestyAST Transformation', () => {
         }
 
         // Transform to TestyAST
-        const testyAST = parseTestyDSL(callExprPath);
+        const testyAST = babelToTestyAST(callExprPath);
         console.debug('TestyAST result:', testyAST);
 
         // Testy the call-chain structure
@@ -210,7 +210,7 @@ describe('L2: Source Text to TestyAST Transformation', () => {
         if (!callExprPath) return;
 
         // Transform to TestyAST
-        const testyAST = parseTestyDSL(callExprPath);
+        const testyAST = babelToTestyAST(callExprPath);
         console.debug('testyAST result:', testyAST);
 
         // Assert the complex AST structure
@@ -249,7 +249,7 @@ describe('L2: Source Text to TestyAST Transformation', () => {
         if (!callExprPath) return;
 
         // Transform to TestyAST
-        const testyAST = parseTestyDSL(callExprPath);
+        const testyAST = babelToTestyAST(callExprPath);
         console.debug('TestyAST result:', testyAST);
 
         // testy DSL structure

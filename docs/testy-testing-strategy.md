@@ -4,15 +4,38 @@ This document outlines the testing approach for the validation system, organized
 
 ## Test Organization
 
-Tests are organized to match the transformation pipeline, with dependencies tested in order:
+Tests are organized to match the transformation pipeline, with dependencies tested in order. Tests are co-located with their implementation files in the layered architecture:
+
+```
+packages/babel-plugin/
+├── src/
+│   ├── layer2/                # Layer 2: DSL Parsing
+│   │   ├── ast-finder.ts
+│   │   ├── babel-to-testy-ast.ts
+│   │   ├── dsl-cursor.ts
+│   │   ├── dsl-parser.test.ts # Phase 1: TestyAST parsing tests
+│   │   └── index.ts
+│   ├── layer3/                # Layer 3: Expression Generation
+│   │   ├── evaluator-factory.ts
+│   │   ├── expr-generator.ts
+│   │   ├── expr-generator.test.ts # Phase 2: Expression node generation tests
+│   │   └── index.ts
+│   └── layer4/                # Layer 4: Target Builder
+│       ├── error-handling.ts
+│       ├── index.ts
+│       ├── target-builder.ts
+│       ├── target-builder.test.ts # Phase 3: TestyTarget assembly tests
+│       └── target-validator.ts
+```
+
+Integration and runtime tests remain in the babel-plugin-test package:
 
 ```
 packages/babel-plugin-test/
 ├── src/
-│   ├── dsl-parser/        # Phase 1: TestyAST parsing tests
-│   ├── expr-generator/      # Phase 2: Expression node generation tests
-│   ├── testy-builder/      # Phase 3: TestyTarget assembly tests
-│   └── runtime/             # Phase 4: Runtime validation tests
+│   ├── integration.test.ts    # Integration tests
+│   ├── L5-runtime.test.ts     # Phase 4: Runtime validation tests
+│   └── runtime.test.ts        # Additional runtime tests
 ```
 
 ## 1. TestyDSL Parser Tests

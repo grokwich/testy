@@ -55,18 +55,33 @@ packages/core/
 
 ## Babel Plugin Package
 
-The babel plugin package handles transformation of testy DSL:
+The babel plugin package handles transformation of testy DSL, organized in a layered architecture with co-located tests:
 
 ```
 packages/babel-plugin/
 ├── src/
 │   ├── index.ts              # Plugin entry point
-│   ├── dsl-parser.ts         # DSL to TestyAST parsing
-│   ├── expr-generator.ts     # Expression node generation
-│   ├── target-builder.ts     # TestyTarget assembly
-│   └── utils/
-│       ├── dsl.ts           # DSL utilities
-│       └── evaluator.ts     # Evaluator generation
+│   ├── types.d.ts            # Type definitions
+│   ├── layer2/               # Layer 2: DSL Parsing
+│   │   ├── ast-finder.ts     # AST traversal utilities
+│   │   ├── babel-to-testy-ast.ts # TestyAST construction
+│   │   ├── dsl-cursor.ts     # DSL navigation
+│   │   ├── dsl-parser.test.ts # Tests for DSL parsing
+│   │   └── index.ts          # Layer exports
+│   ├── layer3/               # Layer 3: Expression Generation
+│   │   ├── evaluator-factory.ts # Evaluator creation
+│   │   ├── expr-generator.ts # Expression node generation
+│   │   ├── expr-generator.test.ts # Tests for expression generation
+│   │   └── index.ts          # Layer exports
+│   ├── layer4/               # Layer 4: Target Builder
+│   │   ├── error-handling.ts # Error management
+│   │   ├── target-builder.ts # TestyTarget assembly
+│   │   ├── target-builder.test.ts # Tests for target building
+│   │   ├── target-validator.ts # Validation utilities
+│   │   └── index.ts          # Layer exports
+│   └── utils/                # Shared utilities
+│       ├── babel-helpers.ts  # Babel-specific utilities
+│       └── index.ts          # Utils exports
 ```
 
 ### Key Components:

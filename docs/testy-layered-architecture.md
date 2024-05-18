@@ -50,17 +50,18 @@ flowchart TD
 **Output**: `TestyAST` object with expression details
 
 **Key Components**:
-- TestyDSL parser (`parseTestyDSL`)
+- TestyDSL parser (`babelToTestyAST`)
 - Babel AST traversal utilities
+- DSL cursor for navigation
 
 **Packages**:
-- `@cmdr-dev/testy-babel-plugin` (`dsl-parser.ts`)
+- `@cmdr-dev/testy-babel-plugin` (`layer2/` directory)
 
 **Documentation**:
 - [DSL Parsing Process](./testy-testy-dsl-parser.md)
 
 **Test Coverage**:
-- `L2-dsl-parser.test.ts`: DSL parsing
+- `layer2/dsl-parser.test.ts`: DSL parsing
 
 ### Layer 3: Expression Generation
 
@@ -77,13 +78,13 @@ A set of Expression Nodes are built for the testy() expression and each of the w
 - Evaluator function generation
 
 **Packages**:
-- `@cmdr-dev/testy-babel-plugin` (`expr-generator.ts`)
+- `@cmdr-dev/testy-babel-plugin` (`layer3/` directory)
 
 **Documentation**:
 - [Expression Node Generation](./testy-expression-node-generator.md)
 
 **Test Coverage**:
-- `L3-expr-gen.test.ts`: Expression generation
+- `layer3/expr-generator.test.ts`: Expression generation
 
 ### Layer 4: Testy Target Builder
 
@@ -93,18 +94,19 @@ A set of Expression Nodes are built for the testy() expression and each of the w
 **Output**: Complete `TestyTarget` with nodes, context, and metadata
 
 **Key Components**:
--  builder (`buildTestyTarget`)
+- Target builder (`buildTestyTarget`)
+- Target validator for structure validation
+- Error handling utilities
 - Source location tracking
-- Error type handling
 
 **Packages**:
-- `@cmdr-dev/testy-babel-plugin` (`target-builder.ts`)
+- `@cmdr-dev/testy-babel-plugin` (`layer4/` directory)
 
 **Documentation**:
 - [Validation Expression Building](./testy-testy-expression-builder.md)
 
 **Test Coverage**:
-- `L4-testy-build.test.ts`: Validation expression building
+- `layer4/target-builder.test.ts`: Validation expression building
 
 ### Layer 5: Runtime Validation
 
