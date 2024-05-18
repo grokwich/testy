@@ -453,6 +453,36 @@ Coverage requirements by transformation phase:
    - Error handling and formatting
    - Template substitution
 
+## Logging in Tests
+
+### Updated Approach (May 2025)
+
+The logging system has been redesigned with a cleaner separation of concerns:
+
+1. **Formatter/Writer Separation**: 
+   - `LogFormatter`: Responsible for structuring log messages
+   - `LogWriter`: Responsible for outputting logs to their destination
+
+2. **Test Verification**:
+   - Tests now use Vitest's built-in `vi.spyOn` functionality to verify logging behavior
+   - The `withLogSpies` utility function provides a clean API for capturing and verifying logs:
+
+```typescript
+it('should log errors appropriately', () => {
+  withLogSpies(spies => {
+    // Run code that should produce logs
+    someFunction();
+    
+    // Verify logs were produced
+    expect(spies.error).toHaveBeenCalledWith(
+      expect.stringContaining('Expected error message')
+    );
+  });
+});
+```
+
+This approach simplifies test setup while maintaining the ability to verify logging behavior across all components.
+
 ## Future Enhancements
 
 1. Property-Based Testing
