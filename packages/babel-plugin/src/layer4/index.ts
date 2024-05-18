@@ -2,7 +2,8 @@
  * Layer 4: Target Builder
  *
  * This layer is responsible for assembling TestyAST and expression
- * nodes into the final TestyTarget structure.
+ * nodes into the final TestyTarget structure, and generating the
+ * final TestyScript from the TestyTarget.
  */
 
 export {
@@ -22,6 +23,10 @@ export {
     createPlaceholderExpression,
     TestyBuilderError
 } from './error-handling.js';
+
+export {
+    generateTestyScript
+} from './testy-script-generator.js';
 
 // Re-export types that might be needed by other layers
 import { TestyTarget, TestyAST } from '@cmdr-dev/testy-core';
