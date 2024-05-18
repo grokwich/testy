@@ -35,7 +35,7 @@ export function generateTestyScript(
  * @param testyTarget Testy Target to transform
  * @returns Babel-AST (Javascript representation) of TestyTarget.
  */
-function targetToBabelAST(testyTarget: TestyTarget): t.ObjectExpression {
+export function targetToBabelAST(testyTarget: TestyTarget): t.ObjectExpression {
     const properties: t.ObjectProperty[] = [];
 
     // Testy Target

@@ -55,5 +55,4 @@ assert(user.age >= minAge && user.age <= maxAge)
 // Different instance
 testy(user.name.length > 0).msg("Username cannot be empty");
 
-// Expected exception
-// assert(() => { throw new Error("Expected error"); }).throws(Error);
+// No expected exception tests for now

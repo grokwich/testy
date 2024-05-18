@@ -25,7 +25,8 @@ export {
 } from './error-handling.js';
 
 export {
-    generateTestyScript
+    generateTestyScript,
+    targetToBabelAST
 } from './testy-script-generator.js';
 
 // Re-export types that might be needed by other layers

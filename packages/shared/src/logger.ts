@@ -13,58 +13,43 @@ export enum LogLevel {
 }
 
 /**
- * Function type for processing log entries.
+ * Formatter interface for formatting log messages
  */
-export type LogProcessor = (
-    level: LogLevel,
-    name: string,
-    message: string,
-    meta?: Record<string, any>
-) => void;
-
-/**
- * Global logger configuration interface.
- */
-export interface LoggerConfig {
-    defaultLevel: LogLevel;
-    defaultProcessor: LogProcessor;
+export interface LogFormatter {
+    format(level: LogLevel, name: string, message: string, meta?: Record<string, any>): string;
 }
 
 /**
- * Default logger processor that writes to the console.
+ * Default formatter implementation
  */
-export const defaultProcessor: LogProcessor = (level, name, message, meta) => {
-    // Convert LogLevel to corresponding console method
-    const consoleMethod = (console[level as keyof Console] as Function) || console.log;
-
-    if (meta) {
-        // const jsonString = JSON.stringify(meta, null, 4)
-        // const jsonFormatted = jsonString.replace(/\\n/g, '\n');
-        // consoleMethod(`[${level.toUpperCase()}] [${name}] ${message}...`, jsonFormatted);
-        consoleMethod(`[${level.toUpperCase()}] [${name}] ${message}...`);
-        console.dir(meta, {depth: null})
-    } else {
-        consoleMethod(`[${level.toUpperCase()}] [${name}] ${message}`);
+export const defaultFormatter: LogFormatter = {
+    format(level: LogLevel, name: string, message: string, meta?: Record<string, any>): string {
+        return `[${level.toUpperCase()}] [${name}] ${message}`;
     }
 };
 
 /**
- * Global logger configuration.
+ * Writer interface for outputting log messages
  */
-let loggerConfig: LoggerConfig = {
-    defaultLevel: LogLevel.DEBUG,
-    defaultProcessor: defaultProcessor
-};
+export interface LogWriter {
+    write(formatted: string, level: LogLevel, meta?: Record<string, any>): void;
+}
 
 /**
- * Set the global logger configuration.
+ * Console writer implementation
  */
-export function setLoggerConfig(config: Partial<LoggerConfig>): void {
-    loggerConfig = {
-        ...loggerConfig,
-        ...config
-    };
-}
+export const consoleWriter: LogWriter = {
+    write(formatted: string, level: LogLevel, meta?: Record<string, any>): void {
+        const consoleMethod = (console[level as keyof Console] as Function) || console.log;
+
+        if (meta) {
+            consoleMethod(formatted);
+            console.dir(meta, { depth: null });
+        } else {
+            consoleMethod(formatted);
+        }
+    }
+};
 
 /**
  * Logger class for handling log entries.
@@ -72,8 +57,9 @@ export function setLoggerConfig(config: Partial<LoggerConfig>): void {
 export class Logger {
     constructor(
         private name: string,
-        private level: LogLevel = loggerConfig.defaultLevel,
-        private processor: LogProcessor = loggerConfig.defaultProcessor
+        private level: LogLevel = LogLevel.DEBUG,
+        private formatter: LogFormatter = defaultFormatter,
+        private writer: LogWriter = consoleWriter
     ) {}
 
     /**
@@ -110,7 +96,8 @@ export class Logger {
     private log(level: LogLevel, message: string, meta?: Record<string, any>): void {
         // Skip if level is below configured level
         if (this.shouldLog(level)) {
-            this.processor(level, this.name, message, meta);
+            const formatted = this.formatter.format(level, this.name, message, meta);
+            this.writer.write(formatted, level, meta);
         }
     }
 
@@ -129,7 +116,8 @@ export class Logger {
 export function getLogger(
     name: string,
     level?: LogLevel,
-    processor?: LogProcessor
+    formatter?: LogFormatter,
+    writer?: LogWriter
 ): Logger {
-    return new Logger(name, level, processor);
+    return new Logger(name, level, formatter, writer);
 }

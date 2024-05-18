@@ -37,7 +37,7 @@ describe('Testy Babel Plugin Integration', () => {
         expect(transformedCode).not.toContain('.throws(');
 
         // Confirm structure of transformed code
-        expect(transformedCode).toContain('validation:');
+        expect(transformedCode).toContain('testy:');
         expect(transformedCode).toContain('with:');
 
         // Check for imports

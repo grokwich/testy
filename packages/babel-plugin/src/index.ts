@@ -4,12 +4,11 @@
 
 import { declare } from '@babel/helper-plugin-utils';
 import * as t from '@babel/types';
-import { TestyTarget } from '@cmdr-dev/testy-core';
 import { getLogger } from '@cmdr-dev/testy-shared';
 
 // Import from our layered architecture
 import { babelToTestyAST } from './layer2/index.js';
-import { compileTestyAST, generateTestyScript } from './layer4/index.js';
+import { compileTestyAST, generateTestyScript, targetToBabelAST } from './layer4/index.js';
 
 // Module logger
 const logger = getLogger('babel-plugin:transform');
