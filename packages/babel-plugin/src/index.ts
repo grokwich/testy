@@ -4,10 +4,13 @@
 
 import { declare } from '@babel/helper-plugin-utils';
 import * as t from '@babel/types';
-import { parseTestyDSL } from './dsl-parser.js';
-import { _buildTestyTarget } from './target-builder.js';
 import { getLogger } from '@cmdr-dev/testy-shared';
-import { buildExpressionNodes } from './expr-generator.js';
+import { TestyTarget } from '@cmdr-dev/testy-core';
+
+// Import from our layered architecture
+import { babelToTestyAST, TestyDSLCursor } from './layer2/index.js';
+import { buildExpressionNodes } from './layer3/index.js';
+import { compileTestyAST } from './layer4/index.js';
 
 // Module logger
 const logger = getLogger('babel-plugin:transform');
@@ -100,27 +103,17 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                         return;
                     }
 
-                    // Parse the testy DSL
-                    const testyAST = parseTestyDSL(path);
+                    // Parse the testy DSL using Layer 2
+                    const testyAST = babelToTestyAST(path);
 
                     // Skip if not a testy DSL
                     if (!testyAST) {
                         return;
                     }
 
-                    const { nodes: testyExprNodes } = buildExpressionNodes(testyAST.validation.expression)
-
-                    // Generate the with expression nodes
-                    const withExprNodes = testyAST.with.map(w => {
-                        const { nodes } = buildExpressionNodes(w.expression);
-                        return nodes;
-                    });
-
-                    // Generate the testy target
-                    const testyTarget = _buildTestyTarget(
+                    // Generate the testy target using Layer 4
+                    const testyTarget = compileTestyAST(
                         testyAST,
-                        testyExprNodes,
-                        withExprNodes,
                         true // suppress errors in production
                     );
 
@@ -150,7 +143,7 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
  * @returns Babel-AST node for the complete Javascript representation.
  */
 function generateTestyScript(
-    testyTarget: any,
+    testyTarget: TestyTarget,
     testyTestyId: t.Identifier | null
 ): t.CallExpression {
     // Create a object expression representing the testy expression
@@ -169,7 +162,7 @@ function generateTestyScript(
  * @param testyTarget Testy Target to transform
  * @returns Babel-AST (Javascript representation) of TestyTarget.
  */
-function targetToBabelAST(testyTarget: any): t.ObjectExpression {
+function targetToBabelAST(testyTarget: TestyTarget): t.ObjectExpression {
     const properties: t.ObjectProperty[] = [];
 
     // Testy Target

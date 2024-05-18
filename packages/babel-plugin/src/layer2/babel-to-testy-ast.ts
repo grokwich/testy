@@ -1,0 +1,212 @@
+/**
+ * Babel to TestyAST Transformer.
+ *
+ * This module is responsible for transforming a Babel AST node representing a testy() call
+ * into a TestyAST structure.
+ */
+
+import * as t from '@babel/types';
+import { NodePath } from '@babel/traverse';
+import { getLogger } from '@cmdr-dev/testy-shared';
+import { TestyAST } from '@cmdr-dev/testy-core';
+
+// Module logger
+const logger = getLogger('babel-plugin:babel-to-testy-ast');
+
+/**
+ * Transform a Babel AST node representing a testy() call into a TestyAST structure.
+ *
+ * @param path The NodePath of the testy() call
+ * @returns The TestyAST structure or null if not a valid testy() call
+ */
+export function babelToTestyAST(path: NodePath<t.CallExpression>): TestyAST | null {
+    try {
+        // Validate that this is a testy() call
+        if (!path.isCallExpression()) {
+            logger.debug('Not a call expression');
+            return null;
+        }
+
+        // Get the testy(<expression_nodes>)
+        const args = path.get('arguments');
+        if (!args.length) {
+            throw new Error('Missing validation expression');
+        }
+
+        const testyTarget = args[0];
+
+        if (!testyTarget) {
+            throw new Error('Missing validation expression');
+        }
+
+        // Create basic TestyAST instance with the testy expression
+        const testyAST: TestyAST = {
+            validation: {
+                expression: testyTarget.toString(),
+                loc: getLocation(testyTarget)
+            },
+            with: []
+        };
+
+        // Find and process all DSL methods in the chain
+        processChainMethods(path, testyAST);
+
+        // Debug logging
+        logger.debug('TestyAST Result:', { testyAST });
+
+        return testyAST;
+    } catch (err: unknown) {
+        const error = err instanceof Error ? err : new Error(String(err));
+        logger.error(`Error transforming to TestyAST: ${error.message}`);
+        return null;
+    }
+}
+
+/**
+ * Process all method calls in the testy() chain.
+ *
+ * @param rootPath The root path of the testy() call
+ * @param testyAST The TestyAST to update with chain method information
+ */
+function processChainMethods(rootPath: NodePath, testyAST: TestyAST): void {
+    traverseCallChain(rootPath, (node: NodePath) => {
+        if (isDslMethod(node)) {
+            processChainMethod(node, testyAST);
+        }
+    });
+}
+
+/**
+ * Traverse up a call-chain from the testy() call, looking at each call expression
+ * in the call-chain. This handles the structure testy().method1().method2()
+ *
+ * @param startPath Starting path (usually the testy call)
+ * @param visitor Function to call on each chain node
+ */
+function traverseCallChain(startPath: NodePath, visitor: (path: NodePath) => void): void {
+    let currentPath: NodePath | null = startPath.parentPath;
+
+    // Start traversing parent paths looking for chain methods
+    while (currentPath) {
+        if (isDslMethod(currentPath)) {
+            visitor(currentPath);
+            currentPath = currentPath.parentPath;
+        } else {
+            // If it's not a chain method, check if it's part of a chained expression
+            if (currentPath.isExpressionStatement()) {
+                // End of the call.chain (the whole testy().method1().method2() expression)
+                break;
+            } else {
+                // Continue traversing up if it might be part of a larger expression
+                currentPath = currentPath.parentPath;
+            }
+        }
+    }
+}
+
+/**
+ * Check if a path is a testy DSL method (.msg(), .with(), .throws()).
+ *
+ * @param path Path to check
+ * @returns Whether it's a DSL method
+ */
+function isDslMethod(path: NodePath): boolean {
+    if (!path.isCallExpression()) {
+        return false;
+    }
+
+    const callee = path.get('callee');
+
+    if (!callee.isMemberExpression()) {
+        return false;
+    }
+
+    const property = callee.get('property');
+
+    if (!property.isIdentifier()) {
+        return false;
+    }
+
+    // Check for known chain methods
+    const methodName = property.node.name;
+    return ['msg', 'with', 'throws'].includes(methodName);
+}
+
+/**
+ * Process a chain method call and update the TestyAST.
+ *
+ * @param path Method call path
+ * @param testyAST TestyAST to update
+ */
+function processChainMethod(path: NodePath, testyAST: TestyAST): void {
+    if (!path.isCallExpression()) {
+        return;
+    }
+
+    const callee = path.get('callee');
+
+    if (!callee.isMemberExpression()) {
+        return;
+    }
+
+    const property = callee.get('property');
+
+    if (!property.isIdentifier()) {
+        return;
+    }
+
+    const methodName = property.node.name;
+    const args = path.get('arguments');
+
+    switch (methodName) {
+        case 'msg':
+            if (args.length < 1 || !t.isStringLiteral(args[0].node)) {
+                throw new Error('msg() requires a string literal argument');
+            }
+
+            testyAST.msg = {
+                template: args[0].node.value,
+                loc: getLocation(args[0])
+            };
+            break;
+
+        case 'with':
+            if (args.length < 2 || !t.isStringLiteral(args[0].node)) {
+                throw new Error('with() requires a string name and value');
+            }
+
+            testyAST.with.push({
+                name: args[0].node.value,
+                expression: args[1].toString(),
+                loc: getLocation(args[1])
+            });
+            break;
+
+        case 'throws':
+            if (args.length < 1) {
+                throw new Error('throws() requires an error type argument');
+            }
+
+            testyAST.throws = {
+                errorType: args[0].toString(),
+                loc: getLocation(args[0])
+            };
+            break;
+    }
+}
+
+/**
+ * Get source location from a node path.
+ *
+ * @param path Node path
+ * @returns [line, column] tuple
+ */
+function getLocation(path: NodePath): [number, number] {
+    const loc = path.node.loc;
+
+    if (!loc || !loc.start) {
+        return [0, 0];
+    }
+
+    return [loc.start.line, loc.start.column];
+}
