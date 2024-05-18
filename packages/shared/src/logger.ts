@@ -38,7 +38,11 @@ export const defaultProcessor: LogProcessor = (level, name, message, meta) => {
     const consoleMethod = (console[level as keyof Console] as Function) || console.log;
 
     if (meta) {
-        consoleMethod(`[${level.toUpperCase()}] [${name}] ${message}`, meta);
+        // const jsonString = JSON.stringify(meta, null, 4)
+        // const jsonFormatted = jsonString.replace(/\\n/g, '\n');
+        // consoleMethod(`[${level.toUpperCase()}] [${name}] ${message}...`, jsonFormatted);
+        consoleMethod(`[${level.toUpperCase()}] [${name}] ${message}...`);
+        console.dir(meta, {depth: null})
     } else {
         consoleMethod(`[${level.toUpperCase()}] [${name}] ${message}`);
     }

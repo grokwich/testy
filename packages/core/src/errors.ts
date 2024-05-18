@@ -66,25 +66,42 @@ export class TestyError extends Error {
  */
 export class ValidationError extends TestyError {
     /**
-     * TestyTarget that failed Validation.
+     * TestyTarget that failed validation
      */
-    failedTarget: any; // Using any to avoid circular dependency with TestyTarget
+    readonly failedTarget: any; // Using any to avoid circular dependency with TestyTarget
 
     /**
-     * DSL with(<name>,<predicate>) expressions are named.
-     * The `context` is a Record of all the with() variables that are added to Validation 'environment'.
+     * Validation context at the time of failure (with entries)
      */
-    context: Record<string, any>;
+    readonly context: Record<string, any>;
 
     /**
-     * Constructor.
-     * @param options  Optional Additional error details
+     * Constructor for ValidationError
+     *
+     * @param message Error message explaining the validation failure
+     * @param failedTarget The TestyTarget that failed validation
+     * @param context The execution context at the time of validation failure
+     * @param options Additional options (cause, extra details)
      */
-    constructor(message: string, failedTarget: any, context: Record<string, any>, options: TestyErrorOptions = {}) {
-        super(message, ErrorCodes.VALIDATION_ERROR, options);
+    constructor(
+        message: string,
+        failedTarget: any,
+        context: Record<string, any>,
+        options: TestyErrorOptions = {}
+    ) {
+        // Merge context into details to make it accessible via standard error properties
+        const mergedOptions: TestyErrorOptions = {
+            ...options,
+            details: {
+                ...options.details,
+                context
+            }
+        };
+
+        super(message, ErrorCodes.VALIDATION_ERROR, mergedOptions);
         this.name = 'ValidationError';
         this.failedTarget = failedTarget;
-        this.context = context
+        this.context = {...context};
     }
 }
 

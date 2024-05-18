@@ -46,7 +46,7 @@ export function __testy_validate(testyTarget: TestyTarget, context: Record<strin
             throw new ValidationError(
                 formatErrorMessage(testyTarget, withContext),
                 testyTarget,
-                context);
+                withContext);
         };
         return true;
 

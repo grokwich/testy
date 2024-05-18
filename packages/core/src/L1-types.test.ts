@@ -260,11 +260,7 @@ describe('L1: Core Types and Structures', () => {
             const error = new ValidationError(
                 'Test validation failed',
                 testyTarget,
-                {
-                    details: {
-                        context: { x: 3 }
-                    }
-                }
+                { x: 3 }
             );
 
             expect(error).toBeInstanceOf(Error);
@@ -293,6 +289,7 @@ describe('L1: Core Types and Structures', () => {
             const error = new ValidationError(
                 'Test failed',
                 testyTarget,
+                {}, // Empty context
                 {
                     cause: originalError
                 }

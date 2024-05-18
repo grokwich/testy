@@ -9,7 +9,7 @@ import { TestyTarget } from '@cmdr-dev/testy-core';
 import { describe, expect, it } from 'vitest';
 import { parseTestyDSL } from '../../babel-plugin/src/dsl-parser.js';
 import { buildExpressionNodes } from '../../babel-plugin/src/expr-generator.js';
-import { buildTestyTarget } from '../../babel-plugin/src/target-builder.js';
+import { _buildTestyTarget } from '../../babel-plugin/src/target-builder.js';
 import { getLogger } from '../../shared/src/index.js';
 
 // Module logger
@@ -130,7 +130,7 @@ function processCode(code: string): TestyTarget | null {
         });
 
         // Generate testy expression with all nodes
-        return buildTestyTarget(testyAST, testyNodes, withNodes, true);
+        return _buildTestyTarget(testyAST, testyNodes, withNodes, true);
     } catch (error) {
         logger.error('Error processing code:', { error });
         return null;

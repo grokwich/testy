@@ -7,21 +7,20 @@
  * 3. Handle error cases properly
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { TestyAST } from './dsl-parser.js';
-import { buildTestyTarget, TestyTarget } from './target-builder.js';
 import {
-    UserError,
-    InternalError,
-    DslSyntaxError,
-    ContextError,
     BadValidationExpressionError,
-    TransformationError,
-    NodeEvaluationError,
+    ContextError,
+    DslSyntaxError,
     ErrorCodes,
-    TestyError
+    InternalError,
+    NodeEvaluationError,
+    TestyAST,
+    TransformationError,
+    UserError
 } from '@cmdr-dev/testy-core';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExprNodes } from './expr-generator.js';
+import { _buildTestyTarget, compileTestyAST } from './target-builder.js';
 
 describe('L4: Testy Target Builder', () => {
     // Mocks for console methods
@@ -53,7 +52,7 @@ describe('L4: Testy Target Builder', () => {
             };
 
             // Generate the testy expression
-            const testyTarget = buildTestyTarget(testyAST, testyNodes, []);
+            const testyTarget = _buildTestyTarget(testyAST, testyNodes, []);
 
             // Check structure
             expect(testyTarget).toBeDefined();
@@ -85,7 +84,7 @@ describe('L4: Testy Target Builder', () => {
             };
 
             // Generate the testy expression
-            const testyTarget = buildTestyTarget(testyAST, testyNodes, []);
+            const testyTarget = _buildTestyTarget(testyAST, testyNodes, []);
 
             // Check structure
             expect(testyTarget).toBeDefined();
@@ -129,7 +128,7 @@ describe('L4: Testy Target Builder', () => {
             ];
 
             // Generate the testy expression
-            const testyTarget = buildTestyTarget(testyAST, testyNodes, withNodes);
+            const testyTarget = _buildTestyTarget(testyAST, testyNodes, withNodes);
 
             // Check structure
             expect(testyTarget).toBeDefined();
@@ -164,7 +163,7 @@ describe('L4: Testy Target Builder', () => {
             };
 
             // Generate the testy expression
-            const testyTarget = buildTestyTarget(testyAST, testyNodes, []);
+            const testyTarget = _buildTestyTarget(testyAST, testyNodes, []);
 
             // Check structure
             expect(testyTarget).toBeDefined();
@@ -213,7 +212,7 @@ describe('L4: Testy Target Builder', () => {
             ];
 
             // Generate the testy expression
-            const testyTarget = buildTestyTarget(testyAST, testyNodes, withNodes);
+            const testyTarget = _buildTestyTarget(testyAST, testyNodes, withNodes);
 
             // Check structure
             expect(testyTarget).toBeDefined();
@@ -244,10 +243,10 @@ describe('L4: Testy Target Builder', () => {
             };
 
             // Should throw an error
-            expect(() => buildTestyTarget(testyAST, testyNodes, [])).toThrow(DslSyntaxError);
+            expect(() => _buildTestyTarget(testyAST, testyNodes, [])).toThrow(DslSyntaxError);
 
             try {
-                buildTestyTarget(testyAST, testyNodes, []);
+                _buildTestyTarget(testyAST, testyNodes, []);
             } catch (error) {
                 expect((error as UserError).code).toBe(ErrorCodes.DSL_SYNTAX_USER_ERROR);
             }
@@ -267,10 +266,10 @@ describe('L4: Testy Target Builder', () => {
             const testyNodes = {} as ExprNodes;
 
             // Should throw an error
-            expect(() => buildTestyTarget(testyAST, testyNodes, [])).toThrow(TransformationError);
+            expect(() => _buildTestyTarget(testyAST, testyNodes, [])).toThrow(TransformationError);
 
             try {
-                buildTestyTarget(testyAST, testyNodes, []);
+                _buildTestyTarget(testyAST, testyNodes, []);
             } catch (error) {
                 expect((error as InternalError).code).toBe(ErrorCodes.TRANSFORMATION_INTERNAL_ERROR);
             }
@@ -308,10 +307,10 @@ describe('L4: Testy Target Builder', () => {
             ];
 
             // Should throw an error
-            expect(() => buildTestyTarget(testyAST, testyNodes, withNodes)).toThrow(TransformationError);
+            expect(() => _buildTestyTarget(testyAST, testyNodes, withNodes)).toThrow(TransformationError);
 
             try {
-                buildTestyTarget(testyAST, testyNodes, withNodes);
+                _buildTestyTarget(testyAST, testyNodes, withNodes);
             } catch (error) {
                 expect((error as InternalError).code).toBe(ErrorCodes.TRANSFORMATION_INTERNAL_ERROR);
             }
@@ -337,10 +336,10 @@ describe('L4: Testy Target Builder', () => {
             };
 
             // Should throw an error
-            expect(() => buildTestyTarget(testyAST, testyNodes, [])).toThrow(BadValidationExpressionError);
+            expect(() => _buildTestyTarget(testyAST, testyNodes, [])).toThrow(BadValidationExpressionError);
 
             try {
-                buildTestyTarget(testyAST, testyNodes, []);
+                _buildTestyTarget(testyAST, testyNodes, []);
             } catch (error) {
                 expect((error as InternalError).code).toBe(ErrorCodes.BAD_VALIDATION_EXPRESSION_INTERNAL_ERROR);
             }
@@ -373,10 +372,10 @@ describe('L4: Testy Target Builder', () => {
             ];
 
             // Should throw an error
-            expect(() => buildTestyTarget(testyAST, testyNodes, withNodes)).toThrow(BadValidationExpressionError);
+            expect(() => _buildTestyTarget(testyAST, testyNodes, withNodes)).toThrow(BadValidationExpressionError);
 
             try {
-                buildTestyTarget(testyAST, testyNodes, withNodes);
+                _buildTestyTarget(testyAST, testyNodes, withNodes);
             } catch (error) {
                 expect((error as InternalError).code).toBe(ErrorCodes.BAD_VALIDATION_EXPRESSION_INTERNAL_ERROR);
             }
@@ -414,10 +413,10 @@ describe('L4: Testy Target Builder', () => {
             ];
 
             // Should throw an error
-            expect(() => buildTestyTarget(testyAST, testyNodes, withNodes)).toThrow(ContextError);
+            expect(() => _buildTestyTarget(testyAST, testyNodes, withNodes)).toThrow(ContextError);
 
             try {
-                buildTestyTarget(testyAST, testyNodes, withNodes);
+                _buildTestyTarget(testyAST, testyNodes, withNodes);
             } catch (error) {
                 expect((error as UserError).code).toBe(ErrorCodes.CONTEXT_USER_ERROR);
                 expect((error as UserError).message).toContain('min');
@@ -440,10 +439,10 @@ describe('L4: Testy Target Builder', () => {
             };
 
             // Should throw an error
-            expect(() => buildTestyTarget(testyAST, testyNodes, [])).toThrow(NodeEvaluationError);
+            expect(() => _buildTestyTarget(testyAST, testyNodes, [])).toThrow(NodeEvaluationError);
 
             try {
-                buildTestyTarget(testyAST, testyNodes, []);
+                _buildTestyTarget(testyAST, testyNodes, []);
             } catch (error) {
                 expect((error as InternalError).code).toBe(ErrorCodes.NODE_EVALUATION_INTERNAL_ERROR);
             }
@@ -496,10 +495,10 @@ describe('L4: Testy Target Builder', () => {
             ];
 
             // Should throw an error
-            expect(() => buildTestyTarget(testyAST, testyNodes, withNodes)).toThrow(ContextError);
+            expect(() => _buildTestyTarget(testyAST, testyNodes, withNodes)).toThrow(ContextError);
 
             try {
-                buildTestyTarget(testyAST, testyNodes, withNodes);
+                _buildTestyTarget(testyAST, testyNodes, withNodes);
             } catch (error) {
                 expect((error as UserError).code).toBe(ErrorCodes.CONTEXT_USER_ERROR);
                 expect((error as UserError).message).toContain('which is defined later in the chain');
@@ -523,7 +522,7 @@ describe('L4: Testy Target Builder', () => {
             console.error = vi.fn();
 
             // Should not throw but return placeholder
-            const result = buildTestyTarget(testyAST, {} as ExprNodes, [], true);
+            const result = _buildTestyTarget(testyAST, {} as ExprNodes, [], true);
 
             // Error should be reported
             expect(console.error).toHaveBeenCalled();
@@ -558,7 +557,7 @@ describe('L4: Testy Target Builder', () => {
             };
 
             // Should not throw but return placeholder when suppressErrors is true
-            const result = buildTestyTarget(testyAST, testyNodes, [], true);
+            const result = _buildTestyTarget(testyAST, testyNodes, [], true);
 
             // Error should be reported
             expect(console.error).toHaveBeenCalled();
@@ -605,7 +604,7 @@ describe('L4: Testy Target Builder', () => {
             ];
 
             // Should successfully build the expression
-            const result = buildTestyTarget(testyAST, testyNodes, withNodes);
+            const result = _buildTestyTarget(testyAST, testyNodes, withNodes);
 
             // Check that both with expressions are included
             expect(result.with).toHaveLength(2);
@@ -653,6 +652,118 @@ describe('L4: Testy Target Builder', () => {
                 // Skip if the function extraction isn't working
                 console.warn('Unable to extract extractTemplateVariables function for testing');
             }
+        });
+    });
+
+    describe('CompileTestyAST', () => {
+        it('should compile TestyAST directly to TestyTarget', () => {
+            // Create source TestyAST
+            const testyAST: TestyAST = {
+                validation: {
+                    expression: 'x > 5',
+                    loc: [1, 1]
+                },
+                msg: {
+                    template: 'Value must be greater than 5',
+                    loc: [2, 1]
+                },
+                with: []
+            };
+
+            // Compile directly to TestyTarget
+            const testyTarget = compileTestyAST(testyAST);
+
+            // Check structure
+            expect(testyTarget).toBeDefined();
+            expect(testyTarget.validation.code).toBe('x > 5');
+            expect(testyTarget.validation.loc).toEqual([1, 1]);
+            expect(testyTarget.msg?.template).toBe('Value must be greater than 5');
+            expect(testyTarget.with).toHaveLength(0);
+
+            // Verify nodes were generated
+            expect(Object.keys(testyTarget.validation.nodes).length).toBeGreaterThan(0);
+
+            // Verify root node exists
+            const rootNode = Object.values(testyTarget.validation.nodes)
+                .find(node => node.parent === null);
+            expect(rootNode).toBeDefined();
+        });
+
+        it('should compile TestyAST with with expressions', () => {
+            // Create source TestyAST with with expressions
+            const testyAST: TestyAST = {
+                validation: {
+                    expression: 'value > min',
+                    loc: [1, 1]
+                },
+                msg: {
+                    template: 'Value #{value} must be greater than #{min}',
+                    loc: [2, 1]
+                },
+                with: [
+                    {
+                        name: 'value',
+                        expression: 'x',
+                        loc: [3, 1]
+                    },
+                    {
+                        name: 'min',
+                        expression: '5',
+                        loc: [4, 1]
+                    }
+                ]
+            };
+
+            // Compile directly to TestyTarget
+            const testyTarget = compileTestyAST(testyAST);
+
+            // Check structure
+            expect(testyTarget).toBeDefined();
+            expect(testyTarget.validation.code).toBe('value > min');
+            expect(testyTarget.with).toHaveLength(2);
+            expect(testyTarget.with[0].name).toBe('value');
+            expect(testyTarget.with[0].code).toBe('x');
+            expect(testyTarget.with[1].name).toBe('min');
+            expect(testyTarget.with[1].code).toBe('5');
+
+            // Verify nodes were generated for with expressions
+            expect(Object.keys(testyTarget.with[0].nodes).length).toBeGreaterThan(0);
+            expect(Object.keys(testyTarget.with[1].nodes).length).toBeGreaterThan(0);
+        });
+
+        it('should handle errors and return placeholder when suppressErrors is true', () => {
+            // Create invalid TestyAST (missing expression)
+            const testyAST = {
+                validation: {
+                    // Missing expression
+                    expression: '', // Will be treated as missing in the implementation
+                    loc: [1, 1]
+                },
+                with: []
+            } as TestyAST;
+
+            // Should not throw when suppressErrors is true
+            const testyTarget = compileTestyAST(testyAST, true);
+
+            // Should return a placeholder
+            expect(testyTarget).toBeDefined();
+            expect(testyTarget.validation.code).toBe('true');
+            expect(typeof testyTarget.validation.nodes[0].eval).toBe('function');
+        });
+
+        it('should throw errors when suppressErrors is false', () => {
+            // Create invalid TestyAST (missing expression)
+            const testyAST = {
+                validation: {
+                    // Missing expression
+                    expression: '', // Will be treated as missing in the implementation
+                    loc: [1, 1]
+                },
+                with: []
+            } as TestyAST;
+
+            // Should throw when suppressErrors is false
+            expect(() => compileTestyAST(testyAST, false)).toThrow();
         });
     });
 });

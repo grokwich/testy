@@ -5,31 +5,11 @@
 import * as t from '@babel/types';
 import { NodePath } from '@babel/traverse';
 import { getLogger, LogLevel } from '@cmdr-dev/testy-shared';
+import { TestyAST } from '@cmdr-dev/testy-core';
 
 // Module logger
 const logger = getLogger('babel-plugin:dsl-parser');
 
-// Define TestyAST type locally to avoid module resolution issues
-export interface TestyAST {
-    validation: {
-        expression: string;
-        loc: [number, number];
-    };
-    msg?: {
-        template: string;
-        loc: [number, number];
-    };
-    with: Array<{
-        name: string;
-        expression: string;
-        loc: [number, number];
-    }>;
-    throws?: {
-        errorType: any;
-        loc?: [number, number];
-    };
-    enabled?: boolean;
-}
 
 /**
  * Parse a testy() DSL call-chain into a TestyAST structure.
@@ -54,7 +34,7 @@ export function parseTestyDSL(path: NodePath): TestyAST | null {
         }
 
         // Debug logging
-        logger.debug('Extracted verifyChain', { testyAST });
+        logger.debug('TestyAST Result:', { testyAST });
 
         // Validate AST structure
         validateTestyAST(testyAST);

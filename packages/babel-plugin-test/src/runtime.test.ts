@@ -10,7 +10,7 @@
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import { TestyTarget, ValidationError, __testy_validate } from '@cmdr-dev/testy-core';
-import { buildTestyTarget } from '../../babel-plugin/src/target-builder.js';
+import { _buildTestyTarget } from '../../babel-plugin/src/target-builder.js';
 import { buildExpressionNodes } from '../../babel-plugin/src/expr-generator.js';
 import { parseTestyDSL } from '../../babel-plugin/src/dsl-parser.js';
 import { getTestLogger } from '../../test-utils/src/index.js';
@@ -119,7 +119,7 @@ function processCode(code: string): TestyTarget | null {
         });
 
         // Generate testy expression with all nodes
-        return buildTestyTarget(testyAST, testyNodes, withNodes, true);
+        return _buildTestyTarget(testyAST, testyNodes, withNodes, true);
     } catch (error) {
         testLogger.error('Error processing code:', { error });
         return null;

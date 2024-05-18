@@ -5,7 +5,7 @@
 import { declare } from '@babel/helper-plugin-utils';
 import * as t from '@babel/types';
 import { parseTestyDSL } from './dsl-parser.js';
-import { buildTestyTarget } from './target-builder.js';
+import { _buildTestyTarget } from './target-builder.js';
 import { getLogger } from '@cmdr-dev/testy-shared';
 import { buildExpressionNodes } from './expr-generator.js';
 
@@ -117,7 +117,7 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                     });
 
                     // Generate the testy target
-                    const testyTarget = buildTestyTarget(
+                    const testyTarget = _buildTestyTarget(
                         testyAST,
                         testyExprNodes,
                         withExprNodes,

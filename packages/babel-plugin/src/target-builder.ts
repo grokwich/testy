@@ -15,11 +15,15 @@ import {
     NodeEvaluationError,
     BadValidationExpressionError,
     UnexpectedError,
-    TestyError
+    TestyError,
+    TestyAST
 } from '@cmdr-dev/testy-core';
 import { getLogger } from '@cmdr-dev/testy-shared';
-import { TestyAST } from './dsl-parser.js';
-import { ExprNode, ExprNodes } from './expr-generator.js';
+import { ExprNode, ExprNodes, buildExpressionNodes } from './expr-generator.js';
+import { parse } from '@babel/parser';
+import traverse from '@babel/traverse';
+import * as t from '@babel/types';
+import { parseTestyDSL } from './dsl-parser.js';
 
 // Module logger
 const logger = getLogger('babel-plugin:testy-builder');
@@ -38,9 +42,264 @@ class TestyBuilderError extends TransformationError {
     }
 }
 
+/**
+ * Compiles JavaScript code containing a Testy DSL expression directly into a TestyTarget.
+ *
+ * This function handles the complete process from source code to TestyTarget:
+ * 1. Parses the JavaScript code into a Babel AST
+ * 2. Extracts the TestyAST structure
+ * 3. Builds Expression Nodes for all expressions
+ * 4. Assembles the final TestyTarget
+ *
+ * @param code JavaScript code string containing a Testy DSL expression
+ * @param suppressErrors Whether to suppress errors and return a placeholder (default: false)
+ * @returns The compiled TestyTarget
+ */
+export function compileJavascript(
+    code: string,
+    suppressErrors: boolean = false
+): TestyTarget {
+    try {
+        logger.debug('Compiling JavaScript to TestyTarget');
+
+        // Parse the JavaScript code into a Babel AST
+        const parsedAST = parse(code, {
+            sourceType: 'module',
+            plugins: ['typescript']
+        });
+
+        // Extract the TestyAST structure directly from the AST
+        const testyAST = extractTestyAST(parsedAST);
+
+        if (!testyAST) {
+            throw new Error('Failed to extract TestyAST from code');
+        }
+
+        // Use our existing compileTestyAST function
+        return compileTestyAST(testyAST, suppressErrors);
+    } catch (err) {
+        if (suppressErrors) {
+            logger.error('Error compiling JavaScript:', { error: err });
+            return createPlaceholderExpression();
+        }
+
+        // Rethrow with more context
+        if (err instanceof TestyError) {
+            throw err;
+        }
+
+        const error = err instanceof Error ? err : new Error(String(err));
+        throw new TransformationError(
+            `Failed to compile JavaScript: ${error.message}`,
+            {
+                cause: error,
+                details: { code }
+            }
+        );
+    }
+}
 
 /**
- * Generate a TestyTarget from a TestyAST and expression nodes.
+ * Extract a TestyAST structure from a Babel AST.
+ * This function directly extracts the TestyAST structure from the AST
+ * without relying on the NodePath API.
+ *
+ * @param ast Babel AST
+ * @returns TestyAST structure or null if not a valid DSL expression
+ */
+function extractTestyAST(ast: t.File): TestyAST | null {
+    // Find the testy() call
+    let testyCallNode: t.CallExpression | null = null;
+
+    // Use traverse to find the testy() call
+    (traverse as unknown as (ast: any, visitors: any) => void)(ast, {
+        CallExpression(path: any) {
+            const node = path.node;
+            if (t.isIdentifier(node.callee) && node.callee.name === 'testy') {
+                testyCallNode = node;
+                path.stop();
+            }
+        }
+    });
+
+    if (!testyCallNode || testyCallNode.arguments.length === 0) {
+        return null;
+    }
+
+    // Extract the validation expression
+    const validationExpr = testyCallNode.arguments[0];
+    let validationStr = '';
+
+    if (t.isStringLiteral(validationExpr)) {
+        validationStr = validationExpr.value;
+    } else if (t.isNumericLiteral(validationExpr)) {
+        validationStr = String(validationExpr.value);
+    } else if (t.isBinaryExpression(validationExpr)) {
+        const left = t.isNumericLiteral(validationExpr.left)
+            ? validationExpr.left.value
+            : t.isIdentifier(validationExpr.left)
+                ? validationExpr.left.name
+                : 'unknown';
+
+        const right = t.isNumericLiteral(validationExpr.right)
+            ? validationExpr.right.value
+            : t.isIdentifier(validationExpr.right)
+                ? validationExpr.right.name
+                : 'unknown';
+
+        validationStr = `${left} ${validationExpr.operator} ${right}`;
+    } else if (t.isIdentifier(validationExpr)) {
+        validationStr = validationExpr.name;
+    } else {
+        validationStr = 'unknown';
+    }
+
+    // Create the TestyAST structure
+    const testyAST: TestyAST = {
+        validation: {
+            expression: validationStr,
+            loc: [0, 0] // Default location
+        },
+        with: []
+    };
+
+    // Use the parseTestyDSL function to extract the full TestyAST
+    // This is a workaround to avoid dealing with the complex AST traversal
+    const mockPath = createMockPath(testyCallNode);
+    const fullTestyAST = parseTestyDSL(mockPath);
+
+    if (fullTestyAST && fullTestyAST.with && fullTestyAST.with.length > 0) {
+        testyAST.with = fullTestyAST.with;
+    }
+
+    if (fullTestyAST && fullTestyAST.msg) {
+        testyAST.msg = fullTestyAST.msg;
+    }
+
+    if (fullTestyAST && fullTestyAST.throws) {
+        testyAST.throws = fullTestyAST.throws;
+    }
+
+    return testyAST;
+}
+
+/**
+ * Create a mock NodePath for a Babel AST node.
+ * This is used by extractTestyAST to create a path for parseTestyDSL.
+ *
+ * @param node Babel AST node
+ * @returns Mock NodePath
+ */
+function createMockPath(node: t.Node): any {
+    // Basic mock of NodePath properties used by the TestyDSL parser
+    const mockPath: any = {
+        node,
+        isCallExpression: () => t.isCallExpression(node),
+        get: (prop: string) => {
+            if (prop === 'callee' && t.isCallExpression(node)) {
+                return createMockPath(node.callee);
+            }
+            if (prop === 'arguments' && t.isCallExpression(node)) {
+                return node.arguments.map(arg => createMockPath(arg));
+            }
+            if (prop === 'property' && t.isMemberExpression(node)) {
+                return createMockPath(node.property);
+            }
+            if (prop === 'object' && t.isMemberExpression(node)) {
+                return createMockPath(node.object);
+            }
+            return null;
+        },
+        toString: () => {
+            if (t.isStringLiteral(node)) {
+                return JSON.stringify(node.value);
+            }
+            if (t.isIdentifier(node)) {
+                return node.name;
+            }
+            if (t.isBinaryExpression(node)) {
+                const left = createMockPath(node.left).toString();
+                const right = createMockPath(node.right).toString();
+                return `${left} ${node.operator} ${right}`;
+            }
+            if (t.isNumericLiteral(node)) {
+                return String(node.value);
+            }
+            return 'unknown';
+        },
+        isIdentifier: () => t.isIdentifier(node),
+        isMemberExpression: () => t.isMemberExpression(node),
+        isStringLiteral: () => t.isStringLiteral(node),
+        isBinaryExpression: () => t.isBinaryExpression(node),
+        isNumericLiteral: () => t.isNumericLiteral(node),
+        parentPath: null,
+        stop: () => {},
+        parent: null
+    };
+
+    return mockPath;
+}
+
+
+/**
+ * Compiles a TestyAST directly into a TestyTarget.
+ *
+ * This function handles the complete transformation process from a TestyAST
+ * to a fully formed TestyTarget, including generating expression nodes for
+ * all validation and with expressions.
+ *
+ * @param testyAST The TestyAST structure to compile
+ * @param suppressErrors Whether to suppress errors or throw them (default: false)
+ * @returns The compiled TestyTarget
+ */
+export function compileTestyAST(
+    testyAST: TestyAST,
+    suppressErrors: boolean = false
+): TestyTarget {
+    try {
+        logger.debug('Compiling TestyAST to TestyTarget');
+
+        // Generate expression nodes for the main validation expression
+        const { nodes: testyNodes } = buildExpressionNodes(testyAST.validation.expression);
+
+        // Generate expression nodes for with expressions
+        const withNodes = testyAST.with.map(w => {
+            const { nodes } = buildExpressionNodes(w.expression);
+            return nodes;
+        });
+
+        // Use the existing _buildTestyTarget function to assemble the final TestyTarget
+        return _buildTestyTarget(testyAST, testyNodes, withNodes, suppressErrors);
+    } catch (err: unknown) {
+        // If suppressErrors is true, pass through to _buildTestyTarget
+        // which will handle error logging and return a placeholder
+        if (suppressErrors) {
+            return _buildTestyTarget(testyAST, {}, [], true);
+        }
+
+        // Otherwise, handle errors and rethrow
+        if (err instanceof TestyError) {
+            throw err;
+        }
+
+        // Wrap other errors
+        const error = err instanceof Error ? err : new Error(String(err));
+        throw new TransformationError(
+            `Failed to compile TestyAST: ${error.message}`,
+            {
+                cause: error,
+                details: {
+                    testyAST,
+                    originalError: error
+                }
+            }
+        );
+    }
+}
+
+/**
+ * @internal
+ * Low-level TestyTarget builder. For general use, prefer compileTestyAST.
  *
  * @param TestyAST TestyAST from TestyDSL parser
  * @param testyExprNodes Expression nodes for testy expression
@@ -48,7 +307,7 @@ class TestyBuilderError extends TransformationError {
  * @param suppressErrors Whether to suppress errors or throw them (default: false)
  * @returns Final TestyTarget structure
  */
-export function buildTestyTarget(
+export function _buildTestyTarget(
     TestyAST: TestyAST,
     testyExprNodes: ExprNodes,
     withExprNodes: ExprNodes[],
@@ -413,6 +672,7 @@ function createPlaceholderExpression(): TestyTarget {
         with: []
     };
 }
+
 
 // Add function extraction support for testing
 if (typeof global !== 'undefined') {
