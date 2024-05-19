@@ -1,0 +1,1490 @@
+• Packages in scope: @cmdr-dev/testy, @cmdr-dev/testy-babel-plugin, @cmdr-dev/testy-babel-plugin-test, @cmdr-dev/testy-core, @cmdr-dev/testy-shared, @cmdr-dev/testy-test-fixtures, @cmdr-dev/testy-test-utils
+• Running test in 7 packages
+• Remote caching disabled
+@cmdr-dev/testy-shared:build: cache hit, replaying logs 6c8760c826c100f5
+@cmdr-dev/testy-shared:build: 
+@cmdr-dev/testy-shared:build: 
+@cmdr-dev/testy-shared:build: > @cmdr-dev/testy-shared@0.1.0 build /Users/marko/cmdr/git/cmdr-dev-testy/packages/shared
+@cmdr-dev/testy-shared:build: > tsc -b
+@cmdr-dev/testy-shared:build: 
+@cmdr-dev/testy-shared:test: cache miss, executing 25258e9b3f1b4f97
+@cmdr-dev/testy-test-utils:build: cache hit, replaying logs f35628551242074e
+@cmdr-dev/testy-test-utils:build: 
+@cmdr-dev/testy-test-utils:build: 
+@cmdr-dev/testy-test-utils:build: > @cmdr-dev/testy-test-utils@0.1.0 build /Users/marko/cmdr/git/cmdr-dev-testy/packages/test-utils
+@cmdr-dev/testy-test-utils:build: > tsc
+@cmdr-dev/testy-test-utils:build: 
+@cmdr-dev/testy-test-utils:test: cache miss, executing ba6658967bc02b4e
+@cmdr-dev/testy-core:build: cache hit, replaying logs b7861c6114f62c62
+@cmdr-dev/testy-core:build: 
+@cmdr-dev/testy-core:build: 
+@cmdr-dev/testy-core:build: > @cmdr-dev/testy-core@0.1.0 build /Users/marko/cmdr/git/cmdr-dev-testy/packages/core
+@cmdr-dev/testy-core:build: > tsc -b
+@cmdr-dev/testy-core:build: 
+@cmdr-dev/testy-core:test: cache miss, executing 1feb38ff0b5db1ee
+@cmdr-dev/testy-test-fixtures:build: cache hit, replaying logs 1eba716e2d864e2f
+@cmdr-dev/testy-test-fixtures:build: 
+@cmdr-dev/testy-test-fixtures:build: 
+@cmdr-dev/testy-test-fixtures:build: > @cmdr-dev/testy-test-fixtures@0.1.0 build /Users/marko/cmdr/git/cmdr-dev-testy/packages/test-fixtures
+@cmdr-dev/testy-test-fixtures:build: > tsc -b
+@cmdr-dev/testy-test-fixtures:build: 
+@cmdr-dev/testy-babel-plugin:build: cache hit, replaying logs c13c2c562dd91422
+@cmdr-dev/testy-babel-plugin:build: 
+@cmdr-dev/testy-babel-plugin:build: 
+@cmdr-dev/testy-babel-plugin:build: > @cmdr-dev/testy-babel-plugin@0.1.0 build /Users/marko/cmdr/git/cmdr-dev-testy/packages/babel-plugin
+@cmdr-dev/testy-babel-plugin:build: > tsc -b
+@cmdr-dev/testy-babel-plugin:build: 
+@cmdr-dev/testy-babel-plugin:test: cache miss, executing b3713ad0a5eeed59
+@cmdr-dev/testy:build: cache hit, replaying logs 73a9bc2c5f8d9eb4
+@cmdr-dev/testy:build: 
+@cmdr-dev/testy:build: 
+@cmdr-dev/testy:build: > @cmdr-dev/testy@0.1.0 build /Users/marko/cmdr/git/cmdr-dev-testy/packages/testy
+@cmdr-dev/testy:build: > tsc -b
+@cmdr-dev/testy:build: 
+@cmdr-dev/testy:test: cache miss, executing 380d3333b1643306
+@cmdr-dev/testy-babel-plugin-test:build: cache hit, replaying logs 1ef268152854b57e
+@cmdr-dev/testy-babel-plugin-test:build: 
+@cmdr-dev/testy-babel-plugin-test:build: 
+@cmdr-dev/testy-babel-plugin-test:build: > @cmdr-dev/testy-babel-plugin-test@0.1.0 build /Users/marko/cmdr/git/cmdr-dev-testy/packages/babel-plugin-test
+@cmdr-dev/testy-babel-plugin-test:build: > tsc -b
+@cmdr-dev/testy-babel-plugin-test:build: 
+@cmdr-dev/testy-babel-plugin-test:test: cache miss, executing a2c145ce18b87fed
+@cmdr-dev/testy:test: 
+@cmdr-dev/testy:test: > @cmdr-dev/testy@0.1.0 test /Users/marko/cmdr/git/cmdr-dev-testy/packages/testy
+@cmdr-dev/testy:test: > vitest
+@cmdr-dev/testy:test: 
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: > @cmdr-dev/testy-babel-plugin@0.1.0 test /Users/marko/cmdr/git/cmdr-dev-testy/packages/babel-plugin
+@cmdr-dev/testy-babel-plugin:test: > vitest
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-shared:test: 
+@cmdr-dev/testy-shared:test: > @cmdr-dev/testy-shared@0.1.0 test /Users/marko/cmdr/git/cmdr-dev-testy/packages/shared
+@cmdr-dev/testy-shared:test: > vitest
+@cmdr-dev/testy-shared:test: 
+@cmdr-dev/testy-core:test: 
+@cmdr-dev/testy-core:test: > @cmdr-dev/testy-core@0.1.0 test /Users/marko/cmdr/git/cmdr-dev-testy/packages/core
+@cmdr-dev/testy-core:test: > vitest
+@cmdr-dev/testy-core:test: 
+@cmdr-dev/testy-test-utils:test: 
+@cmdr-dev/testy-test-utils:test: > @cmdr-dev/testy-test-utils@0.1.0 test /Users/marko/cmdr/git/cmdr-dev-testy/packages/test-utils
+@cmdr-dev/testy-test-utils:test: > vitest
+@cmdr-dev/testy-test-utils:test: 
+@cmdr-dev/testy-babel-plugin-test:test: 
+@cmdr-dev/testy-babel-plugin-test:test: > @cmdr-dev/testy-babel-plugin-test@0.1.0 test /Users/marko/cmdr/git/cmdr-dev-testy/packages/babel-plugin-test
+@cmdr-dev/testy-babel-plugin-test:test: > vitest
+@cmdr-dev/testy-babel-plugin-test:test: 
+@cmdr-dev/testy-shared:test: 
+@cmdr-dev/testy-shared:test:  DEV  v1.6.1 /Users/marko/cmdr/git/cmdr-dev-testy/packages/shared
+@cmdr-dev/testy-shared:test: 
+@cmdr-dev/testy:test: 
+@cmdr-dev/testy:test:  DEV  v1.6.1 /Users/marko/cmdr/git/cmdr-dev-testy/packages/testy
+@cmdr-dev/testy:test: 
+@cmdr-dev/testy-test-utils:test: 
+@cmdr-dev/testy-test-utils:test:  DEV  v1.6.1 /Users/marko/cmdr/git/cmdr-dev-testy/packages/test-utils
+@cmdr-dev/testy-test-utils:test: 
+@cmdr-dev/testy-core:test: 
+@cmdr-dev/testy-core:test:  DEV  v1.6.1 /Users/marko/cmdr/git/cmdr-dev-testy/packages/core
+@cmdr-dev/testy-core:test: 
+@cmdr-dev/testy-babel-plugin-test:test: 
+@cmdr-dev/testy-babel-plugin-test:test:  DEV  v1.6.1 /Users/marko/cmdr/git/cmdr-dev-testy/packages/babel-plugin-test
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test:  DEV  v1.6.1 /Users/marko/cmdr/git/cmdr-dev-testy/packages/babel-plugin
+@cmdr-dev/testy-babel-plugin-test:test: 
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy:test:  ✓ src/index.test.ts  (1 test) 2ms
+@cmdr-dev/testy:test: 
+@cmdr-dev/testy:test:  Test Files  1 passed (1)
+@cmdr-dev/testy:test:       Tests  1 passed (1)
+@cmdr-dev/testy:test:    Start at  16:22:07
+@cmdr-dev/testy:test:    Duration  483ms (transform 22ms, setup 0ms, collect 21ms, tests 2ms, environment 0ms, prepare 94ms)
+@cmdr-dev/testy:test: 
+@cmdr-dev/testy:test: 
+@cmdr-dev/testy:test:  PASS  Waiting for file changes...
+@cmdr-dev/testy:test:        press h to show help, press q to quit
+@cmdr-dev/testy-shared:test:  ❯ src/logger.test.ts  (6 tests | 6 failed) 7ms
+@cmdr-dev/testy-shared:test:    ❯ src/logger.test.ts > Logger > should log messages at different levels
+@cmdr-dev/testy-shared:test:      → this.formatter.format is not a function
+@cmdr-dev/testy-shared:test:    ❯ src/logger.test.ts > Logger > should log messages with metadata
+@cmdr-dev/testy-shared:test:      → this.formatter.format is not a function
+@cmdr-dev/testy-shared:test:    ❯ src/logger.test.ts > Logger > should respect log levels
+@cmdr-dev/testy-shared:test:      → this.formatter.format is not a function
+@cmdr-dev/testy-shared:test:    ❯ src/logger.test.ts > Logger > should filter entries by level
+@cmdr-dev/testy-shared:test:      → this.formatter.format is not a function
+@cmdr-dev/testy-shared:test:    ❯ src/logger.test.ts > Logger > should check for partial messages
+@cmdr-dev/testy-shared:test:      → this.formatter.format is not a function
+@cmdr-dev/testy-shared:test:    ❯ src/logger.test.ts > Logger > should create loggers with correct namespace
+@cmdr-dev/testy-shared:test:      → this.formatter.format is not a function
+@cmdr-dev/testy-test-utils:test: stdout | src/logger-spy.test.ts > Logger Spy Utilities > createLogSpies > should reset all spies
+@cmdr-dev/testy-test-utils:test: Test debug
+@cmdr-dev/testy-test-utils:test: Test info
+@cmdr-dev/testy-test-utils:test: 
+@cmdr-dev/testy-test-utils:test:  ✓ src/logger-spy.test.ts  (7 tests) 6ms
+@cmdr-dev/testy-test-utils:test: 
+@cmdr-dev/testy-test-utils:test:  Test Files  1 passed (1)
+@cmdr-dev/testy-test-utils:test:       Tests  7 passed (7)
+@cmdr-dev/testy-test-utils:test:    Start at  16:22:07
+@cmdr-dev/testy-test-utils:test:    Duration  523ms (transform 44ms, setup 0ms, collect 48ms, tests 6ms, environment 0ms, prepare 151ms)
+@cmdr-dev/testy-test-utils:test: 
+@cmdr-dev/testy-test-utils:test: 
+@cmdr-dev/testy-test-utils:test:  PASS  Waiting for file changes...
+@cmdr-dev/testy-test-utils:test:        press h to show help, press q to quit
+@cmdr-dev/testy-shared:test: 
+@cmdr-dev/testy-shared:test: ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+@cmdr-dev/testy-shared:test: 
+@cmdr-dev/testy-shared:test:  FAIL  src/logger.test.ts > Logger > should log messages at different levels
+@cmdr-dev/testy-shared:test: TypeError: this.formatter.format is not a function
+@cmdr-dev/testy-shared:test:  ❯ Logger.log src/logger.ts:99:46
+@cmdr-dev/testy-shared:test:      97|         // Skip if level is below configured level
+@cmdr-dev/testy-shared:test:      98|         if (this.shouldLog(level)) {
+@cmdr-dev/testy-shared:test:      99|             const formatted = this.formatter.format(level, this.name, …
+@cmdr-dev/testy-shared:test:        |                                              ^
+@cmdr-dev/testy-shared:test:     100|             this.writer.write(formatted, level, meta);
+@cmdr-dev/testy-shared:test:     101|         }
+@cmdr-dev/testy-shared:test:  ❯ Logger.debug src/logger.ts:69:14
+@cmdr-dev/testy-shared:test:  ❯ SimpleTestLogger.debug src/logger.test.ts:84:21
+@cmdr-dev/testy-shared:test:  ❯ src/logger.test.ts:113:20
+@cmdr-dev/testy-shared:test: 
+@cmdr-dev/testy-shared:test: ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+@cmdr-dev/testy-shared:test: 
+@cmdr-dev/testy-shared:test:  FAIL  src/logger.test.ts > Logger > should log messages with metadata
+@cmdr-dev/testy-shared:test: TypeError: this.formatter.format is not a function
+@cmdr-dev/testy-shared:test:  ❯ Logger.log src/logger.ts:99:46
+@cmdr-dev/testy-shared:test:      97|         // Skip if level is below configured level
+@cmdr-dev/testy-shared:test:      98|         if (this.shouldLog(level)) {
+@cmdr-dev/testy-shared:test:      99|             const formatted = this.formatter.format(level, this.name, …
+@cmdr-dev/testy-shared:test:        |                                              ^
+@cmdr-dev/testy-shared:test:     100|             this.writer.write(formatted, level, meta);
+@cmdr-dev/testy-shared:test:     101|         }
+@cmdr-dev/testy-shared:test:  ❯ Logger.info src/logger.ts:76:14
+@cmdr-dev/testy-shared:test:  ❯ SimpleTestLogger.info src/logger.test.ts:88:21
+@cmdr-dev/testy-shared:test:  ❯ src/logger.test.ts:144:20
+@cmdr-dev/testy-shared:test: 
+@cmdr-dev/testy-shared:test: ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+@cmdr-dev/testy-shared:test: 
+@cmdr-dev/testy-shared:test:  FAIL  src/logger.test.ts > Logger > should respect log levels
+@cmdr-dev/testy-shared:test: TypeError: this.formatter.format is not a function
+@cmdr-dev/testy-shared:test:  ❯ Logger.log src/logger.ts:99:46
+@cmdr-dev/testy-shared:test:      97|         // Skip if level is below configured level
+@cmdr-dev/testy-shared:test:      98|         if (this.shouldLog(level)) {
+@cmdr-dev/testy-shared:test:      99|             const formatted = this.formatter.format(level, this.name, …
+@cmdr-dev/testy-shared:test:        |                                              ^
+@cmdr-dev/testy-shared:test:     100|             this.writer.write(formatted, level, meta);
+@cmdr-dev/testy-shared:test:     101|         }
+@cmdr-dev/testy-shared:test:  ❯ Logger.warn src/logger.ts:83:14
+@cmdr-dev/testy-shared:test:  ❯ SimpleTestLogger.warn src/logger.test.ts:92:21
+@cmdr-dev/testy-shared:test:  ❯ src/logger.test.ts:178:20
+@cmdr-dev/testy-shared:test: 
+@cmdr-dev/testy-shared:test: ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+@cmdr-dev/testy-shared:test: 
+@cmdr-dev/testy-shared:test:  FAIL  src/logger.test.ts > Logger > should filter entries by level
+@cmdr-dev/testy-shared:test: TypeError: this.formatter.format is not a function
+@cmdr-dev/testy-shared:test:  ❯ Logger.log src/logger.ts:99:46
+@cmdr-dev/testy-shared:test:      97|         // Skip if level is below configured level
+@cmdr-dev/testy-shared:test:      98|         if (this.shouldLog(level)) {
+@cmdr-dev/testy-shared:test:      99|             const formatted = this.formatter.format(level, this.name, …
+@cmdr-dev/testy-shared:test:        |                                              ^
+@cmdr-dev/testy-shared:test:     100|             this.writer.write(formatted, level, meta);
+@cmdr-dev/testy-shared:test:     101|         }
+@cmdr-dev/testy-shared:test:  ❯ Logger.debug src/logger.ts:69:14
+@cmdr-dev/testy-shared:test:  ❯ SimpleTestLogger.debug src/logger.test.ts:84:21
+@cmdr-dev/testy-shared:test:  ❯ src/logger.test.ts:193:20
+@cmdr-dev/testy-shared:test: 
+@cmdr-dev/testy-shared:test: ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+@cmdr-dev/testy-shared:test: 
+@cmdr-dev/testy-shared:test:  FAIL  src/logger.test.ts > Logger > should check for partial messages
+@cmdr-dev/testy-shared:test: TypeError: this.formatter.format is not a function
+@cmdr-dev/testy-shared:test:  ❯ Logger.log src/logger.ts:99:46
+@cmdr-dev/testy-shared:test:      97|         // Skip if level is below configured level
+@cmdr-dev/testy-shared:test:      98|         if (this.shouldLog(level)) {
+@cmdr-dev/testy-shared:test:      99|             const formatted = this.formatter.format(level, this.name, …
+@cmdr-dev/testy-shared:test:        |                                              ^
+@cmdr-dev/testy-shared:test:     100|             this.writer.write(formatted, level, meta);
+@cmdr-dev/testy-shared:test:     101|         }
+@cmdr-dev/testy-shared:test:  ❯ Logger.info src/logger.ts:76:14
+@cmdr-dev/testy-shared:test:  ❯ SimpleTestLogger.info src/logger.test.ts:88:21
+@cmdr-dev/testy-shared:test:  ❯ src/logger.test.ts:210:20
+@cmdr-dev/testy-shared:test: 
+@cmdr-dev/testy-shared:test: ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+@cmdr-dev/testy-shared:test: 
+@cmdr-dev/testy-shared:test:  FAIL  src/logger.test.ts > Logger > should create loggers with correct namespace
+@cmdr-dev/testy-shared:test: TypeError: this.formatter.format is not a function
+@cmdr-dev/testy-shared:test:  ❯ Logger.log src/logger.ts:99:46
+@cmdr-dev/testy-shared:test:      97|         // Skip if level is below configured level
+@cmdr-dev/testy-shared:test:      98|         if (this.shouldLog(level)) {
+@cmdr-dev/testy-shared:test:      99|             const formatted = this.formatter.format(level, this.name, …
+@cmdr-dev/testy-shared:test:        |                                              ^
+@cmdr-dev/testy-shared:test:     100|             this.writer.write(formatted, level, meta);
+@cmdr-dev/testy-shared:test:     101|         }
+@cmdr-dev/testy-shared:test:  ❯ Logger.info src/logger.ts:76:14
+@cmdr-dev/testy-shared:test:  ❯ SimpleTestLogger.info src/logger.test.ts:88:21
+@cmdr-dev/testy-shared:test:  ❯ src/logger.test.ts:218:24
+@cmdr-dev/testy-shared:test: 
+@cmdr-dev/testy-shared:test: ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+@cmdr-dev/testy-shared:test: 
+@cmdr-dev/testy-shared:test:  Test Files  1 failed (1)
+@cmdr-dev/testy-shared:test:       Tests  6 failed (6)
+@cmdr-dev/testy-shared:test:    Start at  16:22:07
+@cmdr-dev/testy-shared:test:    Duration  538ms (transform 43ms, setup 0ms, collect 46ms, tests 7ms, environment 0ms, prepare 143ms)
+@cmdr-dev/testy-shared:test: 
+@cmdr-dev/testy-shared:test: 
+@cmdr-dev/testy-shared:test:  FAIL  Tests failed. Watching for file changes...
+@cmdr-dev/testy-shared:test:        press h to show help, press q to quit
+@cmdr-dev/testy-babel-plugin:test:  ✓ src/layer4/testy-script-generator.test.ts  (5 tests) 4ms
+@cmdr-dev/testy-core:test:  ✓ src/L1-types.test.ts  (12 tests) 4ms
+@cmdr-dev/testy-core:test: 
+@cmdr-dev/testy-core:test:  Test Files  1 passed (1)
+@cmdr-dev/testy-core:test:       Tests  12 passed (12)
+@cmdr-dev/testy-core:test:    Start at  16:22:07
+@cmdr-dev/testy-core:test:    Duration  666ms (transform 117ms, setup 0ms, collect 140ms, tests 4ms, environment 0ms, prepare 144ms)
+@cmdr-dev/testy-core:test: 
+@cmdr-dev/testy-core:test: 
+@cmdr-dev/testy-core:test:  PASS  Waiting for file changes...
+@cmdr-dev/testy-core:test:        press h to show help, press q to quit
+@cmdr-dev/testy-babel-plugin:test:  ✓ src/layer3/expr-generator.test.ts  (24 tests | 1 skipped) 21ms
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer3/expr-generator.test.ts > L3: Expression Node Generation > Basic Expressions > should generate nodes for simple identifier
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "x"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "x"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: Identifier
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Node count: 1
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer3/expr-generator.test.ts > L3: Expression Node Generation > Basic Expressions > should generate nodes for numeric literal
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "42"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "42"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: NumericLiteral
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Node count: 1
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer3/expr-generator.test.ts > L3: Expression Node Generation > Basic Expressions > should generate nodes for boolean literal
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "true"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "true"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: BooleanLiteral
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Node count: 1
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer3/expr-generator.test.ts > L3: Expression Node Generation > Binary Operations > should generate nodes for comparison expression
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "x > 5"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "x > 5"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: BinaryExpression
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Node count: 3
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer3/expr-generator.test.ts > L3: Expression Node Generation > Binary Operations > should generate nodes for arithmetic expression
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "a + b * c"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "a + b * c"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: BinaryExpression
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Node count: 5
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer3/expr-generator.test.ts > L3: Expression Node Generation > Binary Operations > should generate nodes for logical expression
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "a && b || c"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "a && b || c"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: LogicalExpression
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Node count: 5
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer3/expr-generator.test.ts > L3: Expression Node Generation > Member Expressions > should generate nodes for object property access
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "obj.prop"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "obj.prop"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: MemberExpression
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Node count: 2
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer3/expr-generator.test.ts > L3: Expression Node Generation > Member Expressions > should generate nodes for nested property access
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "user.profile.age"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "user.profile.age"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: MemberExpression
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Node count: 3
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer3/expr-generator.test.ts > L3: Expression Node Generation > Member Expressions > should generate nodes for computed property access
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "arr[idx]"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "arr[idx]"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: MemberExpression
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Node count: 3
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer3/expr-generator.test.ts > L3: Expression Node Generation > Function Calls > should generate nodes for simple function call
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "getData()"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "getData()"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: CallExpression
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Node count: 2
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer3/expr-generator.test.ts > L3: Expression Node Generation > Function Calls > should generate nodes for function call with arguments
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "calculate(x, y, 10)"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "calculate(x, y, 10)"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: CallExpression
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Node count: 5
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer3/expr-generator.test.ts > L3: Expression Node Generation > Function Calls > should generate nodes for method call
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "obj.method(param)"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "obj.method(param)"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: CallExpression
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Node count: 4
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer3/expr-generator.test.ts > L3: Expression Node Generation > Complex Expressions > should generate nodes for complex nested expression
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "obj.value > getMinimum() && checkPermission(user, "read")"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "obj.value > getMinimum() && checkPermission(user, "read")"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: LogicalExpression
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Node count: 10
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer3/expr-generator.test.ts > L3: Expression Node Generation > Complex Expressions > should handle conditional expressions
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "isAdmin ? user.permissions.all : user.permissions.limited"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "isAdmin ? user.permissions.all : user.permissions.limited"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: ConditionalExpression
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Node count: 8
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer3/expr-generator.test.ts > L3: Expression Node Generation > Expression Evaluation > should evaluate simple expressions
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "x + y"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "x + y"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: BinaryExpression
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Node count: 3
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer3/expr-generator.test.ts > L3: Expression Node Generation > Expression Evaluation > should evaluate comparison expressions
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "age >= minAge"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "age >= minAge"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: BinaryExpression
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Node count: 3
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer3/expr-generator.test.ts > L3: Expression Node Generation > Expression Evaluation > should evaluate member expressions
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "user.profile.age"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "user.profile.age"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: MemberExpression
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Node count: 3
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer3/expr-generator.test.ts > L3: Expression Node Generation > Expression Evaluation > should evaluate function calls
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "getData() + 5"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "getData() + 5"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: BinaryExpression
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Node count: 4
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer3/expr-generator.test.ts > L3: Expression Node Generation > Expression Evaluation > should evaluate complex expressions
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "obj.value > getMinimum() && checkPermission(user, "read")"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "obj.value > getMinimum() && checkPermission(user, "read")"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: LogicalExpression
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Node count: 10
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:evaluator-factory] Evaluating logical expression: obj.value > getMinimum() && checkPermission(user, "read")
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:evaluator-factory] Left operand result: true
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:evaluator-factory] Right operand result: true
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:evaluator-factory] Evaluating logical expression: obj.value > getMinimum() && checkPermission(user, "read")
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:evaluator-factory] Left operand result: false
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:evaluator-factory] Right operand result: true
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:evaluator-factory] Evaluating logical expression: obj.value > getMinimum() && checkPermission(user, "read")
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:evaluator-factory] Left operand result: true
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:evaluator-factory] Right operand result: false
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer3/expr-generator.test.ts > L3: Expression Node Generation > Error Handling > should throw ExpressionSyntaxError for invalid syntax
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "x >"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "x >"
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer3/expr-generator.test.ts > L3: Expression Node Generation > Error Handling > should throw NodeEvaluationError when accessing property of null
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "user.profile.age"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "user.profile.age"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: MemberExpression
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Node count: 3
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer3/expr-generator.test.ts > L3: Expression Node Generation > Error Handling > should throw NodeEvaluationError when calling non-function
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "getData()"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "getData()"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: CallExpression
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Node count: 2
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer3/expr-generator.test.ts > L3: Expression Node Generation > Error Handling > should throw ExpressionSyntaxError for unsupported node types
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "function test() {}"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "function test() {}"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] ERROR: Could not extract expression
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test:  ✓ src/layer4/target-builder.test.ts  (22 tests) 32ms
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer4/target-builder.test.ts > L4: Testy Target Builder > Basic Structure Assembly > should assemble a basic validation expression
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] TestyTarget generated successfully
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer4/target-builder.test.ts > L4: Testy Target Builder > Basic Structure Assembly > should assemble a validation with message template
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] TestyTarget generated successfully
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer4/target-builder.test.ts > L4: Testy Target Builder > Basic Structure Assembly > should assemble a validation with with expressions
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] TestyTarget generated successfully
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer4/target-builder.test.ts > L4: Testy Target Builder > Basic Structure Assembly > should assemble a validation with throws clause
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] TestyTarget generated successfully
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer4/target-builder.test.ts > L4: Testy Target Builder > Basic Structure Assembly > should assemble a complete testy DSL
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] TestyTarget generated successfully
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer4/target-builder.test.ts > L4: Testy Target Builder > Input Validation > should throw when validation expression is missing
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer4/target-builder.test.ts > L4: Testy Target Builder > Input Validation > should throw when testy expression nodes are missing
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer4/target-builder.test.ts > L4: Testy Target Builder > Input Validation > should throw when with expressions and nodes count mismatch
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer4/target-builder.test.ts > L4: Testy Target Builder > Final Structure Validation > should throw when testy expression has no root node
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer4/target-builder.test.ts > L4: Testy Target Builder > Final Structure Validation > should throw when with expression has no root node
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer4/target-builder.test.ts > L4: Testy Target Builder > Final Structure Validation > should throw when message template variable is missing
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer4/target-builder.test.ts > L4: Testy Target Builder > Final Structure Validation > should throw when node is missing evaluator
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer4/target-builder.test.ts > L4: Testy Target Builder > Final Structure Validation > should throw when with() references later with() expressions
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer4/target-builder.test.ts > L4: Testy Target Builder > Error Handling > should provide placeholder expression on user error
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin:test: {
+@cmdr-dev/testy-babel-plugin:test:   message: 'Missing validation expression',
+@cmdr-dev/testy-babel-plugin:test:   code: 'USER_ERROR',
+@cmdr-dev/testy-babel-plugin:test:   details: {
+@cmdr-dev/testy-babel-plugin:test:     TestyAST: { validation: { expression: '', loc: [ 1, 1 ] }, with: [] }
+@cmdr-dev/testy-babel-plugin:test:   }
+@cmdr-dev/testy-babel-plugin:test: }
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer4/target-builder.test.ts > L4: Testy Target Builder > Error Handling > should provide placeholder expression on internal error
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin:test: {
+@cmdr-dev/testy-babel-plugin:test:   message: 'Testy expression missing',
+@cmdr-dev/testy-babel-plugin:test:   code: 'BAD_VALIDATION_EXPRESSION_INTERNAL_ERROR',
+@cmdr-dev/testy-babel-plugin:test:   details: {
+@cmdr-dev/testy-babel-plugin:test:     testyTarget: {
+@cmdr-dev/testy-babel-plugin:test:       validation: {
+@cmdr-dev/testy-babel-plugin:test:         code: 'x > 5',
+@cmdr-dev/testy-babel-plugin:test:         loc: [ 1, 1 ],
+@cmdr-dev/testy-babel-plugin:test:         nodes: {
+@cmdr-dev/testy-babel-plugin:test:           '1': { code: 'x', parent: 2, eval: [Function: eval] },
+@cmdr-dev/testy-babel-plugin:test:           '2': { code: '5', parent: 1, eval: [Function: eval] }
+@cmdr-dev/testy-babel-plugin:test:         }
+@cmdr-dev/testy-babel-plugin:test:       },
+@cmdr-dev/testy-babel-plugin:test:       with: []
+@cmdr-dev/testy-babel-plugin:test:     }
+@cmdr-dev/testy-babel-plugin:test:   },
+@cmdr-dev/testy-babel-plugin:test:   stack: 'BadValidationExpressionError: Testy expression missing\n' +
+@cmdr-dev/testy-babel-plugin:test:     '    at validateExpressionStructure (/Users/marko/cmdr/git/cmdr-dev-testy/packages/babel-plugin/src/layer4/target-validator.ts:171:15)\n' +
+@cmdr-dev/testy-babel-plugin:test:     '    at Module.validateFinalStructure (/Users/marko/cmdr/git/cmdr-dev-testy/packages/babel-plugin/src/layer4/target-validator.ts:100:5)\n' +
+@cmdr-dev/testy-babel-plugin:test:     '    at Module.buildTestyTarget (/Users/marko/cmdr/git/cmdr-dev-testy/packages/babel-plugin/src/layer4/target-builder.ts:140:9)\n' +
+@cmdr-dev/testy-babel-plugin:test:     '    at /Users/marko/cmdr/git/cmdr-dev-testy/packages/babel-plugin/src/layer4/target-builder.test.ts:561:28\n' +
+@cmdr-dev/testy-babel-plugin:test:     '    at file:///Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/@vitest+runner@1.6.1/node_modules/@vitest/runner/dist/index.js:135:14\n' +
+@cmdr-dev/testy-babel-plugin:test:     '    at file:///Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/@vitest+runner@1.6.1/node_modules/@vitest/runner/dist/index.js:60:26\n' +
+@cmdr-dev/testy-babel-plugin:test:     '    at runTest (file:///Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/@vitest+runner@1.6.1/node_modules/@vitest/runner/dist/index.js:781:17)\n' +
+@cmdr-dev/testy-babel-plugin:test:     '    at runSuite (file:///Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/@vitest+runner@1.6.1/node_modules/@vitest/runner/dist/index.js:909:15)\n' +
+@cmdr-dev/testy-babel-plugin:test:     '    at runSuite (file:///Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/@vitest+runner@1.6.1/node_modules/@vitest/runner/dist/index.js:909:15)\n' +
+@cmdr-dev/testy-babel-plugin:test:     '    at runSuite (file:///Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/@vitest+runner@1.6.1/node_modules/@vitest/runner/dist/index.js:909:15)'
+@cmdr-dev/testy-babel-plugin:test: }
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer4/target-builder.test.ts > L4: Testy Target Builder > Error Handling > should extract template variables correctly
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] TestyTarget generated successfully
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer4/target-builder.test.ts > L4: Testy Target Builder > CompileTestyAST > should compile TestyAST directly to TestyTarget
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] Compiling TestyAST to TestyTarget
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "x > 5"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "x > 5"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: BinaryExpression
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Node count: 3
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] TestyTarget generated successfully
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer4/target-builder.test.ts > L4: Testy Target Builder > CompileTestyAST > should compile TestyAST with with expressions
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] Compiling TestyAST to TestyTarget
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "value > min"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "value > min"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: BinaryExpression
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Node count: 3
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "x"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "x"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: Identifier
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Node count: 1
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "5"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "5"
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: NumericLiteral
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Node count: 1
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] TestyTarget generated successfully
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer4/target-builder.test.ts > L4: Testy Target Builder > CompileTestyAST > should handle errors and return placeholder when suppressErrors is true
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] Compiling TestyAST to TestyTarget
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: ""
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: ""
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] ERROR: Could not extract expression
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin:test: {
+@cmdr-dev/testy-babel-plugin:test:   message: 'Missing validation expression',
+@cmdr-dev/testy-babel-plugin:test:   code: 'USER_ERROR',
+@cmdr-dev/testy-babel-plugin:test:   details: {
+@cmdr-dev/testy-babel-plugin:test:     TestyAST: { validation: { expression: '', loc: [ 1, 1 ] }, with: [] }
+@cmdr-dev/testy-babel-plugin:test:   }
+@cmdr-dev/testy-babel-plugin:test: }
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer4/target-builder.test.ts > L4: Testy Target Builder > CompileTestyAST > should throw errors when suppressErrors is false
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:target-builder] Compiling TestyAST to TestyTarget
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: ""
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: ""
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:expr-generator] ERROR: Could not extract expression
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test:  ✓ src/layer2/dsl-parser.test.ts  (8 tests) 25ms
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer2/dsl-parser.test.ts > L2: Source Text to TestyAST Transformation > should transform source code text to TestyAST structure
+@cmdr-dev/testy-babel-plugin:test: Found testy call: testy(x > 5)
+@cmdr-dev/testy-babel-plugin:test: Call Path is: testy(x > 5)
+@cmdr-dev/testy-babel-plugin:test: Parent Path is: testy(x > 5).msg
+@cmdr-dev/testy-babel-plugin:test: Parent type: MemberExpression
+@cmdr-dev/testy-babel-plugin:test: Parent is a member expression!
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:babel-to-testy-ast] TestyAST Result:
+@cmdr-dev/testy-babel-plugin:test: {
+@cmdr-dev/testy-babel-plugin:test:   testyAST: {
+@cmdr-dev/testy-babel-plugin:test:     validation: { expression: 'x > 5', loc: [ 2, 18 ] },
+@cmdr-dev/testy-babel-plugin:test:     with: [ { name: 'x', expression: 'value', loc: [ 4, 27 ] } ],
+@cmdr-dev/testy-babel-plugin:test:     msg: { template: 'Value must be greater than 5', loc: [ 3, 21 ] }
+@cmdr-dev/testy-babel-plugin:test:   }
+@cmdr-dev/testy-babel-plugin:test: }
+@cmdr-dev/testy-babel-plugin:test: TestyAST result: {
+@cmdr-dev/testy-babel-plugin:test:   validation: { expression: 'x > 5', loc: [ 2, 18 ] },
+@cmdr-dev/testy-babel-plugin:test:   with: [ { name: 'x', expression: 'value', loc: [Array] } ],
+@cmdr-dev/testy-babel-plugin:test:   msg: { template: 'Value must be greater than 5', loc: [ 3, 21 ] }
+@cmdr-dev/testy-babel-plugin:test: }
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer2/dsl-parser.test.ts > L2: Source Text to TestyAST Transformation > should transform DSL code with complex expressions
+@cmdr-dev/testy-babel-plugin:test: Found testy call: testy(obj.value > getMinimum() && checkPermission(user, 'read'))
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:babel-to-testy-ast] TestyAST Result:
+@cmdr-dev/testy-babel-plugin:test: {
+@cmdr-dev/testy-babel-plugin:test:   testyAST: {
+@cmdr-dev/testy-babel-plugin:test:     validation: {
+@cmdr-dev/testy-babel-plugin:test:       expression: "obj.value > getMinimum() && checkPermission(user, 'read')",
+@cmdr-dev/testy-babel-plugin:test:       loc: [ 2, 18 ]
+@cmdr-dev/testy-babel-plugin:test:     },
+@cmdr-dev/testy-babel-plugin:test:     with: [
+@cmdr-dev/testy-babel-plugin:test:       { name: 'objValue', expression: 'obj.value', loc: [ 4, 34 ] },
+@cmdr-dev/testy-babel-plugin:test:       { name: 'min', expression: 'getMinimum()', loc: [ 5, 29 ] }
+@cmdr-dev/testy-babel-plugin:test:     ],
+@cmdr-dev/testy-babel-plugin:test:     msg: {
+@cmdr-dev/testy-babel-plugin:test:       template: 'Value #{objValue} must be greater than #{min} with permission',
+@cmdr-dev/testy-babel-plugin:test:       loc: [ 3, 21 ]
+@cmdr-dev/testy-babel-plugin:test:     },
+@cmdr-dev/testy-babel-plugin:test:     throws: { errorType: 'PermissionError', loc: [ 6, 24 ] }
+@cmdr-dev/testy-babel-plugin:test:   }
+@cmdr-dev/testy-babel-plugin:test: }
+@cmdr-dev/testy-babel-plugin:test: testyAST result: {
+@cmdr-dev/testy-babel-plugin:test:   validation: {
+@cmdr-dev/testy-babel-plugin:test:     expression: "obj.value > getMinimum() && checkPermission(user, 'read')",
+@cmdr-dev/testy-babel-plugin:test:     loc: [ 2, 18 ]
+@cmdr-dev/testy-babel-plugin:test:   },
+@cmdr-dev/testy-babel-plugin:test:   with: [
+@cmdr-dev/testy-babel-plugin:test:     { name: 'objValue', expression: 'obj.value', loc: [Array] },
+@cmdr-dev/testy-babel-plugin:test:     { name: 'min', expression: 'getMinimum()', loc: [Array] }
+@cmdr-dev/testy-babel-plugin:test:   ],
+@cmdr-dev/testy-babel-plugin:test:   msg: {
+@cmdr-dev/testy-babel-plugin:test:     template: 'Value #{objValue} must be greater than #{min} with permission',
+@cmdr-dev/testy-babel-plugin:test:     loc: [ 3, 21 ]
+@cmdr-dev/testy-babel-plugin:test:   },
+@cmdr-dev/testy-babel-plugin:test:   throws: { errorType: 'PermissionError', loc: [ 6, 24 ] }
+@cmdr-dev/testy-babel-plugin:test: }
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: stdout | src/layer2/dsl-parser.test.ts > L2: Source Text to TestyAST Transformation > should transform code with real-world patterns
+@cmdr-dev/testy-babel-plugin:test: Found testy call: testy(user.age >= 18)
+@cmdr-dev/testy-babel-plugin:test: [DEBUG] [babel-plugin:babel-to-testy-ast] TestyAST Result:
+@cmdr-dev/testy-babel-plugin:test: {
+@cmdr-dev/testy-babel-plugin:test:   testyAST: {
+@cmdr-dev/testy-babel-plugin:test:     validation: { expression: 'user.age >= 18', loc: [ 3, 22 ] },
+@cmdr-dev/testy-babel-plugin:test:     with: [ { name: 'age', expression: 'user.age', loc: [ 5, 33 ] } ],
+@cmdr-dev/testy-babel-plugin:test:     msg: {
+@cmdr-dev/testy-babel-plugin:test:       template: 'User must be at least 18 years old, but was #{age}',
+@cmdr-dev/testy-babel-plugin:test:       loc: [ 4, 25 ]
+@cmdr-dev/testy-babel-plugin:test:     }
+@cmdr-dev/testy-babel-plugin:test:   }
+@cmdr-dev/testy-babel-plugin:test: }
+@cmdr-dev/testy-babel-plugin:test: TestyAST result: {
+@cmdr-dev/testy-babel-plugin:test:   validation: { expression: 'user.age >= 18', loc: [ 3, 22 ] },
+@cmdr-dev/testy-babel-plugin:test:   with: [ { name: 'age', expression: 'user.age', loc: [Array] } ],
+@cmdr-dev/testy-babel-plugin:test:   msg: {
+@cmdr-dev/testy-babel-plugin:test:     template: 'User must be at least 18 years old, but was #{age}',
+@cmdr-dev/testy-babel-plugin:test:     loc: [ 4, 25 ]
+@cmdr-dev/testy-babel-plugin:test:   }
+@cmdr-dev/testy-babel-plugin:test: }
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test:  Test Files  4 passed (4)
+@cmdr-dev/testy-babel-plugin:test:       Tests  58 passed | 1 skipped (59)
+@cmdr-dev/testy-babel-plugin:test:    Start at  16:22:07
+@cmdr-dev/testy-babel-plugin:test:    Duration  919ms (transform 509ms, setup 0ms, collect 1.36s, tests 82ms, environment 0ms, prepare 426ms)
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test: 
+@cmdr-dev/testy-babel-plugin:test:  PASS  Waiting for file changes...
+@cmdr-dev/testy-babel-plugin:test:        press h to show help, press q to quit
+@cmdr-dev/testy-babel-plugin-test:test:  ✓ src/integration.test.ts  (2 tests) 55ms
+@cmdr-dev/testy-babel-plugin-test:test: stdout | src/integration.test.ts > Testy Babel Plugin Integration > should transform testy DSL correctly
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:babel-to-testy-ast] TestyAST Result:
+@cmdr-dev/testy-babel-plugin-test:test: {
+@cmdr-dev/testy-babel-plugin-test:test:   testyAST: {
+@cmdr-dev/testy-babel-plugin-test:test:     validation: { expression: '"This assertion will pass"', loc: [ 15, 21 ] },
+@cmdr-dev/testy-babel-plugin-test:test:     with: []
+@cmdr-dev/testy-babel-plugin-test:test:   }
+@cmdr-dev/testy-babel-plugin-test:test: }
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Compiling TestyAST to TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: ""This assertion will pass""
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: ""This assertion will pass""
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Handling string literal: This assertion will pass
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Node count: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] TestyTarget generated successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:babel-to-testy-ast] TestyAST Result:
+@cmdr-dev/testy-babel-plugin-test:test: {
+@cmdr-dev/testy-babel-plugin-test:test:   testyAST: { validation: { expression: '"val"', loc: [ 23, 11 ] }, with: [] }
+@cmdr-dev/testy-babel-plugin-test:test: }
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Compiling TestyAST to TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: ""val""
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: ""val""
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Handling string literal: val
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Node count: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] TestyTarget generated successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:babel-to-testy-ast] TestyAST Result:
+@cmdr-dev/testy-babel-plugin-test:test: {
+@cmdr-dev/testy-babel-plugin-test:test:   testyAST: { validation: { expression: '"age"', loc: [ 36, 7 ] }, with: [] }
+@cmdr-dev/testy-babel-plugin-test:test: }
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Compiling TestyAST to TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: ""age""
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: ""age""
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Handling string literal: age
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Node count: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] TestyTarget generated successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:babel-to-testy-ast] TestyAST Result:
+@cmdr-dev/testy-babel-plugin-test:test: {
+@cmdr-dev/testy-babel-plugin-test:test:   testyAST: {
+@cmdr-dev/testy-babel-plugin-test:test:     validation: { expression: '"User must be an adult"', loc: [ 39, 29 ] },
+@cmdr-dev/testy-babel-plugin-test:test:     with: []
+@cmdr-dev/testy-babel-plugin-test:test:   }
+@cmdr-dev/testy-babel-plugin-test:test: }
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Compiling TestyAST to TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: ""User must be an adult""
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: ""User must be an adult""
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Handling string literal: User must be an adult
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Node count: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] TestyTarget generated successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:babel-to-testy-ast] TestyAST Result:
+@cmdr-dev/testy-babel-plugin-test:test: {
+@cmdr-dev/testy-babel-plugin-test:test:   testyAST: {
+@cmdr-dev/testy-babel-plugin-test:test:     validation: {
+@cmdr-dev/testy-babel-plugin-test:test:       expression: '"User must be active, adult, and have a name"',
+@cmdr-dev/testy-babel-plugin-test:test:       loc: [ 44, 6 ]
+@cmdr-dev/testy-babel-plugin-test:test:     },
+@cmdr-dev/testy-babel-plugin-test:test:     with: []
+@cmdr-dev/testy-babel-plugin-test:test:   }
+@cmdr-dev/testy-babel-plugin-test:test: }
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Compiling TestyAST to TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: ""User must be active, adult, and have a name""
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: ""User must be active, adult, and have a name""
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Handling string literal: User must be active, adult, and have a name
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Node count: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] TestyTarget generated successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:babel-to-testy-ast] TestyAST Result:
+@cmdr-dev/testy-babel-plugin-test:test: {
+@cmdr-dev/testy-babel-plugin-test:test:   testyAST: { validation: { expression: '"max"', loc: [ 53, 10 ] }, with: [] }
+@cmdr-dev/testy-babel-plugin-test:test: }
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Compiling TestyAST to TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: ""max""
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: ""max""
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Handling string literal: max
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Node count: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] TestyTarget generated successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:babel-to-testy-ast] TestyAST Result:
+@cmdr-dev/testy-babel-plugin-test:test: {
+@cmdr-dev/testy-babel-plugin-test:test:   testyAST: {
+@cmdr-dev/testy-babel-plugin-test:test:     validation: { expression: '"Username cannot be empty"', loc: [ 56, 32 ] },
+@cmdr-dev/testy-babel-plugin-test:test:     with: []
+@cmdr-dev/testy-babel-plugin-test:test:   }
+@cmdr-dev/testy-babel-plugin-test:test: }
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Compiling TestyAST to TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: ""Username cannot be empty""
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: ""Username cannot be empty""
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Handling string literal: Username cannot be empty
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Node count: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] TestyTarget generated successfully
+@cmdr-dev/testy-babel-plugin-test:test: 
+@cmdr-dev/testy-babel-plugin-test:test: stdout | src/integration.test.ts > Testy Babel Plugin Integration > should pass runtime validation tests
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:babel-to-testy-ast] TestyAST Result:
+@cmdr-dev/testy-babel-plugin-test:test: {
+@cmdr-dev/testy-babel-plugin-test:test:   testyAST: {
+@cmdr-dev/testy-babel-plugin-test:test:     validation: { expression: '"This should pass"', loc: [ 3, 33 ] },
+@cmdr-dev/testy-babel-plugin-test:test:     with: []
+@cmdr-dev/testy-babel-plugin-test:test:   }
+@cmdr-dev/testy-babel-plugin-test:test: }
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Compiling TestyAST to TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: ""This should pass""
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: ""This should pass""
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Handling string literal: This should pass
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Node count: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] TestyTarget generated successfully
+@cmdr-dev/testy-babel-plugin-test:test: 
+@cmdr-dev/testy-babel-plugin-test:test:  ✓ src/runtime.test.ts  (13 tests) 39ms
+@cmdr-dev/testy-babel-plugin-test:test: stdout | src/runtime.test.ts > Layer 5: Runtime Validation > Basic Expression Evaluation > should evaluate a simple expression successfully
+@cmdr-dev/testy-babel-plugin-test:test: Found testy call: testy(10 > 5)
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:babel-to-testy-ast] TestyAST Result:
+@cmdr-dev/testy-babel-plugin-test:test: {
+@cmdr-dev/testy-babel-plugin-test:test:   testyAST: { validation: { expression: '10 > 5', loc: [ 1, 6 ] }, with: [] }
+@cmdr-dev/testy-babel-plugin-test:test: }
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Compiling TestyAST to TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "10 > 5"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "10 > 5"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: BinaryExpression
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Node count: 3
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] TestyTarget generated successfully
+@cmdr-dev/testy-babel-plugin-test:test: 
+@cmdr-dev/testy-babel-plugin-test:test: stdout | src/runtime.test.ts > Layer 5: Runtime Validation > Basic Expression Evaluation > should throw for a failing expression
+@cmdr-dev/testy-babel-plugin-test:test: Found testy call: testy(10 < 5)
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:babel-to-testy-ast] TestyAST Result:
+@cmdr-dev/testy-babel-plugin-test:test: {
+@cmdr-dev/testy-babel-plugin-test:test:   testyAST: { validation: { expression: '10 < 5', loc: [ 1, 6 ] }, with: [] }
+@cmdr-dev/testy-babel-plugin-test:test: }
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Compiling TestyAST to TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "10 < 5"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "10 < 5"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: BinaryExpression
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Node count: 3
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] TestyTarget generated successfully
+@cmdr-dev/testy-babel-plugin-test:test: 
+@cmdr-dev/testy-babel-plugin-test:test: stdout | src/runtime.test.ts > Layer 5: Runtime Validation > Basic Expression Evaluation > should skip disabled validations
+@cmdr-dev/testy-babel-plugin-test:test: Found testy call: testy(false)
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:babel-to-testy-ast] TestyAST Result:
+@cmdr-dev/testy-babel-plugin-test:test: {
+@cmdr-dev/testy-babel-plugin-test:test:   testyAST: { validation: { expression: 'false', loc: [ 1, 6 ] }, with: [] }
+@cmdr-dev/testy-babel-plugin-test:test: }
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Compiling TestyAST to TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "false"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "false"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: BooleanLiteral
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Node count: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] TestyTarget generated successfully
+@cmdr-dev/testy-babel-plugin-test:test: 
+@cmdr-dev/testy-babel-plugin-test:test: stdout | src/runtime.test.ts > Layer 5: Runtime Validation > Context Building > should evaluate with expressions for context
+@cmdr-dev/testy-babel-plugin-test:test: Found testy call: testy(value > min)
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:babel-to-testy-ast] TestyAST Result:
+@cmdr-dev/testy-babel-plugin-test:test: {
+@cmdr-dev/testy-babel-plugin-test:test:   testyAST: {
+@cmdr-dev/testy-babel-plugin-test:test:     validation: { expression: 'value > min', loc: [ 1, 6 ] },
+@cmdr-dev/testy-babel-plugin-test:test:     with: [
+@cmdr-dev/testy-babel-plugin-test:test:       { name: 'value', expression: '10', loc: [ 1, 33 ] },
+@cmdr-dev/testy-babel-plugin-test:test:       { name: 'min', expression: '5', loc: [ 1, 49 ] }
+@cmdr-dev/testy-babel-plugin-test:test:     ]
+@cmdr-dev/testy-babel-plugin-test:test:   }
+@cmdr-dev/testy-babel-plugin-test:test: }
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Compiling TestyAST to TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "value > min"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "value > min"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: BinaryExpression
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Node count: 3
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "10"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "10"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: NumericLiteral
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Node count: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "5"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "5"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: NumericLiteral
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Node count: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] TestyTarget generated successfully
+@cmdr-dev/testy-babel-plugin-test:test: 
+@cmdr-dev/testy-babel-plugin-test:test: stdout | src/runtime.test.ts > Layer 5: Runtime Validation > Context Building > should handle nested expressions
+@cmdr-dev/testy-babel-plugin-test:test: Found testy call: testy(obj.value > obj.min)
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:babel-to-testy-ast] TestyAST Result:
+@cmdr-dev/testy-babel-plugin-test:test: {
+@cmdr-dev/testy-babel-plugin-test:test:   testyAST: {
+@cmdr-dev/testy-babel-plugin-test:test:     validation: { expression: 'obj.value > obj.min', loc: [ 1, 6 ] },
+@cmdr-dev/testy-babel-plugin-test:test:     with: [
+@cmdr-dev/testy-babel-plugin-test:test:       {
+@cmdr-dev/testy-babel-plugin-test:test:         name: 'obj',
+@cmdr-dev/testy-babel-plugin-test:test:         expression: '{\n  value: 10,\n  min: 5\n}',
+@cmdr-dev/testy-babel-plugin-test:test:         loc: [ 1, 39 ]
+@cmdr-dev/testy-babel-plugin-test:test:       }
+@cmdr-dev/testy-babel-plugin-test:test:     ]
+@cmdr-dev/testy-babel-plugin-test:test:   }
+@cmdr-dev/testy-babel-plugin-test:test: }
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Compiling TestyAST to TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "obj.value > obj.min"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "obj.value > obj.min"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: BinaryExpression
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Node count: 5
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "{
+@cmdr-dev/testy-babel-plugin-test:test:   value: 10,
+@cmdr-dev/testy-babel-plugin-test:test:   min: 5
+@cmdr-dev/testy-babel-plugin-test:test: }"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "{
+@cmdr-dev/testy-babel-plugin-test:test:   value: 10,
+@cmdr-dev/testy-babel-plugin-test:test:   min: 5
+@cmdr-dev/testy-babel-plugin-test:test: }"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: {
+@cmdr-dev/testy-babel-plugin-test:test:   message: 'Missing testy expression nodes',
+@cmdr-dev/testy-babel-plugin-test:test:   code: 'TRANSFORMATION_INTERNAL_ERROR',
+@cmdr-dev/testy-babel-plugin-test:test:   details: {
+@cmdr-dev/testy-babel-plugin-test:test:     TestyAST: {
+@cmdr-dev/testy-babel-plugin-test:test:       validation: { expression: 'obj.value > obj.min', loc: [ 1, 6 ] },
+@cmdr-dev/testy-babel-plugin-test:test:       with: [
+@cmdr-dev/testy-babel-plugin-test:test:         {
+@cmdr-dev/testy-babel-plugin-test:test:           name: 'obj',
+@cmdr-dev/testy-babel-plugin-test:test:           expression: '{\n  value: 10,\n  min: 5\n}',
+@cmdr-dev/testy-babel-plugin-test:test:           loc: [ 1, 39 ]
+@cmdr-dev/testy-babel-plugin-test:test:         }
+@cmdr-dev/testy-babel-plugin-test:test:       ]
+@cmdr-dev/testy-babel-plugin-test:test:     },
+@cmdr-dev/testy-babel-plugin-test:test:     testyExprNodes: {}
+@cmdr-dev/testy-babel-plugin-test:test:   },
+@cmdr-dev/testy-babel-plugin-test:test:   stack: 'TransformationError: Missing testy expression nodes\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at Module.validateInputs (/Users/marko/cmdr/git/cmdr-dev-testy/packages/babel-plugin/src/layer4/target-validator.ts:45:15)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at buildTestyTarget (/Users/marko/cmdr/git/cmdr-dev-testy/packages/babel-plugin/src/layer4/target-builder.ts:96:9)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at Module.compileTestyAST (/Users/marko/cmdr/git/cmdr-dev-testy/packages/babel-plugin/src/layer4/target-builder.ts:55:20)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at processCode (/Users/marko/cmdr/git/cmdr-dev-testy/packages/babel-plugin-test/src/runtime.test.ts:39:24)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at /Users/marko/cmdr/git/cmdr-dev-testy/packages/babel-plugin-test/src/runtime.test.ts:139:26\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at file:///Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/@vitest+runner@1.6.1/node_modules/@vitest/runner/dist/index.js:135:14\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at file:///Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/@vitest+runner@1.6.1/node_modules/@vitest/runner/dist/index.js:60:26\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at runTest (file:///Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/@vitest+runner@1.6.1/node_modules/@vitest/runner/dist/index.js:781:17)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at runSuite (file:///Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/@vitest+runner@1.6.1/node_modules/@vitest/runner/dist/index.js:909:15)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at runSuite (file:///Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/@vitest+runner@1.6.1/node_modules/@vitest/runner/dist/index.js:909:15)'
+@cmdr-dev/testy-babel-plugin-test:test: }
+@cmdr-dev/testy-babel-plugin-test:test: 
+@cmdr-dev/testy-babel-plugin-test:test: stderr | src/runtime.test.ts > Layer 5: Runtime Validation > Context Building > should handle nested expressions
+@cmdr-dev/testy-babel-plugin-test:test: [ERROR] [babel-plugin:error-handling] Testy Internal Error:
+@cmdr-dev/testy-babel-plugin-test:test: 
+@cmdr-dev/testy-babel-plugin-test:test: stdout | src/runtime.test.ts > Layer 5: Runtime Validation > Message Formatting > should throw with custom message
+@cmdr-dev/testy-babel-plugin-test:test: Found testy call: testy(10 < 5)
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:babel-to-testy-ast] TestyAST Result:
+@cmdr-dev/testy-babel-plugin-test:test: {
+@cmdr-dev/testy-babel-plugin-test:test:   testyAST: {
+@cmdr-dev/testy-babel-plugin-test:test:     validation: { expression: '10 < 5', loc: [ 1, 6 ] },
+@cmdr-dev/testy-babel-plugin-test:test:     with: [],
+@cmdr-dev/testy-babel-plugin-test:test:     msg: { template: 'Value must be less than 5', loc: [ 1, 18 ] }
+@cmdr-dev/testy-babel-plugin-test:test:   }
+@cmdr-dev/testy-babel-plugin-test:test: }
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Compiling TestyAST to TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "10 < 5"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "10 < 5"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: BinaryExpression
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Node count: 3
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] TestyTarget generated successfully
+@cmdr-dev/testy-babel-plugin-test:test: 
+@cmdr-dev/testy-babel-plugin-test:test: stdout | src/runtime.test.ts > Layer 5: Runtime Validation > Message Formatting > should interpolate values in message template
+@cmdr-dev/testy-babel-plugin-test:test: Found testy call: testy(value < min)
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:babel-to-testy-ast] TestyAST Result:
+@cmdr-dev/testy-babel-plugin-test:test: {
+@cmdr-dev/testy-babel-plugin-test:test:   testyAST: {
+@cmdr-dev/testy-babel-plugin-test:test:     validation: { expression: 'value < min', loc: [ 1, 6 ] },
+@cmdr-dev/testy-babel-plugin-test:test:     with: [
+@cmdr-dev/testy-babel-plugin-test:test:       { name: 'value', expression: '10', loc: [ 1, 80 ] },
+@cmdr-dev/testy-babel-plugin-test:test:       { name: 'min', expression: '5', loc: [ 1, 96 ] }
+@cmdr-dev/testy-babel-plugin-test:test:     ],
+@cmdr-dev/testy-babel-plugin-test:test:     msg: {
+@cmdr-dev/testy-babel-plugin-test:test:       template: 'Value #{value} must be less than #{min}',
+@cmdr-dev/testy-babel-plugin-test:test:       loc: [ 1, 23 ]
+@cmdr-dev/testy-babel-plugin-test:test:     }
+@cmdr-dev/testy-babel-plugin-test:test:   }
+@cmdr-dev/testy-babel-plugin-test:test: }
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Compiling TestyAST to TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "value < min"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "value < min"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: BinaryExpression
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Node count: 3
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "10"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "10"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: NumericLiteral
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Node count: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "5"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "5"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: NumericLiteral
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Node count: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] TestyTarget generated successfully
+@cmdr-dev/testy-babel-plugin-test:test: 
+@cmdr-dev/testy-babel-plugin-test:test: stdout | src/runtime.test.ts > Layer 5: Runtime Validation > Error Handling > should include evaluation steps in validation errors
+@cmdr-dev/testy-babel-plugin-test:test: stderr | src/runtime.test.ts > Layer 5: Runtime Validation > Error Handling > should handle property access on null objects
+@cmdr-dev/testy-babel-plugin-test:test: [ERROR] [core:testy] Testy Internal Error:
+@cmdr-dev/testy-babel-plugin-test:test: Found testy call: testy(x > 5)
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:babel-to-testy-ast] TestyAST Result:
+@cmdr-dev/testy-babel-plugin-test:test: {
+@cmdr-dev/testy-babel-plugin-test:test: 
+@cmdr-dev/testy-babel-plugin-test:test:   testyAST: {
+@cmdr-dev/testy-babel-plugin-test:test:     validation: { expression: 'x > 5', loc: [ 1, 6 ] },
+@cmdr-dev/testy-babel-plugin-test:test:     with: [ { name: 'x', expression: '3', loc: [ 1, 23 ] } ]
+@cmdr-dev/testy-babel-plugin-test:test:   }
+@cmdr-dev/testy-babel-plugin-test:test: }
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Compiling TestyAST to TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "x > 5"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "x > 5"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: BinaryExpression
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Node count: 3
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "3"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "3"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: NumericLiteral
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Node count: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] TestyTarget generated successfully
+@cmdr-dev/testy-babel-plugin-test:test: 
+@cmdr-dev/testy-babel-plugin-test:test: stdout | src/runtime.test.ts > Layer 5: Runtime Validation > Error Handling > should handle property access on null objects
+@cmdr-dev/testy-babel-plugin-test:test: Found testy call: testy(user.profile.age > 18)
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:babel-to-testy-ast] TestyAST Result:
+@cmdr-dev/testy-babel-plugin-test:test: {
+@cmdr-dev/testy-babel-plugin-test:test:   testyAST: {
+@cmdr-dev/testy-babel-plugin-test:test:     validation: { expression: 'user.profile.age > 18', loc: [ 1, 6 ] },
+@cmdr-dev/testy-babel-plugin-test:test:     with: [ { name: 'user', expression: 'null', loc: [ 1, 42 ] } ]
+@cmdr-dev/testy-babel-plugin-test:test:   }
+@cmdr-dev/testy-babel-plugin-test:test: }
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Compiling TestyAST to TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "user.profile.age > 18"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "user.profile.age > 18"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: BinaryExpression
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Node count: 5
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "null"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "null"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: NullLiteral
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Node count: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] TestyTarget generated successfully
+@cmdr-dev/testy-babel-plugin-test:test: {
+@cmdr-dev/testy-babel-plugin-test:test:   message: 'Failed to evaluate node: user.profile',
+@cmdr-dev/testy-babel-plugin-test:test:   code: 'NODE_EVALUATION_INTERNAL_ERROR',
+@cmdr-dev/testy-babel-plugin-test:test:   details: undefined,
+@cmdr-dev/testy-babel-plugin-test:test:   stack: 'NodeEvaluationError: Failed to evaluate node: user.profile\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at evaluateNode (/Users/marko/cmdr/git/cmdr-dev-testy/packages/core/src/validation.ts:208:19)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at evaluateNode (/Users/marko/cmdr/git/cmdr-dev-testy/packages/core/src/validation.ts:181:32)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at evaluateNode (/Users/marko/cmdr/git/cmdr-dev-testy/packages/core/src/validation.ts:181:32)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at testyValidation (/Users/marko/cmdr/git/cmdr-dev-testy/packages/core/src/validation.ts:149:12)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at Module.__testy_validate (/Users/marko/cmdr/git/cmdr-dev-testy/packages/core/src/validation.ts:42:24)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at /Users/marko/cmdr/git/cmdr-dev-testy/packages/babel-plugin-test/src/runtime.test.ts:210:30\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at Proxy.assertThrows (/Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/chai@4.5.0/node_modules/chai/lib/chai/core/assertions.js:2644:7)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at Proxy.methodWrapper (/Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/chai@4.5.0/node_modules/chai/lib/chai/utils/addMethod.js:57:25)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at Proxy.<anonymous> (file:///Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/@vitest+expect@1.6.1/node_modules/@vitest/expect/dist/index.js:850:16)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at Proxy.overwritingMethodWrapper (/Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/chai@4.5.0/node_modules/chai/lib/chai/utils/overwriteMethod.js:78:33)'
+@cmdr-dev/testy-babel-plugin-test:test: }
+@cmdr-dev/testy-babel-plugin-test:test: 
+@cmdr-dev/testy-babel-plugin-test:test: stdout | src/runtime.test.ts > Layer 5: Runtime Validation > Error Handling > should wrap non-Testy errors during expression evaluation
+@cmdr-dev/testy-babel-plugin-test:test: Found testy call: testy(fn())
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:babel-to-testy-ast] TestyAST Result:
+@cmdr-dev/testy-babel-plugin-test:test: {
+@cmdr-dev/testy-babel-plugin-test:test:   testyAST: { validation: { expression: 'fn()', loc: [ 1, 6 ] }, with: [] }
+@cmdr-dev/testy-babel-plugin-test:test: }
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Compiling TestyAST to TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "fn()"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "fn()"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: CallExpression
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Node count: 2
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] TestyTarget generated successfully
+@cmdr-dev/testy-babel-plugin-test:test: {
+@cmdr-dev/testy-babel-plugin-test:test:   message: 'Failed to evaluate node: fn()',
+@cmdr-dev/testy-babel-plugin-test:test:   code: 'NODE_EVALUATION_INTERNAL_ERROR',
+@cmdr-dev/testy-babel-plugin-test:test:   details: undefined,
+@cmdr-dev/testy-babel-plugin-test:test:   stack: 'NodeEvaluationError: Failed to evaluate node: fn()\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at evaluateNode (/Users/marko/cmdr/git/cmdr-dev-testy/packages/core/src/validation.ts:208:19)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at testyValidation (/Users/marko/cmdr/git/cmdr-dev-testy/packages/core/src/validation.ts:149:12)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at Module.__testy_validate (/Users/marko/cmdr/git/cmdr-dev-testy/packages/core/src/validation.ts:42:24)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at /Users/marko/cmdr/git/cmdr-dev-testy/packages/babel-plugin-test/src/runtime.test.ts:232:30\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at Proxy.assertThrows (/Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/chai@4.5.0/node_modules/chai/lib/chai/core/assertions.js:2644:7)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at Proxy.methodWrapper (/Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/chai@4.5.0/node_modules/chai/lib/chai/utils/addMethod.js:57:25)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at Proxy.<anonymous> (file:///Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/@vitest+expect@1.6.1/node_modules/@vitest/expect/dist/index.js:850:16)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at Proxy.overwritingMethodWrapper (/Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/chai@4.5.0/node_modules/chai/lib/chai/utils/overwriteMethod.js:78:33)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at Proxy.<anonymous> (file:///Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/@vitest+expect@1.6.1/node_modules/@vitest/expect/dist/index.js:1324:19)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at Proxy.<anonymous> (file:///Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/@vitest+expect@1.6.1/node_modules/@vitest/expect/dist/index.js:800:17)'
+@cmdr-dev/testy-babel-plugin-test:test: }
+@cmdr-dev/testy-babel-plugin-test:test: 
+@cmdr-dev/testy-babel-plugin-test:test: stdout | src/runtime.test.ts > Layer 5: Runtime Validation > Three-Tier Error Handling > should allow ValidationErrors to bubble up
+@cmdr-dev/testy-babel-plugin-test:test: Found testy call: testy(x > 5)
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:babel-to-testy-ast] TestyAST Result:
+@cmdr-dev/testy-babel-plugin-test:test: {
+@cmdr-dev/testy-babel-plugin-test:test:   testyAST: {
+@cmdr-dev/testy-babel-plugin-test:test:     validation: { expression: 'x > 5', loc: [ 1, 6 ] },
+@cmdr-dev/testy-babel-plugin-test:test:     with: [ { name: 'x', expression: '3', loc: [ 1, 23 ] } ]
+@cmdr-dev/testy-babel-plugin-test:test:   }
+@cmdr-dev/testy-babel-plugin-test:test: }
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Compiling TestyAST to TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "x > 5"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "x > 5"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: BinaryExpression
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Node count: 3
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "3"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "3"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: NumericLiteral
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Node count: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] TestyTarget generated successfully
+@cmdr-dev/testy-babel-plugin-test:test: 
+@cmdr-dev/testy-babel-plugin-test:test: stdout | src/runtime.test.ts > Layer 5: Runtime Validation > Three-Tier Error Handling > should report but not throw InternalErrors
+@cmdr-dev/testy-babel-plugin-test:test: Found testy call: testy(badProperty.value > 0)
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:babel-to-testy-ast] TestyAST Result:
+@cmdr-dev/testy-babel-plugin-test:test: {
+@cmdr-dev/testy-babel-plugin-test:test:   testyAST: {
+@cmdr-dev/testy-babel-plugin-test:test:     validation: { expression: 'badProperty.value > 0', loc: [ 1, 6 ] },
+@cmdr-dev/testy-babel-plugin-test:test:     with: []
+@cmdr-dev/testy-babel-plugin-test:test:   }
+@cmdr-dev/testy-babel-plugin-test:test: }
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Compiling TestyAST to TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "badProperty.value > 0"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "badProperty.value > 0"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: BinaryExpression
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Node count: 4
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] TestyTarget generated successfully
+@cmdr-dev/testy-babel-plugin-test:test: {
+@cmdr-dev/testy-babel-plugin-test:test:   message: 'Failed to evaluate node: badProperty.value',
+@cmdr-dev/testy-babel-plugin-test:test:   code: 'NODE_EVALUATION_INTERNAL_ERROR',
+@cmdr-dev/testy-babel-plugin-test:test:   details: undefined,
+@cmdr-dev/testy-babel-plugin-test:test:   stack: 'NodeEvaluationError: Failed to evaluate node: badProperty.value\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at evaluateNode (/Users/marko/cmdr/git/cmdr-dev-testy/packages/core/src/validation.ts:208:19)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at evaluateNode (/Users/marko/cmdr/git/cmdr-dev-testy/packages/core/src/validation.ts:181:32)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at testyValidation (/Users/marko/cmdr/git/cmdr-dev-testy/packages/core/src/validation.ts:149:12)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at Module.__testy_validate (/Users/marko/cmdr/git/cmdr-dev-testy/packages/core/src/validation.ts:42:24)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at /Users/marko/cmdr/git/cmdr-dev-testy/packages/babel-plugin-test/src/runtime.test.ts:266:30\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at Proxy.assertThrows (/Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/chai@4.5.0/node_modules/chai/lib/chai/core/assertions.js:2644:7)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at Proxy.methodWrapper (/Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/chai@4.5.0/node_modules/chai/lib/chai/utils/addMethod.js:57:25)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at Proxy.<anonymous> (file:///Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/@vitest+expect@1.6.1/node_modules/@vitest/expect/dist/index.js:850:16)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at Proxy.overwritingMethodWrapper (/Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/chai@4.5.0/node_modules/chai/lib/chai/utils/overwriteMethod.js:78:33)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at Proxy.<anonymous> (file:///Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/@vitest+expect@1.6.1/node_modules/@vitest/expect/dist/index.js:1324:19)'
+@cmdr-dev/testy-babel-plugin-test:test: }
+@cmdr-dev/testy-babel-plugin-test:test: 
+@cmdr-dev/testy-babel-plugin-test:test: stdout | src/runtime.test.ts > Layer 5: Runtime Validation > Three-Tier Error Handling > should report but not throw user errors
+@cmdr-dev/testy-babel-plugin-test:test: Found testy call: testy(x)
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:babel-to-testy-ast] TestyAST Result:
+@cmdr-dev/testy-babel-plugin-test:test: {
+@cmdr-dev/testy-babel-plugin-test:test:   testyAST: {
+@cmdr-dev/testy-babel-plugin-test:test:     validation: { expression: 'x', loc: [ 1, 6 ] },
+@cmdr-dev/testy-babel-plugin-test:test:     with: [ { name: 'y', expression: '5', loc: [ 1, 19 ] } ]
+@cmdr-dev/testy-babel-plugin-test:test:   }
+@cmdr-dev/testy-babel-plugin-test:test: }
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Compiling TestyAST to TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "x"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "x"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: Identifier
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Node count: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating expression nodes for: "5"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parsing expression...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Parse expression: "5"
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Babel parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression extracted, type: NumericLiteral
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] AST parsed successfully
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Creating node generator...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Expression nodes generated, root ID: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Node count: 1
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Generating evaluator functions...
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:expr-generator] Evaluator functions attached to nodes
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] Generating TestyTarget
+@cmdr-dev/testy-babel-plugin-test:test: [DEBUG] [babel-plugin:target-builder] TestyTarget generated successfully
+@cmdr-dev/testy-babel-plugin-test:test: {
+@cmdr-dev/testy-babel-plugin-test:test:   message: 'Failed to evaluate node: x',
+@cmdr-dev/testy-babel-plugin-test:test:   code: 'NODE_EVALUATION_INTERNAL_ERROR',
+@cmdr-dev/testy-babel-plugin-test:test:   details: undefined,
+@cmdr-dev/testy-babel-plugin-test:test:   stack: 'NodeEvaluationError: Failed to evaluate node: x\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at evaluateNode (/Users/marko/cmdr/git/cmdr-dev-testy/packages/core/src/validation.ts:208:19)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at testyValidation (/Users/marko/cmdr/git/cmdr-dev-testy/packages/core/src/validation.ts:149:12)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at Module.__testy_validate (/Users/marko/cmdr/git/cmdr-dev-testy/packages/core/src/validation.ts:42:24)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at /Users/marko/cmdr/git/cmdr-dev-testy/packages/babel-plugin-test/src/runtime.test.ts:284:30\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at Proxy.assertThrows (/Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/chai@4.5.0/node_modules/chai/lib/chai/core/assertions.js:2644:7)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at Proxy.methodWrapper (/Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/chai@4.5.0/node_modules/chai/lib/chai/utils/addMethod.js:57:25)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at Proxy.<anonymous> (file:///Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/@vitest+expect@1.6.1/node_modules/@vitest/expect/dist/index.js:850:16)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at Proxy.overwritingMethodWrapper (/Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/chai@4.5.0/node_modules/chai/lib/chai/utils/overwriteMethod.js:78:33)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at Proxy.<anonymous> (file:///Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/@vitest+expect@1.6.1/node_modules/@vitest/expect/dist/index.js:1324:19)\n' +
+@cmdr-dev/testy-babel-plugin-test:test:     '    at Proxy.<anonymous> (file:///Users/marko/cmdr/git/cmdr-dev-testy/node_modules/.pnpm/@vitest+expect@1.6.1/node_modules/@vitest/expect/dist/index.js:800:17)'
+@cmdr-dev/testy-babel-plugin-test:test: }
+@cmdr-dev/testy-babel-plugin-test:test: 
+@cmdr-dev/testy-babel-plugin-test:test: stderr | src/runtime.test.ts > Layer 5: Runtime Validation > Error Handling > should wrap non-Testy errors during expression evaluation
+@cmdr-dev/testy-babel-plugin-test:test: [ERROR] [core:testy] Testy Internal Error:
+@cmdr-dev/testy-babel-plugin-test:test: 
+@cmdr-dev/testy-babel-plugin-test:test: stderr | src/runtime.test.ts > Layer 5: Runtime Validation > Three-Tier Error Handling > should report but not throw InternalErrors
+@cmdr-dev/testy-babel-plugin-test:test: [ERROR] [core:testy] Testy Internal Error:
+@cmdr-dev/testy-babel-plugin-test:test: 
+@cmdr-dev/testy-babel-plugin-test:test: stderr | src/runtime.test.ts > Layer 5: Runtime Validation > Three-Tier Error Handling > should report but not throw user errors
+@cmdr-dev/testy-babel-plugin-test:test: [ERROR] [core:testy] Testy Internal Error:
+@cmdr-dev/testy-babel-plugin-test:test: 
+@cmdr-dev/testy-babel-plugin-test:test: 
+@cmdr-dev/testy-babel-plugin-test:test:  Test Files  2 passed (2)
+@cmdr-dev/testy-babel-plugin-test:test:       Tests  15 passed (15)
+@cmdr-dev/testy-babel-plugin-test:test:    Start at  16:22:07
+@cmdr-dev/testy-babel-plugin-test:test:    Duration  1.08s (transform 446ms, setup 0ms, collect 1.10s, tests 94ms, environment 0ms, prepare 256ms)
+@cmdr-dev/testy-babel-plugin-test:test: 
+@cmdr-dev/testy-babel-plugin-test:test: 
+@cmdr-dev/testy-babel-plugin-test:test:  PASS  Waiting for file changes...
+@cmdr-dev/testy-babel-plugin-test:test:        press h to show help, press q to quit

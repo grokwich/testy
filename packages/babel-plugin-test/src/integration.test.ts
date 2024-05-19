@@ -9,6 +9,44 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 describe('Testy Babel Plugin Integration', () => {
+    it('minimal DSL transform result', () => {
+        // Load the fixture file
+        const fixturePath = path.resolve(__dirname, './fixtures/minimal.ts');
+        const code = fs.readFileSync(fixturePath, 'utf8');
+
+        // Transform with Babel
+        const result = transformSync(code, {
+            plugins: [testyPlugin],
+            parserOpts: {
+                plugins: ['typescript']
+            },
+            filename: 'simple.ts',
+            configFile: false,
+            babelrc: false
+        });
+
+        // Validate transformation
+        expect(result).not.toBeNull();
+
+        const transformedCode = result?.code || '';
+
+        // Log the transformed code for debugging
+        console.log('TRANSFORMED CODE:');
+        console.log(transformedCode);
+
+        expect(transformedCode).toContain('__testy_validate(');
+
+        // Confirm no original chain methods remain
+        expect(transformedCode).not.toContain('.msg(');
+
+        // Confirm structure of transformed code
+        expect(transformedCode).toContain('testy:');
+        expect(transformedCode).toContain('with:');
+
+        // Check for imports
+        expect(transformedCode).toContain('import { __testy_validate }');
+    });
+
     it('should transform testy DSL correctly', () => {
         // Load the fixture file
         const fixturePath = path.resolve(__dirname, './fixtures/simple.ts');
@@ -29,6 +67,11 @@ describe('Testy Babel Plugin Integration', () => {
         expect(result).not.toBeNull();
 
         const transformedCode = result?.code || '';
+
+        // Log the transformed code for debugging
+        console.log('TRANSFORMED CODE:');
+        console.log(transformedCode);
+
         expect(transformedCode).toContain('__testy_validate(');
 
         // Confirm no original chain methods remain
@@ -43,6 +86,7 @@ describe('Testy Babel Plugin Integration', () => {
         // Check for imports
         expect(transformedCode).toContain('import { __testy_validate }');
     });
+
 
     it('should pass runtime validation tests', () => {
         // Create a valid user

@@ -5,7 +5,7 @@
  * and transforming them into TestyAST structures.
  */
 
-export { findTestyCalls, isTestyCall } from './ast-finder.js';
+export { findTestyCalls, isTestyCall, initConfig, resetBindingCache } from './ast-finder.js';
 export { TestyDSLCursor } from './dsl-cursor.js';
 export { babelToTestyAST } from './babel-to-testy-ast.js';
 

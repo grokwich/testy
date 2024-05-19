@@ -23,10 +23,15 @@ export function generateTestyScript(
     const verifyArg = targetToBabelAST(testyTarget);
 
     // Create the function call
-    return t.callExpression(
+    const callExpr = t.callExpression(
         testyTestyId || t.identifier('__testy_validate'),
         [verifyArg]
     );
+
+    // Add a comment to mark this as processed to prevent chain methods from being added
+    (callExpr as any).skipProcessing = true;
+
+    return callExpr;
 }
 
 /**

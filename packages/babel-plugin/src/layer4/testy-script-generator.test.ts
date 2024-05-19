@@ -29,6 +29,8 @@ describe('L4: TestyScript Generator', () => {
 
             // Generate the script
             const result = generateTestyScript(testyTarget, null);
+            // console.log("Basic Functionality:")
+            // console.dir(result, {depth:null})
 
             // Verify it's a call expression
             expect(result.type).toBe('CallExpression');

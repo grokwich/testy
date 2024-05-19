@@ -94,21 +94,228 @@ function parseTestyDSL(path: NodePath): TestyAST | null {
 }
 ```
 
-### 2.  Check
+### 2. Identifying Testy Calls
+
+The system uses a sophisticated approach to identify Testy validation calls, supporting multiple usage patterns:
 
 ```typescript
-function isValidTestyCall(path: NodePath): boolean {
-  if (!path.isCallExpression()) {
-    return false;
-  }
+/**
+ * Determines if a NodePath represents a Testy validation call that should be transformed.
+ * 
+ * @param path Babel NodePath to check
+ * @returns true if this call should be transformed, false otherwise
+ */
+function isTestyCall(path: NodePath): boolean {
+  // Basic structure checks
+  if (!path.isCallExpression()) return false;
   
+  // Ensure we have exactly one argument (the validation expression)
+  const args = path.get('arguments');
+  if (args.length !== 1) return false;
+  
+  // Only handle direct identifiers as callees for now
   const callee = path.get('callee');
+  if (!callee.isIdentifier()) return false;
   
-  if (callee.isIdentifier() && callee.node.name === 'testy') {
-    return true;
+  const name = callee.node.name;
+  
+  // Lazily analyze bindings the first time we need them
+  if (!testyBindings) {
+    const program = path.scope.getProgramParent().path;
+    testyBindings = analyzeTestyBindings(program);
   }
   
-  return false;
+  // Check if the name is in any of our identified sets
+  return (
+    testyBindings.officialFactories.has(name) ||
+    testyBindings.clientFactories.has(name) ||
+    testyBindings.directImports.has(name)
+  );
+}
+```
+
+#### 2.1 Binding Analysis
+
+The system analyzes import declarations and variable assignments to identify Testy validation functions:
+
+```typescript
+/**
+ * Analyze a program to identify all possible Testy function bindings.
+ */
+function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
+  const officialFactories = new Set<string>();
+  const clientFactories = new Set<string>();
+  const directImports = new Set<string>();
+  
+  program.traverse({
+    ImportDeclaration(path) {
+      const source = path.node.source.value;
+      
+      // OFFICIAL PACKAGE HANDLING (non-configurable)
+      if (source.startsWith('@cmdr-dev/testy')) {
+        // Find createTesty imports
+        path.node.specifiers.forEach(specifier => {
+          const importedName = t.isImportSpecifier(specifier) && t.isIdentifier(specifier.imported) 
+            ? specifier.imported.name 
+            : 'default';
+          
+          if (importedName === 'createTesty' || importedName === 'default') {
+            const localName = specifier.local.name;
+            
+            // Track factory usage
+            trackFactoryCalls(path, localName, officialFactories);
+          }
+        });
+      }
+      
+      // CLIENT FACTORY HANDLING (configurable)
+      if (config.clientFactories.modulePatterns.some(pattern => source.includes(pattern))) {
+        path.node.specifiers.forEach(specifier => {
+          const localName = specifier.local.name;
+          
+          // Check if this import matches any of our factory function names
+          if (config.clientFactories.functionNames.some(name => 
+              localName === name || localName.includes(name))) {
+            
+            // Track usage of this client factory
+            trackFactoryCalls(path, localName, clientFactories);
+          }
+        });
+      }
+      
+      // DIRECT IMPORT HANDLING (configurable)
+      if (config.directImports.modulePatterns.some(pattern => source.includes(pattern))) {
+        path.node.specifiers.forEach(specifier => {
+          if (specifier.local) {
+            directImports.add(specifier.local.name);
+          }
+        });
+      }
+    }
+  });
+  
+  return { officialFactories, clientFactories, directImports };
+}
+```
+
+#### 2.2 Factory Call Tracking
+
+For factory functions, the system tracks variable declarations that use these factories:
+
+```typescript
+/**
+ * Track function calls to a factory and record the resulting variables.
+ */
+function trackFactoryCalls(
+  path: NodePath, 
+  factoryName: string, 
+  resultSet: Set<string>
+) {
+  // Search the scope for variable declarations using the factory
+  path.scope.path.traverse({
+    VariableDeclarator(varPath) {
+      if (
+        t.isIdentifier(varPath.node.id) && 
+        t.isCallExpression(varPath.node.init) &&
+        t.isIdentifier(varPath.node.init.callee) &&
+        varPath.node.init.callee.name === factoryName
+      ) {
+        // Record the variable name as a TestyCall creator
+        resultSet.add(varPath.node.id.name);
+      }
+    }
+  });
+}
+```
+
+#### 2.3 Configuration
+
+The system supports customizing client factory and direct import patterns through a configuration file:
+
+```typescript
+// Default configuration
+const DEFAULT_CONFIG = {
+  clientFactories: {
+    modulePatterns: ['/testy'],
+    functionNames: ['getTesty']
+  },
+  directImports: {
+    modulePatterns: ['testies']
+  },
+  debug: {
+    logBindingResolution: false
+  }
+};
+```
+
+Example `.testyrc.json` configuration:
+
+```json
+{
+  "clientFactories": {
+    "modulePatterns": ["/testy", "/validation"],
+    "functionNames": ["getTesty", "createValidator"]
+  },
+  "directImports": {
+    "modulePatterns": ["testies", "validators"]
+  },
+  "debug": {
+    "logBindingResolution": true
+  }
+}
+```
+
+#### 2.4 Supported Usage Patterns
+
+The system supports three main usage patterns:
+
+1. **Official Package Factory**:
+   ```typescript
+   import { createTesty } from '@cmdr-dev/testy';
+   const assert = createTesty();
+   assert(x > 5);
+   ```
+
+2. **Custom Factory Function**:
+   ```typescript
+   import { getTesty } from './utils/testy';
+   const verify = getTesty();
+   verify(x > 5);
+   ```
+
+3. **Direct Import**:
+   ```typescript
+   import { validate } from './my-testies';
+   validate(x > 5);
+   ```
+
+#### 2.5 Runtime Safety
+
+For calls that aren't properly transformed, a runtime error provides clear guidance:
+
+```typescript
+export function testy(predicateExpr: any): any {
+  // Get current module info
+  const stack = new Error().stack || '';
+  const moduleMatch = stack.match(/at\s+(.+)\s+\((.+\.js):(\d+):(\d+)\)/);
+  const modulePath = moduleMatch?.[2] || 'unknown';
+  
+  // Only show error once per module
+  if (!shownErrorModules.has(modulePath)) {
+    shownErrorModules.add(modulePath);
+    
+    throw new Error(
+      'Testy call not transformed! This runtime error means the Babel plugin ' +
+      'did not transform this testy() call during build.\n\n' +
+      'Source location: ' + modulePath + '\n\n' +
+      'Make sure your calls follow one of the supported patterns...'
+    );
+  } else {
+    // Simpler subsequent error for the same module
+    throw new Error(
+      `Testy call not transformed at ${modulePath}`
+    );
+  }
 }
 ```
 

@@ -23,35 +23,30 @@ export function parseJavascript(js_source: string): any {
 }
 
 /**
+ * Predicate for finding any function call with a single argument
+ * Useful for simple test cases where we just need any function call
+ */
+export const singleArgCallPredicate = (path: NodePath<t.CallExpression>): boolean => {
+    return path.node.arguments.length === 1;
+};
+
+/**
+ * Predicate for finding testy function calls specifically
+ */
+export const testyCallPredicate = (path: NodePath<t.CallExpression>): boolean => {
+    const callee = path.get('callee');
+    return callee.isIdentifier() && callee.node.name === 'testy';
+};
+
+/**
  * Find the first testy call expression in parsed code
- * This specifically looks for functions named "testy"
+ * This is a convenience wrapper around findCallExpression with the testyCallPredicate
  *
  * @param source Source code to parse
  * @returns NodePath of the first testy call expression
  */
 export function findFirstCallExpression(source: string): NodePath<t.CallExpression> | null {
-    // Parse the source code
-    const ast = parseJavascript(source);
-
-    let callExprPath: NodePath<t.CallExpression> | null = null;
-
-    // Find the first testy call expression
-    (traverse as unknown as TraverseFn)(ast, {
-        CallExpression(path: NodePath) {
-            const callee = path.get('callee');
-            if (
-                !callExprPath &&
-                callee.isIdentifier() &&
-                callee.node.name === 'testy'
-            ) {
-                callExprPath = path as NodePath<t.CallExpression>;
-                console.debug(`Found testy call: ${path.toString()}`);
-                path.stop();
-            }
-        }
-    });
-
-    return callExprPath;
+    return findCallExpression(source, testyCallPredicate);
 }
 
 /**

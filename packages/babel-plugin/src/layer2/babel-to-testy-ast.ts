@@ -9,6 +9,7 @@ import * as t from '@babel/types';
 import { NodePath } from '@babel/traverse';
 import { getLogger } from '@cmdr-dev/testy-shared';
 import { TestyAST } from '@cmdr-dev/testy-core';
+import { isTestyCall } from './ast-finder.js';
 
 // Module logger
 const logger = getLogger('babel-plugin:babel-to-testy-ast');
@@ -21,9 +22,9 @@ const logger = getLogger('babel-plugin:babel-to-testy-ast');
  */
 export function babelToTestyAST(path: NodePath<t.CallExpression>): TestyAST | null {
     try {
-        // Validate that this is a testy() call
-        if (!path.isCallExpression()) {
-            logger.debug('Not a call expression');
+        // Basic sanity check - must be a call expression with a single argument
+        if (!path.isCallExpression() || path.node.arguments.length !== 1) {
+            logger.debug('Not a valid call expression with a single argument');
             return null;
         }
 

@@ -28,7 +28,15 @@ const logger = getLogger('core:testy');
  * @returns true if validation succeeds, never returns false (throws instead)
  * @throws ValidationError if validation fails
  */
-export function __testy_validate(testyTarget: TestyTarget, context: Record<string, any> = {}): boolean {
+export function __testy_validate(testyTarget: TestyTarget | undefined, context: Record<string, any> = {}): boolean {
+    // Check for invalid target (likely due to missing transformation)
+    if (!testyTarget || !testyTarget.validation || !testyTarget.validation.nodes) {
+        throw new Error(
+            'Testy validation called with invalid target. This is likely a bug in the Babel ' +
+            'transformation. Please report this issue with a reproducible example.'
+        );
+    }
+
     // Skip if disabled
     if (testyTarget.enabled === false) {
         return true;

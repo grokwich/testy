@@ -14,6 +14,7 @@
     "scripts": {
         "build": "tsc -b",
         "test": "vitest",
+        "test:minimal": "vitest integration.test.ts --run -t \"minimal DSL transform result\"",
         "test:coverage": "vitest run --coverage",
         "clean": "rm -rf dist coverage reports && rm -f tsconfig.tsbuildinfo"
     },

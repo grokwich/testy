@@ -20,6 +20,56 @@ export { __testy_validate } from './validation.js';
 // Module logger
 const logger = getLogger('core');
 
+// Set to track which modules have already shown the error message
+const shownErrorModules = new Set<string>();
+
+/**
+ * Runtime testy function that should be replaced during transformation.
+ * This function is called when the Babel plugin fails to transform a testy call.
+ *
+ * @param predicateExpr The predicate expression to validate
+ * @returns A TestyDSL instance (but will throw an error first)
+ */
+export function testy(predicateExpr: any): TestyDSL {
+    // Get current module info from stack trace
+    const stack = new Error().stack || '';
+    const moduleMatch = stack.match(/at\s+(.+)\s+\((.+\.js):(\d+):(\d+)\)/);
+    const modulePath = moduleMatch?.[2] || 'unknown';
+    const lineNumber = moduleMatch?.[3] || '?';
+    const columnNumber = moduleMatch?.[4] || '?';
+
+    // Only show detailed error once per module
+    if (!shownErrorModules.has(modulePath)) {
+        shownErrorModules.add(modulePath);
+
+        // Detailed error with full explanation
+        throw new Error(
+            'Testy call not transformed! This runtime error means the Babel plugin ' +
+            'did not transform this testy() call during build.\n\n' +
+            'Source location: ' + modulePath + ':' + lineNumber + ':' + columnNumber + '\n\n' +
+            'Possible causes:\n' +
+            '1. Babel plugin not configured in your build process\n' +
+            '2. Testy call not recognized due to naming/import pattern\n\n' +
+            'Make sure your calls follow one of these patterns:\n\n' +
+            '1. Created from the official package: import { createTesty } from "@cmdr-dev/testy"\n' +
+            '   const assert = createTesty()\n' +
+            '   assert(condition)\n\n' +
+            '2. Created from your custom factory: import { getTesty } from "./validation/testy"\n' +
+            '   const verify = getTesty()\n' +
+            '   verify(condition)\n\n' +
+            '3. Directly imported from your module: import { verify } from "./my-testies"\n' +
+            '   verify(condition)\n\n' +
+            'You can configure custom patterns in .testyrc.json.\n\n' +
+            'For detailed binding resolution logging, set debug.logBindingResolution: true in your config.'
+        );
+    } else {
+        // Simpler subsequent error for the same module
+        throw new Error(
+            `Testy call not transformed at ${modulePath}:${lineNumber}`
+        );
+    }
+}
+
 /**
  * Type definition for a validation function.
  */
