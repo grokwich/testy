@@ -287,6 +287,32 @@ function target_expr_node_toBabelAST(node: any): t.ObjectExpression {
 }
 
 /**
+ * Create a concise arrow function expression.
+ *
+ * @param params Function parameters
+ * @param body Function body
+ * @param expressionBody Whether to use expression body (true) or block statement (false)
+ * @returns Arrow function expression
+ */
+function createArrowFunction(
+    params: t.Identifier[],
+    body: t.Expression | t.BlockStatement,
+    expressionBody: boolean = true
+): t.ArrowFunctionExpression {
+    // Create the arrow function
+    const arrowFunction = t.arrowFunctionExpression(
+        params,
+        body,
+        expressionBody
+    );
+
+    // Ensure the generated code doesn't include 'async'
+    arrowFunction.async = false;
+
+    return arrowFunction;
+}
+
+/**
  * Generate an appropriate evaluator function for a node based on its type.
  * Optimized for bottom-up evaluation where child nodes are already evaluated.
  *
@@ -299,19 +325,15 @@ function generateEvaluatorFunction(node: any): t.ArrowFunctionExpression {
 
     // For simple identifiers, use resolve() utility
     if (isSimpleIdentifier(node.code)) {
-        return t.arrowFunctionExpression(
+        return createArrowFunction(
             [ctxParam, resParam],
-            t.blockStatement([
-                t.returnStatement(
-                    t.callExpression(
-                        t.identifier('resolve'),
-                        [
-                            ctxParam,
-                            t.stringLiteral(node.code)
-                        ]
-                    )
-                )
-            ])
+            t.callExpression(
+                t.identifier('resolve'),
+                [
+                    ctxParam,
+                    t.stringLiteral(node.code)
+                ]
+            )
         );
     }
 
@@ -338,11 +360,9 @@ function generateEvaluatorFunction(node: any): t.ArrowFunctionExpression {
             literalValue = t.identifier(node.code);
         }
 
-        return t.arrowFunctionExpression(
+        return createArrowFunction(
             [ctxParam, resParam],
-            t.blockStatement([
-                t.returnStatement(literalValue)
-            ])
+            literalValue
         );
     }
 
@@ -356,26 +376,21 @@ function generateEvaluatorFunction(node: any): t.ArrowFunctionExpression {
             const operator = extractOperator(node.code);
 
             // Create a simplified function that assumes child results are already in res
-            return t.arrowFunctionExpression(
+            return createArrowFunction(
                 [ctxParam, resParam],
-                t.blockStatement([
-                    // Return the binary operation result using cached values
-                    t.returnStatement(
-                        t.binaryExpression(
-                            operator,
-                            t.memberExpression(
-                                resParam,
-                                t.numericLiteral(leftId),
-                                true
-                            ),
-                            t.memberExpression(
-                                resParam,
-                                t.numericLiteral(rightId),
-                                true
-                            )
-                        )
+                t.binaryExpression(
+                    operator,
+                    t.memberExpression(
+                        resParam,
+                        t.numericLiteral(leftId),
+                        true
+                    ),
+                    t.memberExpression(
+                        resParam,
+                        t.numericLiteral(rightId),
+                        true
                     )
-                ])
+                )
             );
         }
     }
@@ -390,22 +405,17 @@ function generateEvaluatorFunction(node: any): t.ArrowFunctionExpression {
             const property = extractProperty(node.code);
 
             if (property) {
-                return t.arrowFunctionExpression(
+                return createArrowFunction(
                     [ctxParam, resParam],
-                    t.blockStatement([
-                        // Return the property value directly from the cached object
-                        t.returnStatement(
-                            t.memberExpression(
-                                t.memberExpression(
-                                    resParam,
-                                    t.numericLiteral(objectId),
-                                    true
-                                ),
-                                t.identifier(property),
-                                false
-                            )
-                        )
-                    ])
+                    t.memberExpression(
+                        t.memberExpression(
+                            resParam,
+                            t.numericLiteral(objectId),
+                            true
+                        ),
+                        t.identifier(property),
+                        false
+                    )
                 );
             }
         }
@@ -419,41 +429,33 @@ function generateEvaluatorFunction(node: any): t.ArrowFunctionExpression {
             const [leftId, rightId] = childIds;
             const operator = node.code.includes('&&') ? '&&' : '||';
 
-            return t.arrowFunctionExpression(
+            return createArrowFunction(
                 [ctxParam, resParam],
-                t.blockStatement([
-                    t.returnStatement(
-                        t.logicalExpression(
-                            operator as '&&' | '||',
-                            t.memberExpression(
-                                resParam,
-                                t.numericLiteral(leftId),
-                                true
-                            ),
-                            t.memberExpression(
-                                resParam,
-                                t.numericLiteral(rightId),
-                                true
-                            )
-                        )
+                t.logicalExpression(
+                    operator as '&&' | '||',
+                    t.memberExpression(
+                        resParam,
+                        t.numericLiteral(leftId),
+                        true
+                    ),
+                    t.memberExpression(
+                        resParam,
+                        t.numericLiteral(rightId),
+                        true
                     )
-                ])
+                )
             );
         }
     }
 
     // For all other cases, use the node code directly with eval
     // This is a fallback for complex expressions
-    return t.arrowFunctionExpression(
+    return createArrowFunction(
         [ctxParam, resParam],
-        t.blockStatement([
-            t.returnStatement(
-                t.callExpression(
-                    t.identifier('eval'),
-                    [t.stringLiteral(node.code)]
-                )
-            )
-        ])
+        t.callExpression(
+            t.identifier('eval'),
+            [t.stringLiteral(node.code)]
+        )
     );
 }
 
