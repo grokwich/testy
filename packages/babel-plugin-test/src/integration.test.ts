@@ -111,7 +111,7 @@ describe('Testy Babel Plugin Integration', () => {
             // This is just a validation of the test setup, not the actual runtime test
             // Real runtime testing would require the ability to transform and run the code
             const transformed = transformSync(`
-                import { assert } from './testy';
+                import { assert } from './testies';
                 assert(true).msg("This should pass");
             `, {
                 plugins: [testyPlugin],
@@ -122,7 +122,7 @@ describe('Testy Babel Plugin Integration', () => {
                 configFile: false,
                 babelrc: false
             });
-
+            console.log("== transformed:\n", transformed?.code)
             expect(transformed?.code).toContain('__testy_validate({');
         }).not.toThrow();
     });

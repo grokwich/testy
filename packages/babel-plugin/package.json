@@ -12,7 +12,7 @@
     },
     "scripts": {
         "build": "tsc -b",
-        "test": "vitest",
+        "test": "vitest run",
         "test:gen": "vitest layer4/testy-script-generator.test.ts",
         "test:gen2": "vitest layer4/testy-script-generator.test.ts -t \"minimal DSL transform result\"",
         "test:coverage": "vitest run --coverage",

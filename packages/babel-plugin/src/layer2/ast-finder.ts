@@ -21,11 +21,12 @@ const OFFICIAL_FACTORY_NAME = 'createTesty';
 // Default configuration for client-specific rules
 const DEFAULT_CONFIG = {
     clientFactories: {
-        modulePatterns: ['/testy'],
+        modulePatterns: ['testy', 'testies'],
         functionNames: ['getTesty']
     },
     directImports: {
-        modulePatterns: ['testies']
+        modulePatterns: ['testy', 'testies'],
+        functionNames: ['assert', 'testy']
     },
     debug: {
         logBindingResolution: false
@@ -58,6 +59,8 @@ export function resetBindingCache(): void {
  */
 export function initConfig(): void {
     config = loadConfig();
+    // Reset binding cache when initializing config
+    resetBindingCache();
     if (config.debug.logBindingResolution) {
         logger.debug('Testy configuration loaded', { config });
     }
@@ -228,6 +231,16 @@ export function isTestyCall(path: NodePath): boolean {
     const isClientFactory = testyBindings.clientFactories.has(name);
     const isDirectImport = testyBindings.directImports.has(name);
 
+    // Always log for debugging
+    console.log(`Checking if ${name}() is a Testy call:`, {
+        name,
+        isOfficialFactory,
+        isClientFactory,
+        isDirectImport,
+        directImports: Array.from(testyBindings.directImports),
+        location: path.node.loc ? `${path.node.loc.start.line}:${path.node.loc.start.column}` : 'unknown'
+    });
+
     // Log the result if debugging is enabled
     if (isOfficialFactory || isClientFactory || isDirectImport) {
         if (config.debug.logBindingResolution) {
@@ -291,9 +304,32 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
 
             // DIRECT IMPORT HANDLING (configurable)
             if (config.directImports.modulePatterns.some(pattern => source.includes(pattern))) {
+                console.log(`Found import from module matching directImports pattern: ${source}`);
                 path.node.specifiers.forEach(specifier => {
                     if (specifier.local) {
-                        directImports.add(specifier.local.name);
+                        const localName = specifier.local.name;
+
+                        // If functionNames is defined and not empty, filter by function name
+                        if (config.directImports.functionNames &&
+                            config.directImports.functionNames.length > 0) {
+
+                            // Get the imported name (could be different from local name)
+                            let importedName = localName;
+                            if (t.isImportSpecifier(specifier) && specifier.imported && t.isIdentifier(specifier.imported)) {
+                                importedName = specifier.imported.name;
+                            }
+
+                            // Check if this import matches any of our function names
+                            if (config.directImports.functionNames.some(name =>
+                                importedName === name || importedName.includes(name))) {
+                                directImports.add(localName);
+                                console.log(`Added direct import: ${localName} (matched function name)`);
+                            }
+                        } else {
+                            // If no functionNames defined, add all imports from matching modules
+                            directImports.add(localName);
+                            console.log(`Added direct import: ${localName} (no function name filter)`);
+                        }
                     }
                 });
             }
