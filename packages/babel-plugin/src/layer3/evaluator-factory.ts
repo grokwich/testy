@@ -7,7 +7,8 @@
 import { getLogger } from '@cmdr-dev/testy-shared';
 import {
     NodeEvaluationError,
-    TestyError
+    TestyError,
+    resolve
 } from '@cmdr-dev/testy-core';
 import { ExprNode, ExprNodes, NodeGenerationError } from './expr-generator.js';
 
@@ -70,7 +71,7 @@ function createEvaluatorFunction(
         if (isSimpleIdentifier(code)) {
             return (ctx, res) => {
                 try {
-                    return ctx[code] !== undefined ? ctx[code] : eval(code);
+                    return resolve(ctx, code);
                 } catch (error) {
                     throw new NodeEvaluationError(
                         `Failed to evaluate identifier: ${code}`,
@@ -317,7 +318,7 @@ function createEvaluatorFunction(
             try {
                 // For simple cases, try direct evaluation
                 if (isSimpleIdentifier(code)) {
-                    return ctx[code] !== undefined ? ctx[code] : eval(code);
+                    return resolve(ctx, code);
                 }
                 if (isLiteral(code)) {
                     return eval(code);

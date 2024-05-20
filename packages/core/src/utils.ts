@@ -106,3 +106,16 @@ export function extractTemplateVars(template: string): string[] {
 
     return Array.from(vars);
 }
+
+/**
+ * Get a value from context, falling back to global scope if not found.
+ * This reduces the size of generated code by replacing the common pattern:
+ * ctx.varName !== undefined ? ctx.varName : varName
+ *
+ * @param context The context object to check first
+ * @param varName The variable name to look up
+ * @returns The value from context if defined, otherwise from global scope
+ */
+export function resolve(context: Record<string, any>, varName: string): any {
+    return context[varName] !== undefined ? context[varName] : eval(varName);
+}

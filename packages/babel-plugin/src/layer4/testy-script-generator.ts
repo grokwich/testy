@@ -6,7 +6,7 @@
  */
 
 import * as t from '@babel/types';
-import { TestyTarget } from '@cmdr-dev/testy-core';
+import { TestyTarget, resolve } from '@cmdr-dev/testy-core';
 
 /**
  * Create the final __testy_validate() call with the given testy target.
@@ -297,28 +297,18 @@ function generateEvaluatorFunction(node: any): t.ArrowFunctionExpression {
     const ctxParam = t.identifier('ctx');
     const resParam = t.identifier('res');
 
-    // For simple identifiers, check context first
+    // For simple identifiers, use resolve() utility
     if (isSimpleIdentifier(node.code)) {
         return t.arrowFunctionExpression(
             [ctxParam, resParam],
             t.blockStatement([
                 t.returnStatement(
-                    t.conditionalExpression(
-                        t.binaryExpression(
-                            '!==',
-                            t.memberExpression(
-                                ctxParam,
-                                t.identifier(node.code),
-                                false
-                            ),
-                            t.identifier('undefined')
-                        ),
-                        t.memberExpression(
+                    t.callExpression(
+                        t.identifier('resolve'),
+                        [
                             ctxParam,
-                            t.identifier(node.code),
-                            false
-                        ),
-                        t.identifier(node.code)
+                            t.stringLiteral(node.code)
+                        ]
                     )
                 )
             ])
