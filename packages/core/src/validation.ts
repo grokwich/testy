@@ -2,7 +2,7 @@
  * Runtime validation system for Testy.
  */
 
-import { TestyTarget } from "./types.js";
+import { TestyTarget, ExprNodes } from "./types.js";
 import {
     ValidationError,
     TestyError,
@@ -140,10 +140,7 @@ function buildWithContext(testyTarget: TestyTarget, outerContext: Record<string,
  * @param context Context object
  * @returns Evaluation result
  */
-function testyValidation(nodes: Record<number, any>, context: Record<string, any>): any {
-    // Track results for each node
-    const results: Record<number, any> = {};
-
+function testyValidation(nodes: ExprNodes, context: Record<string, any>): any {
     // Find root node
     const rootId = findRootNode(nodes);
 
@@ -153,72 +150,66 @@ function testyValidation(nodes: Record<number, any>, context: Record<string, any
         );
     }
 
-    // Evaluate from root (recursively evaluates children first)
-    return evaluateNode(rootId, nodes, context, results);
+    try {
+        // Use the optimized bottom-up evaluator
+        return evaluateBottomUp(nodes, context, rootId);
+    } catch (err: unknown) {
+        // Errors from evaluateBottomUp are already properly wrapped
+        throw err;
+    }
 }
 
 /**
- * Evaluate a node and its dependencies.
+ * Evaluate nodes in bottom-up order (optimize for performance).
+ * This evaluates nodes in reverse ID order to ensure all children are evaluated
+ * before their parents, which is more efficient than recursive traversal.
  *
- * @param nodeId Node ID to evaluate
  * @param nodes All nodes
  * @param context Context object
- * @param results Results cache
+ * @param rootId Root node ID to start evaluation from
  * @returns Evaluation result
  */
-function evaluateNode(
-    nodeId: number,
-    nodes: Record<number, any>,
+function evaluateBottomUp(
+    nodes: ExprNodes,
     context: Record<string, any>,
-    results: Record<number, any>
+    rootId: number
 ): any {
-    // Return cached result if available
-    if (nodeId in results) {
-        return results[nodeId];
-    }
+    // Results cache
+    const results: Record<number, any> = {};
 
-    const node = nodes[nodeId];
+    // Sort node IDs in reverse order (highest to lowest)
+    const nodeIds = Object.keys(nodes)
+        .map(id => parseInt(id, 10))
+        .sort((a, b) => b - a);
 
-    // First evaluate child nodes (any node that has this node as parent)
-    const children = Object.entries(nodes)
-        .filter(([_, n]) => n.parent === nodeId)
-        .map(([id]) => Number(id));
-
-    for (const childId of children) {
+    // Evaluate all nodes in reverse order
+    for (const id of nodeIds) {
         try {
-            results[childId] = evaluateNode(childId, nodes, context, results);
+            results[id] = nodes[id].eval(context, results);
         } catch (err: unknown) {
-            // Wrap non-TestyError exceptions
-            if (!(err instanceof TestyError)) {
-                const error = err instanceof Error ? err : new Error(String(err));
-                throw new NodeEvaluationError(`Failed to evaluate node: ${nodes[childId]?.code}`, {
-                    cause: err,
-                    details: {
-                        nodeId: childId,
-                        code: nodes[childId]?.code,
-                        originalError: error
-                    }
-                });
-            } else {
+            // Only propagate errors from the root node
+            if (id === rootId) {
+                // Wrap non-TestyError exceptions
+                if (!(err instanceof TestyError)) {
+                    const error = err instanceof Error ? err : new Error(String(err));
+                    throw new NodeEvaluationError(`Failed to evaluate node ${id}: ${nodes[id].code}`, {
+                        cause: error,
+                        details: {
+                            nodeId: id,
+                            code: nodes[id]?.code,
+                            originalError: error
+                        }
+                    });
+                }
                 throw err;
             }
+            // Otherwise continue evaluating other nodes
         }
     }
 
-    try {
-        // Evaluate this node
-        results[nodeId] = node.eval(context, results);
-        return results[nodeId];
-    } catch (err: unknown) {
-        // Wrap non-TestyError exceptions
-        if (!(err instanceof TestyError)) {
-            const error = err instanceof Error ? err : new Error(String(err));
-            throw new NodeEvaluationError(`Failed to evaluate node: ${node.code}`, { cause: err })
-        } else {
-            throw err;
-        }
-    }
+    return results[rootId];
 }
+
 
 /**
  * Format error message from TestyTarget and context.

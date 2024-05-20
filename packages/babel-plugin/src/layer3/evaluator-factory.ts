@@ -59,6 +59,13 @@ function createEvaluatorFunction(
     nodes: ExprNodes
 ): (ctx: any, res: Record<number, any>) => any {
     try {
+        // Find child nodes for this node
+        const childIds = Object.entries(nodes)
+            .filter(([_, entry]) => (entry as ExprNode).parent === nodeId)
+            .map(([id]) => Number(id));
+
+        logger.debug(`Creating evaluator for node ${nodeId} (${code}), children: ${childIds.join(', ')}`);
+
         // For leaf nodes (simple identifiers and literals)
         if (isSimpleIdentifier(code)) {
             return (ctx, res) => {
@@ -95,41 +102,208 @@ function createEvaluatorFunction(
 
         // For binary expressions
         if (isBinaryExpression(code) && !code.includes('&&') && !code.includes('||')) {
-            return createBinaryEvaluator(code, nodeId, nodes);
+            if (childIds.length === 2) {
+                const [leftId, rightId] = childIds;
+                const operator = extractOperator(code);
+
+                logger.debug(`Binary expression: ${code}, operator: ${operator}`);
+                logger.debug(`  Left operand (${leftId}): ${nodes[leftId].code}`);
+                logger.debug(`  Right operand (${rightId}): ${nodes[rightId].code}`);
+
+                return (ctx, res) => {
+                    try {
+                        // Ensure children are evaluated
+                        if (!(leftId in res)) {
+                            res[leftId] = nodes[leftId].eval(ctx, res);
+                        }
+                        if (!(rightId in res)) {
+                            res[rightId] = nodes[rightId].eval(ctx, res);
+                        }
+
+                        // Use the cached results
+                        return evaluateBinaryOperation(res[leftId], operator, res[rightId]);
+                    } catch (error) {
+                        throw new NodeEvaluationError(
+                            `Failed to evaluate binary expression: ${code}`,
+                            {
+                                cause: error,
+                                details: { nodeId, code, error, leftId, rightId }
+                            }
+                        );
+                    }
+                };
+            }
         }
 
         // For logical expressions (&&, ||)
         if (code.includes('&&') || code.includes('||')) {
-            return createLogicalEvaluator(code, nodeId, nodes);
+            if (childIds.length === 2) {
+                const [leftId, rightId] = childIds;
+                const operator = code.includes('&&') ? '&&' : '||';
+
+                logger.debug(`Logical expression: ${code}, operator: ${operator}`);
+                logger.debug(`  Left operand (${leftId}): ${nodes[leftId].code}`);
+                logger.debug(`  Right operand (${rightId}): ${nodes[rightId].code}`);
+
+                return (ctx, res) => {
+                    try {
+                        // Evaluate left operand first
+                        if (!(leftId in res)) {
+                            res[leftId] = nodes[leftId].eval(ctx, res);
+                        }
+
+                        // Short-circuit evaluation
+                        if (operator === '&&' && !res[leftId]) {
+                            return false;
+                        }
+                        if (operator === '||' && res[leftId]) {
+                            return true;
+                        }
+
+                        // Evaluate right operand if needed
+                        if (!(rightId in res)) {
+                            res[rightId] = nodes[rightId].eval(ctx, res);
+                        }
+
+                        // Return final result
+                        return operator === '&&' ?
+                            Boolean(res[leftId]) && Boolean(res[rightId]) :
+                            Boolean(res[leftId]) || Boolean(res[rightId]);
+                    } catch (error) {
+                        throw new NodeEvaluationError(
+                            `Failed to evaluate logical expression: ${code}`,
+                            {
+                                cause: error,
+                                details: { nodeId, code, error, leftId, rightId }
+                            }
+                        );
+                    }
+                };
+            }
         }
 
         // For member expressions
         if (isMemberExpression(code)) {
-            return createMemberEvaluator(code, nodeId, nodes);
+            if (childIds.length > 0) {
+                const objectId = childIds[0];
+                const property = extractProperty(code);
+
+                logger.debug(`Member expression: ${code}, property: ${property}`);
+                logger.debug(`  Object (${objectId}): ${nodes[objectId].code}`);
+
+                return (ctx, res) => {
+                    try {
+                        // Ensure object is evaluated
+                        if (!(objectId in res)) {
+                            res[objectId] = nodes[objectId].eval(ctx, res);
+                        }
+
+                        const object = res[objectId];
+
+                        // Check for null/undefined
+                        if (object === null || object === undefined) {
+                            throw new NodeEvaluationError(
+                                `Cannot access property '${property}' of ${object}`,
+                                {
+                                    details: { nodeId, code, object, property }
+                                }
+                            );
+                        }
+
+                        return object[property];
+                    } catch (error) {
+                        throw new NodeEvaluationError(
+                            `Failed to evaluate member expression: ${code}`,
+                            {
+                                cause: error,
+                                details: { nodeId, code, error, objectId, property }
+                            }
+                        );
+                    }
+                };
+            }
         }
 
         // For function calls
         if (isFunctionCall(code)) {
-            return createFunctionCallEvaluator(code, nodeId, nodes);
+            if (childIds.length > 0) {
+                const calleeId = childIds[0];
+                const argIds = childIds.slice(1);
+
+                logger.debug(`Function call: ${code}`);
+                logger.debug(`  Callee (${calleeId}): ${nodes[calleeId].code}`);
+                argIds.forEach((argId, i) => {
+                    logger.debug(`  Arg ${i} (${argId}): ${nodes[argId].code}`);
+                });
+
+                return (ctx, res) => {
+                    try {
+                        // Ensure callee is evaluated
+                        if (!(calleeId in res)) {
+                            res[calleeId] = nodes[calleeId].eval(ctx, res);
+                        }
+
+                        const func = res[calleeId];
+
+                        // Check if the function exists
+                        if (typeof func !== 'function') {
+                            throw new NodeEvaluationError(
+                                `${func} is not a function`,
+                                {
+                                    details: { nodeId, code, func }
+                                }
+                            );
+                        }
+
+                        // Evaluate arguments
+                        const args = argIds.map(argId => {
+                            if (!(argId in res)) {
+                                res[argId] = nodes[argId].eval(ctx, res);
+                            }
+                            return res[argId];
+                        });
+
+                        return func(...args);
+                    } catch (error) {
+                        throw new NodeEvaluationError(
+                            `Failed to call function: ${code}`,
+                            {
+                                cause: error,
+                                details: { nodeId, code, error, calleeId, argIds }
+                            }
+                        );
+                    }
+                };
+            }
         }
 
         // For the root node with no parent
-        if (nodes[nodeId].parent === null) {
-            const childNodes = Object.entries(nodes)
-                .filter(([_, entry]) => (entry as ExprNode).parent === nodeId)
-                .map(([id]) => Number(id));
+        if (nodes[nodeId].parent === null && childIds.length > 0) {
+            logger.debug(`Root node with children: ${code}`);
 
-            if (childNodes.length > 0) {
+            // For binary expressions at the root
+            if (isBinaryExpression(code) && childIds.length === 2) {
+                const [leftId, rightId] = childIds;
+                const operator = extractOperator(code);
+
                 return (ctx, res) => {
                     try {
-                        // Use child results if available
-                        return evaluateExpression(code, ctx, res);
+                        // Ensure children are evaluated
+                        if (!(leftId in res)) {
+                            res[leftId] = nodes[leftId].eval(ctx, res);
+                        }
+                        if (!(rightId in res)) {
+                            res[rightId] = nodes[rightId].eval(ctx, res);
+                        }
+
+                        // Use the cached results
+                        return evaluateBinaryOperation(res[leftId], operator, res[rightId]);
                     } catch (error) {
                         throw new NodeEvaluationError(
-                            `Failed to evaluate root node: ${code}`,
+                            `Failed to evaluate root binary expression: ${code}`,
                             {
                                 cause: error,
-                                details: { nodeId, code, error, results: res }
+                                details: { nodeId, code, error, leftId, rightId }
                             }
                         );
                     }
@@ -138,8 +312,18 @@ function createEvaluatorFunction(
         }
 
         // Generic fallback evaluator
+        logger.debug(`Using fallback evaluator for: ${code}`);
         return (ctx, res) => {
             try {
+                // For simple cases, try direct evaluation
+                if (isSimpleIdentifier(code)) {
+                    return ctx[code] !== undefined ? ctx[code] : eval(code);
+                }
+                if (isLiteral(code)) {
+                    return eval(code);
+                }
+
+                // Last resort: evaluate the full expression
                 return evaluateExpression(code, ctx, res);
             } catch (error) {
                 throw new NodeEvaluationError(
@@ -430,6 +614,7 @@ function createLogicalEvaluator(
 
 /**
  * Evaluate an expression with the provided context and results.
+ * This is a fallback method when specialized evaluators aren't available.
  */
 function evaluateExpression(code: string, ctx: any, res: Record<number, any>): any {
     try {

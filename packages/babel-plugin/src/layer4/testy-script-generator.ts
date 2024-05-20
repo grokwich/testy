@@ -93,6 +93,7 @@ function target_verify_toBabelAST(validation: any): t.ObjectProperty {
     );
 }
 
+
 /**
  * transform target.with to Babel AST.
  *
@@ -214,11 +215,32 @@ function target_location_toBabelAST(loc: [number, number]): t.ArrayExpression {
 function target_expr_nodes_toBabelAST(nodes: Record<number, any>): t.ObjectExpression {
     const properties: t.ObjectProperty[] = [];
 
+    // First pass: collect all nodes and their relationships
+    const nodeRelationships = new Map<number, number[]>();
+
     for (const [id, node] of Object.entries(nodes)) {
+        const nodeId = parseInt(id, 10);
+
+        // Find child nodes (nodes that have this node as parent)
+        const childIds = Object.entries(nodes)
+            .filter(([_, childNode]) => childNode.parent === nodeId)
+            .map(([childId]) => parseInt(childId, 10));
+
+        nodeRelationships.set(nodeId, childIds);
+    }
+
+    // Second pass: create the node objects with access to child information
+    for (const [id, node] of Object.entries(nodes)) {
+        const nodeId = parseInt(id, 10);
+        const childIds = nodeRelationships.get(nodeId) || [];
+
         properties.push(
             t.objectProperty(
-                t.numericLiteral(parseInt(id, 10)),
-                target_expr_node_toBabelAST(node)
+                t.numericLiteral(nodeId),
+                target_expr_node_toBabelAST({
+                    ...node,
+                    _childIds: childIds // Add child IDs for the evaluator generator
+                })
             )
         );
     }
@@ -253,23 +275,277 @@ function target_expr_node_toBabelAST(node: any): t.ObjectExpression {
         )
     );
 
-    // Evaluator function - create a simple evaluator
+    // Evaluator function - create a proper evaluator that uses cached results
     properties.push(
         t.objectProperty(
             t.identifier('eval'),
-            t.arrowFunctionExpression(
-                [
-                    t.identifier('ctx'),
-                    t.identifier('res')
-                ],
-                t.blockStatement([
-                    t.returnStatement(
-                        t.identifier(node.code)
-                    )
-                ])
-            )
+            generateEvaluatorFunction(node)
         )
     );
 
     return t.objectExpression(properties);
+}
+
+/**
+ * Generate an appropriate evaluator function for a node based on its type.
+ * Optimized for bottom-up evaluation where child nodes are already evaluated.
+ *
+ * @param node The expression node
+ * @returns A Babel AST arrow function expression
+ */
+function generateEvaluatorFunction(node: any): t.ArrowFunctionExpression {
+    const ctxParam = t.identifier('ctx');
+    const resParam = t.identifier('res');
+
+    // For simple identifiers, check context first
+    if (isSimpleIdentifier(node.code)) {
+        return t.arrowFunctionExpression(
+            [ctxParam, resParam],
+            t.blockStatement([
+                t.returnStatement(
+                    t.conditionalExpression(
+                        t.binaryExpression(
+                            '!==',
+                            t.memberExpression(
+                                ctxParam,
+                                t.identifier(node.code),
+                                false
+                            ),
+                            t.identifier('undefined')
+                        ),
+                        t.memberExpression(
+                            ctxParam,
+                            t.identifier(node.code),
+                            false
+                        ),
+                        t.identifier(node.code)
+                    )
+                )
+            ])
+        );
+    }
+
+    // For literals, just return the value
+    if (isLiteral(node.code)) {
+        let literalValue;
+
+        if (node.code === 'true') {
+            literalValue = t.booleanLiteral(true);
+        } else if (node.code === 'false') {
+            literalValue = t.booleanLiteral(false);
+        } else if (node.code === 'null') {
+            literalValue = t.nullLiteral();
+        } else if (node.code === 'undefined') {
+            literalValue = t.identifier('undefined');
+        } else if (/^\d+$/.test(node.code)) {
+            literalValue = t.numericLiteral(parseInt(node.code, 10));
+        } else if (/^".*"$/.test(node.code) || /^'.*'$/.test(node.code)) {
+            // Handle string literals
+            const stringValue = node.code.slice(1, -1); // Remove quotes
+            literalValue = t.stringLiteral(stringValue);
+        } else {
+            // Default to using the node code directly
+            literalValue = t.identifier(node.code);
+        }
+
+        return t.arrowFunctionExpression(
+            [ctxParam, resParam],
+            t.blockStatement([
+                t.returnStatement(literalValue)
+            ])
+        );
+    }
+
+    // For binary expressions
+    if (isBinaryExpression(node.code)) {
+        // Find child nodes
+        const childIds = findChildNodeIds(node);
+
+        if (childIds.length === 2) {
+            const [leftId, rightId] = childIds;
+            const operator = extractOperator(node.code);
+
+            // Create a simplified function that assumes child results are already in res
+            return t.arrowFunctionExpression(
+                [ctxParam, resParam],
+                t.blockStatement([
+                    // Return the binary operation result using cached values
+                    t.returnStatement(
+                        t.binaryExpression(
+                            operator,
+                            t.memberExpression(
+                                resParam,
+                                t.numericLiteral(leftId),
+                                true
+                            ),
+                            t.memberExpression(
+                                resParam,
+                                t.numericLiteral(rightId),
+                                true
+                            )
+                        )
+                    )
+                ])
+            );
+        }
+    }
+
+    // For member expressions
+    if (isMemberExpression(node.code)) {
+        // Find the object node
+        const childIds = findChildNodeIds(node);
+
+        if (childIds.length > 0) {
+            const objectId = childIds[0];
+            const property = extractProperty(node.code);
+
+            if (property) {
+                return t.arrowFunctionExpression(
+                    [ctxParam, resParam],
+                    t.blockStatement([
+                        // Return the property value directly from the cached object
+                        t.returnStatement(
+                            t.memberExpression(
+                                t.memberExpression(
+                                    resParam,
+                                    t.numericLiteral(objectId),
+                                    true
+                                ),
+                                t.identifier(property),
+                                false
+                            )
+                        )
+                    ])
+                );
+            }
+        }
+    }
+
+    // For logical expressions (&&, ||)
+    if (node.code.includes('&&') || node.code.includes('||')) {
+        const childIds = findChildNodeIds(node);
+
+        if (childIds.length === 2) {
+            const [leftId, rightId] = childIds;
+            const operator = node.code.includes('&&') ? '&&' : '||';
+
+            return t.arrowFunctionExpression(
+                [ctxParam, resParam],
+                t.blockStatement([
+                    t.returnStatement(
+                        t.logicalExpression(
+                            operator as '&&' | '||',
+                            t.memberExpression(
+                                resParam,
+                                t.numericLiteral(leftId),
+                                true
+                            ),
+                            t.memberExpression(
+                                resParam,
+                                t.numericLiteral(rightId),
+                                true
+                            )
+                        )
+                    )
+                ])
+            );
+        }
+    }
+
+    // For all other cases, use the node code directly with eval
+    // This is a fallback for complex expressions
+    return t.arrowFunctionExpression(
+        [ctxParam, resParam],
+        t.blockStatement([
+            t.returnStatement(
+                t.callExpression(
+                    t.identifier('eval'),
+                    [t.stringLiteral(node.code)]
+                )
+            )
+        ])
+    );
+}
+
+/**
+ * Find child node IDs for a given node.
+ */
+function findChildNodeIds(node: any): number[] {
+    if (!node) {
+        return [];
+    }
+
+    // Use the _childIds property that we added in target_expr_nodes_toBabelAST
+    return node._childIds || [];
+}
+
+/**
+ * Check if a code string is a simple identifier.
+ */
+function isSimpleIdentifier(code: string): boolean {
+    return /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(code);
+}
+
+/**
+ * Check if a code string is a literal value.
+ */
+function isLiteral(code: string): boolean {
+    return /^(true|false|null|undefined|\d+|".*"|'.*'|`.*`)$/.test(code);
+}
+
+/**
+ * Check if a code string is a binary expression.
+ */
+function isBinaryExpression(code: string): boolean {
+    return /[+\-*/%<>!=&|^]/.test(code);
+}
+
+/**
+ * Check if a code string is a member expression.
+ */
+function isMemberExpression(code: string): boolean {
+    return /\.|\[.*\]/.test(code);
+}
+
+/**
+ * Extract the operator from a binary expression.
+ * Returns a valid Babel binary operator.
+ */
+function extractOperator(code: string): t.BinaryExpression['operator'] {
+    const match = code.match(/[+\-*/%<>!=&|^]+/);
+    const operator = match ? match[0] : '+';
+
+    // Map the operator to a valid Babel binary operator
+    switch (operator) {
+        case '+': return '+';
+        case '-': return '-';
+        case '*': return '*';
+        case '/': return '/';
+        case '%': return '%';
+        case '<': return '<';
+        case '<=': return '<=';
+        case '>': return '>';
+        case '>=': return '>=';
+        case '==': return '==';
+        case '===': return '===';
+        case '!=': return '!=';
+        case '!==': return '!==';
+        case '&': return '&';
+        case '|': return '|';
+        case '^': return '^';
+        case '<<': return '<<';
+        case '>>': return '>>';
+        case '>>>': return '>>>';
+        case 'in': return 'in';
+        case 'instanceof': return 'instanceof';
+        default: return '+'; // Default to + for unknown operators
+    }
+}
+
+/**
+ * Extract the property name from a member expression.
+ */
+function extractProperty(code: string): string {
+    const match = code.match(/\.([a-zA-Z_$][a-zA-Z0-9_$]*)$/);
+    return match ? match[1] : '';
 }

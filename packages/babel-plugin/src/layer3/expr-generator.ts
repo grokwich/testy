@@ -15,24 +15,17 @@ import {
     InternalError,
     ExpressionSyntaxError as CoreExpressionSyntaxError,
     NodeEvaluationError as CoreNodeEvaluationError,
-    ErrorCodes
+    ErrorCodes,
+    ExprNode,
+    ExprNodes
 } from '@cmdr-dev/testy-core';
 import { generateEvaluatorFunctions } from './evaluator-factory.js';
 
 // Module logger
 const logger = getLogger('babel-plugin:expr-generator');
 
-// Define types
-export interface ExprNode {
-    code: string;
-    parent: number | null;
-    eval: (ctx: any, res: Record<number, any>) => any;
-}
-
-export type ExprNodes = Record<number, ExprNode>;
-
-// Re-export core error types for external use
-export { TestyError, UserError, InternalError };
+// Re-export core types and error types for external use
+export { TestyError, UserError, InternalError, ExprNode, ExprNodes };
 export const ExpressionSyntaxError = CoreExpressionSyntaxError;
 export const NodeEvaluationError = CoreNodeEvaluationError;
 
@@ -340,46 +333,73 @@ class ExprNodeGenerator {
                 case 'BinaryExpression':
                 case 'LogicalExpression': {
                     const binaryNode = node as t.BinaryExpression | t.LogicalExpression;
-                    this.processNode(binaryNode.left, parentId);
-                    this.processNode(binaryNode.right, parentId);
+
+                    // Create nodes for left and right operands with the binary expression as parent
+                    const leftId = this.processNode(binaryNode.left, parentId);
+                    const rightId = this.processNode(binaryNode.right, parentId);
+
+                    // Log the relationship for debugging
+                    logger.debug(`Binary/Logical expression: ${this.nodeToString(node)}`);
+                    logger.debug(`  Left operand (${leftId}): ${this.nodeToString(binaryNode.left)}`);
+                    logger.debug(`  Right operand (${rightId}): ${this.nodeToString(binaryNode.right)}`);
                     break;
                 }
 
                 case 'UnaryExpression': {
                     const unaryNode = node as t.UnaryExpression;
-                    this.processNode(unaryNode.argument, parentId);
+                    const argId = this.processNode(unaryNode.argument, parentId);
+                    logger.debug(`Unary expression: ${this.nodeToString(node)}`);
+                    logger.debug(`  Argument (${argId}): ${this.nodeToString(unaryNode.argument)}`);
                     break;
                 }
 
                 case 'MemberExpression': {
                     const memberNode = node as t.MemberExpression;
-                    this.processNode(memberNode.object, parentId);
+                    const objectId = this.processNode(memberNode.object, parentId);
+                    logger.debug(`Member expression: ${this.nodeToString(node)}`);
+                    logger.debug(`  Object (${objectId}): ${this.nodeToString(memberNode.object)}`);
+
                     if (memberNode.computed) {
-                        this.processNode(memberNode.property, parentId);
+                        const propId = this.processNode(memberNode.property, parentId);
+                        logger.debug(`  Computed property (${propId}): ${this.nodeToString(memberNode.property)}`);
                     }
                     break;
                 }
 
                 case 'CallExpression': {
                     const callNode = node as t.CallExpression;
-                    this.processNode(callNode.callee, parentId);
-                    callNode.arguments.forEach(arg => this.processNode(arg, parentId));
+                    const calleeId = this.processNode(callNode.callee, parentId);
+                    logger.debug(`Call expression: ${this.nodeToString(node)}`);
+                    logger.debug(`  Callee (${calleeId}): ${this.nodeToString(callNode.callee)}`);
+
+                    callNode.arguments.forEach((arg, index) => {
+                        const argId = this.processNode(arg, parentId);
+                        logger.debug(`  Argument ${index} (${argId}): ${this.nodeToString(arg)}`);
+                    });
                     break;
                 }
 
                 case 'ConditionalExpression': {
                     const condNode = node as t.ConditionalExpression;
-                    this.processNode(condNode.test, parentId);
-                    this.processNode(condNode.consequent, parentId);
-                    this.processNode(condNode.alternate, parentId);
+                    const testId = this.processNode(condNode.test, parentId);
+                    const consequentId = this.processNode(condNode.consequent, parentId);
+                    const alternateId = this.processNode(condNode.alternate, parentId);
+
+                    logger.debug(`Conditional expression: ${this.nodeToString(node)}`);
+                    logger.debug(`  Test (${testId}): ${this.nodeToString(condNode.test)}`);
+                    logger.debug(`  Consequent (${consequentId}): ${this.nodeToString(condNode.consequent)}`);
+                    logger.debug(`  Alternate (${alternateId}): ${this.nodeToString(condNode.alternate)}`);
                     break;
                 }
 
                 case 'ArrayExpression': {
                     const arrayNode = node as t.ArrayExpression;
-                    arrayNode.elements.forEach(element => {
+                    logger.debug(`Array expression: ${this.nodeToString(node)}`);
+
+                    arrayNode.elements.forEach((element, index) => {
                         if (element) {
-                            this.processNode(element, parentId);
+                            const elementId = this.processNode(element, parentId);
+                            logger.debug(`  Element ${index} (${elementId}): ${this.nodeToString(element)}`);
                         }
                     });
                     break;
@@ -387,14 +407,19 @@ class ExprNodeGenerator {
 
                 case 'ObjectExpression': {
                     const objNode = node as t.ObjectExpression;
-                    objNode.properties.forEach(prop => {
+                    logger.debug(`Object expression: ${this.nodeToString(node)}`);
+
+                    objNode.properties.forEach((prop, index) => {
                         if (t.isObjectProperty(prop)) {
                             if (!t.isIdentifier(prop.key) || prop.computed) {
-                                this.processNode(prop.key, parentId);
+                                const keyId = this.processNode(prop.key, parentId);
+                                logger.debug(`  Key ${index} (${keyId}): ${this.nodeToString(prop.key)}`);
                             }
-                            this.processNode(prop.value, parentId);
+                            const valueId = this.processNode(prop.value, parentId);
+                            logger.debug(`  Value ${index} (${valueId}): ${this.nodeToString(prop.value)}`);
                         } else if (t.isSpreadElement(prop)) {
-                            this.processNode(prop.argument, parentId);
+                            const argId = this.processNode(prop.argument, parentId);
+                            logger.debug(`  Spread ${index} (${argId}): ${this.nodeToString(prop.argument)}`);
                         }
                     });
                     break;
@@ -402,7 +427,12 @@ class ExprNodeGenerator {
 
                 case 'SequenceExpression': {
                     const seqNode = node as t.SequenceExpression;
-                    seqNode.expressions.forEach(expr => this.processNode(expr, parentId));
+                    logger.debug(`Sequence expression: ${this.nodeToString(node)}`);
+
+                    seqNode.expressions.forEach((expr, index) => {
+                        const exprId = this.processNode(expr, parentId);
+                        logger.debug(`  Expression ${index} (${exprId}): ${this.nodeToString(expr)}`);
+                    });
                     break;
                 }
 

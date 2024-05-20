@@ -264,4 +264,3 @@ export interface Reporter {
      */
     report(error: Error): void;
 }
-
