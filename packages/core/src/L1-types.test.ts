@@ -94,7 +94,11 @@ describe('L1: Core Types and Structures', () => {
             const node: ExprNode = {
                 code: 'x > 5',
                 parent: null,
-                eval: (ctx, res) => true
+                eval: (ctx, res) => true,
+                nodeType: 'BinaryExpression',
+                meta: {
+                    operator: '>'
+                }
             };
 
             expect(node).toBeDefined();
@@ -112,17 +116,25 @@ describe('L1: Core Types and Structures', () => {
                 1: {
                     code: 'x > 5',
                     parent: null,
-                    eval: (ctx, res) => true
+                    eval: (ctx, res) => true,
+                    nodeType: 'BinaryExpression',
+                    meta: {
+                        operator: '>'
+                    }
                 },
                 2: {
                     code: 'x',
                     parent: 1,
-                    eval: (ctx, res) => ctx.x
+                    eval: (ctx, res) => ctx.x,
+                    nodeType: 'Identifier',
+                    meta: {}
                 },
                 3: {
                     code: '5',
                     parent: 1,
-                    eval: (ctx, res) => 5
+                    eval: (ctx, res) => 5,
+                    nodeType: 'NumericLiteral',
+                    meta: {}
                 }
             };
 
@@ -139,7 +151,11 @@ describe('L1: Core Types and Structures', () => {
                 1: {
                     code: 'x > 5',
                     parent: null,
-                    eval: (ctx, res) => true
+                    eval: (ctx, res) => true,
+                    nodeType: 'BinaryExpression',
+                    meta: {
+                        operator: '>'
+                    }
                 }
             };
 
@@ -162,7 +178,11 @@ describe('L1: Core Types and Structures', () => {
                 1: {
                     code: 'x > 5',
                     parent: null,
-                    eval: (ctx, res) => true
+                    eval: (ctx, res) => true,
+                    nodeType: 'BinaryExpression',
+                    meta: {
+                        operator: '>'
+                    }
                 }
             };
 
@@ -170,7 +190,12 @@ describe('L1: Core Types and Structures', () => {
                 1: {
                     code: 'userData.value',
                     parent: null,
-                    eval: (ctx, res) => true
+                    eval: (ctx, res) => true,
+                    nodeType: 'MemberExpression',
+                    meta: {
+                        property: 'value',
+                        computed: false
+                    }
                 }
             };
 
@@ -250,7 +275,11 @@ describe('L1: Core Types and Structures', () => {
                         1: {
                             code: 'x > 5',
                             parent: null,
-                            eval: (ctx, res) => true
+                            eval: (ctx, res) => true,
+                            nodeType: 'BinaryExpression',
+                            meta: {
+                                operator: '>'
+                            }
                         }
                     }
                 },
@@ -278,7 +307,11 @@ describe('L1: Core Types and Structures', () => {
                         1: {
                             code: 'x > 5',
                             parent: null,
-                            eval: (ctx, res) => true
+                            eval: (ctx, res) => true,
+                            nodeType: 'BinaryExpression',
+                            meta: {
+                                operator: '>'
+                            }
                         }
                     }
                 },

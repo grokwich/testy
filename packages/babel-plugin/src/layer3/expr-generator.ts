@@ -219,8 +219,18 @@ class ExprNodeGenerator {
             const exprNode: ExprNode = {
                 code,
                 parent: parentId,
-                eval: () => null // Placeholder, will be replaced later
+                eval: () => null, // Placeholder, will be replaced later
+                nodeType: node.type, // Store the Babel AST node type
+                meta: this.extractNodeMetadata(node) // Extract node-specific metadata
             };
+
+            // Store absolute location from Babel AST
+            if (node.loc) {
+                exprNode.absLoc = {
+                    start: { line: node.loc.start.line, column: node.loc.start.column },
+                    end: { line: node.loc.end.line, column: node.loc.end.column }
+                };
+            }
 
             // Add location information for child nodes (not for root/parent nodes)
             if (parentId !== null && node.loc) {
@@ -391,6 +401,78 @@ class ExprNodeGenerator {
     }
 
     /**
+     * Extract node-specific metadata based on node type.
+     *
+     * @param node Babel-AST node
+     * @returns Node metadata object
+     */
+    private extractNodeMetadata(node: t.Node): ExprNode['meta'] {
+        const meta: ExprNode['meta'] = {};
+
+        switch (node.type) {
+            case 'BinaryExpression':
+            case 'LogicalExpression': {
+                const binaryNode = node as t.BinaryExpression | t.LogicalExpression;
+                meta.operator = binaryNode.operator;
+                break;
+            }
+
+            case 'UnaryExpression': {
+                const unaryNode = node as t.UnaryExpression;
+                meta.operator = unaryNode.operator;
+                break;
+            }
+
+            case 'MemberExpression': {
+                const memberNode = node as t.MemberExpression;
+                meta.computed = memberNode.computed;
+
+                // For non-computed member expressions, we can extract the property name
+                if (!memberNode.computed && t.isIdentifier(memberNode.property)) {
+                    meta.property = memberNode.property.name;
+                }
+                break;
+            }
+
+            case 'CallExpression': {
+                // We'll store argument IDs later in processChildren
+                meta.arguments = [];
+                break;
+            }
+
+            case 'ConditionalExpression': {
+                // We'll store test, consequent, and alternate IDs later in processChildren
+                break;
+            }
+
+            case 'ArrayExpression': {
+                // We'll store element IDs later in processChildren
+                break;
+            }
+
+            case 'ObjectExpression': {
+                // We'll store property IDs later in processChildren
+                break;
+            }
+
+            case 'Identifier': {
+                // No additional metadata needed for identifiers
+                break;
+            }
+
+            case 'StringLiteral':
+            case 'NumericLiteral':
+            case 'BooleanLiteral':
+            case 'NullLiteral': {
+                // No additional metadata needed for literals
+                break;
+            }
+        }
+
+        return meta;
+    }
+
+    /**
      * Process child nodes of an Babel-AST node.
      *
      * @param node Babel-AST node
@@ -444,10 +526,18 @@ class ExprNodeGenerator {
                     logger.debug(`Call expression: ${this.nodeToString(node)}`);
                     logger.debug(`  Callee (${calleeId}): ${this.nodeToString(callNode.callee)}`);
 
+                    // Store argument IDs in metadata
+                    const argumentIds: number[] = [];
                     callNode.arguments.forEach((arg, index) => {
                         const argId = this.processNode(arg, parentId);
+                        argumentIds.push(argId);
                         logger.debug(`  Argument ${index} (${argId}): ${this.nodeToString(arg)}`);
                     });
+
+                    // Update the node's metadata with argument IDs
+                    if (this.nodes[parentId] && this.nodes[parentId].meta) {
+                        this.nodes[parentId].meta.arguments = argumentIds;
+                    }
                     break;
                 }
 
@@ -456,6 +546,13 @@ class ExprNodeGenerator {
                     const testId = this.processNode(condNode.test, parentId);
                     const consequentId = this.processNode(condNode.consequent, parentId);
                     const alternateId = this.processNode(condNode.alternate, parentId);
+
+                    // Update the node's metadata with test, consequent, and alternate IDs
+                    if (this.nodes[parentId] && this.nodes[parentId].meta) {
+                        this.nodes[parentId].meta.test = testId;
+                        this.nodes[parentId].meta.consequent = consequentId;
+                        this.nodes[parentId].meta.alternate = alternateId;
+                    }
 
                     logger.debug(`Conditional expression: ${this.nodeToString(node)}`);
                     logger.debug(`  Test (${testId}): ${this.nodeToString(condNode.test)}`);
@@ -468,12 +565,20 @@ class ExprNodeGenerator {
                     const arrayNode = node as t.ArrayExpression;
                     logger.debug(`Array expression: ${this.nodeToString(node)}`);
 
+                    // Store element IDs in metadata
+                    const elementIds: number[] = [];
                     arrayNode.elements.forEach((element, index) => {
                         if (element) {
                             const elementId = this.processNode(element, parentId);
+                            elementIds.push(elementId);
                             logger.debug(`  Element ${index} (${elementId}): ${this.nodeToString(element)}`);
                         }
                     });
+
+                    // Update the node's metadata with element IDs
+                    if (this.nodes[parentId] && this.nodes[parentId].meta) {
+                        this.nodes[parentId].meta.elements = elementIds;
+                    }
                     break;
                 }
 
@@ -481,19 +586,33 @@ class ExprNodeGenerator {
                     const objNode = node as t.ObjectExpression;
                     logger.debug(`Object expression: ${this.nodeToString(node)}`);
 
+                    // Store property IDs in metadata
+                    const propertyIds: Record<string, number> = {};
                     objNode.properties.forEach((prop, index) => {
                         if (t.isObjectProperty(prop)) {
+                            let keyId: number | undefined;
                             if (!t.isIdentifier(prop.key) || prop.computed) {
-                                const keyId = this.processNode(prop.key, parentId);
+                                keyId = this.processNode(prop.key, parentId);
                                 logger.debug(`  Key ${index} (${keyId}): ${this.nodeToString(prop.key)}`);
                             }
+
                             const valueId = this.processNode(prop.value, parentId);
                             logger.debug(`  Value ${index} (${valueId}): ${this.nodeToString(prop.value)}`);
+
+                            // Store property ID with key name if available
+                            if (t.isIdentifier(prop.key) && !prop.computed) {
+                                propertyIds[prop.key.name] = valueId;
+                            }
                         } else if (t.isSpreadElement(prop)) {
                             const argId = this.processNode(prop.argument, parentId);
                             logger.debug(`  Spread ${index} (${argId}): ${this.nodeToString(prop.argument)}`);
                         }
                     });
+
+                    // Update the node's metadata with property IDs
+                    if (this.nodes[parentId] && this.nodes[parentId].meta) {
+                        this.nodes[parentId].meta.properties = propertyIds;
+                    }
                     break;
                 }
 
@@ -501,10 +620,18 @@ class ExprNodeGenerator {
                     const seqNode = node as t.SequenceExpression;
                     logger.debug(`Sequence expression: ${this.nodeToString(node)}`);
 
+                    // Store expression IDs in metadata
+                    const expressionIds: number[] = [];
                     seqNode.expressions.forEach((expr, index) => {
                         const exprId = this.processNode(expr, parentId);
+                        expressionIds.push(exprId);
                         logger.debug(`  Expression ${index} (${exprId}): ${this.nodeToString(expr)}`);
                     });
+
+                    // Update the node's metadata with expression IDs
+                    if (this.nodes[parentId] && this.nodes[parentId].meta) {
+                        this.nodes[parentId].meta.expressions = expressionIds;
+                    }
                     break;
                 }
 

@@ -23,7 +23,7 @@ const logger = getLogger('babel-plugin:evaluator-factory');
 export function generateEvaluatorFunctions(nodes: ExprNodes): void {
     try {
         Object.entries(nodes).forEach(([id, node]) => {
-            (node as ExprNode).eval = createEvaluatorFunction((node as ExprNode).code, parseInt(id, 10), nodes);
+            (node as ExprNode).eval = createEvaluatorFunction((node as ExprNode), parseInt(id, 10), nodes);
         });
     } catch (err: unknown) {
         // Handle errors based on their type
@@ -49,26 +49,28 @@ export function generateEvaluatorFunctions(nodes: ExprNodes): void {
 /**
  * Create an evaluator function for an expression node.
  *
- * @param code Source code
+ * @param node Expression node
  * @param nodeId Node ID
  * @param nodes All expression nodes
  * @returns Evaluator function
  */
 function createEvaluatorFunction(
-    code: string,
+    node: ExprNode,
     nodeId: number,
     nodes: ExprNodes
 ): (ctx: any, res: Record<number, any>) => any {
     try {
+        const { code, nodeType, meta } = node;
+
         // Find child nodes for this node
         const childIds = Object.entries(nodes)
             .filter(([_, entry]) => (entry as ExprNode).parent === nodeId)
             .map(([id]) => Number(id));
 
-        logger.debug(`Creating evaluator for node ${nodeId} (${code}), children: ${childIds.join(', ')}`);
+        logger.debug(`Creating evaluator for node ${nodeId} (${code}), type: ${nodeType}, children: ${childIds.join(', ')}`);
 
         // For leaf nodes (simple identifiers and literals)
-        if (isSimpleIdentifier(code)) {
+        if (nodeType === 'Identifier') {
             return (ctx, res) => {
                 try {
                     return resolve(ctx, code);
@@ -85,7 +87,7 @@ function createEvaluatorFunction(
         }
 
         // For literals
-        if (isLiteral(code)) {
+        if (nodeType.includes('Literal')) {
             return (ctx, res) => {
                 try {
                     return eval(code);
@@ -102,10 +104,10 @@ function createEvaluatorFunction(
         }
 
         // For binary expressions
-        if (isBinaryExpression(code) && !code.includes('&&') && !code.includes('||')) {
+        if (nodeType === 'BinaryExpression') {
             if (childIds.length === 2) {
                 const [leftId, rightId] = childIds;
-                const operator = extractOperator(code);
+                const operator = meta.operator || extractOperator(code);
 
                 logger.debug(`Binary expression: ${code}, operator: ${operator}`);
                 logger.debug(`  Left operand (${leftId}): ${nodes[leftId].code}`);
@@ -137,10 +139,10 @@ function createEvaluatorFunction(
         }
 
         // For logical expressions (&&, ||)
-        if (code.includes('&&') || code.includes('||')) {
+        if (nodeType === 'LogicalExpression') {
             if (childIds.length === 2) {
                 const [leftId, rightId] = childIds;
-                const operator = code.includes('&&') ? '&&' : '||';
+                const operator = meta.operator || (code.includes('&&') ? '&&' : '||');
 
                 logger.debug(`Logical expression: ${code}, operator: ${operator}`);
                 logger.debug(`  Left operand (${leftId}): ${nodes[leftId].code}`);
@@ -184,10 +186,10 @@ function createEvaluatorFunction(
         }
 
         // For member expressions
-        if (isMemberExpression(code)) {
+        if (nodeType === 'MemberExpression') {
             if (childIds.length > 0) {
                 const objectId = childIds[0];
-                const property = extractProperty(code);
+                const property = meta.property || extractProperty(code);
 
                 logger.debug(`Member expression: ${code}, property: ${property}`);
                 logger.debug(`  Object (${objectId}): ${nodes[objectId].code}`);
@@ -226,10 +228,10 @@ function createEvaluatorFunction(
         }
 
         // For function calls
-        if (isFunctionCall(code)) {
+        if (nodeType === 'CallExpression') {
             if (childIds.length > 0) {
                 const calleeId = childIds[0];
-                const argIds = childIds.slice(1);
+                const argIds = meta.arguments || childIds.slice(1);
 
                 logger.debug(`Function call: ${code}`);
                 logger.debug(`  Callee (${calleeId}): ${nodes[calleeId].code}`);
@@ -278,14 +280,80 @@ function createEvaluatorFunction(
             }
         }
 
+        // For conditional expressions
+        if (nodeType === 'ConditionalExpression') {
+            if (childIds.length === 3) {
+                const testId = meta.test || childIds[0];
+                const consequentId = meta.consequent || childIds[1];
+                const alternateId = meta.alternate || childIds[2];
+
+                return (ctx, res) => {
+                    try {
+                        // Evaluate test condition
+                        if (!(testId in res)) {
+                            res[testId] = nodes[testId].eval(ctx, res);
+                        }
+
+                        // Short-circuit evaluation based on test result
+                        if (res[testId]) {
+                            if (!(consequentId in res)) {
+                                res[consequentId] = nodes[consequentId].eval(ctx, res);
+                            }
+                            return res[consequentId];
+                        } else {
+                            if (!(alternateId in res)) {
+                                res[alternateId] = nodes[alternateId].eval(ctx, res);
+                            }
+                            return res[alternateId];
+                        }
+                    } catch (error) {
+                        throw new NodeEvaluationError(
+                            `Failed to evaluate conditional expression: ${code}`,
+                            {
+                                cause: error,
+                                details: { nodeId, code, error, testId, consequentId, alternateId }
+                            }
+                        );
+                    }
+                };
+            }
+        }
+
+        // For array expressions
+        if (nodeType === 'ArrayExpression') {
+            const elementIds = meta.elements || childIds;
+
+            return (ctx, res) => {
+                try {
+                    // Evaluate all elements
+                    const elements = elementIds.map(elementId => {
+                        if (!(elementId in res)) {
+                            res[elementId] = nodes[elementId].eval(ctx, res);
+                        }
+                        return res[elementId];
+                    });
+
+                    return elements;
+                } catch (error) {
+                    throw new NodeEvaluationError(
+                        `Failed to evaluate array expression: ${code}`,
+                        {
+                            cause: error,
+                            details: { nodeId, code, error, elementIds }
+                        }
+                    );
+                }
+            };
+        }
+
         // For the root node with no parent
         if (nodes[nodeId].parent === null && childIds.length > 0) {
             logger.debug(`Root node with children: ${code}`);
 
             // For binary expressions at the root
-            if (isBinaryExpression(code) && childIds.length === 2) {
+            if (nodeType === 'BinaryExpression' && childIds.length === 2) {
                 const [leftId, rightId] = childIds;
-                const operator = extractOperator(code);
+                const operator = meta.operator || extractOperator(code);
 
                 return (ctx, res) => {
                     try {
@@ -317,10 +385,10 @@ function createEvaluatorFunction(
         return (ctx, res) => {
             try {
                 // For simple cases, try direct evaluation
-                if (isSimpleIdentifier(code)) {
+                if (nodeType === 'Identifier') {
                     return resolve(ctx, code);
                 }
-                if (isLiteral(code)) {
+                if (nodeType.includes('Literal')) {
                     return eval(code);
                 }
 
@@ -350,7 +418,7 @@ function createEvaluatorFunction(
                 cause: error,
                 details: {
                     nodeId,
-                    code,
+                    code: node.code,
                     originalError: error
                 }
             }
@@ -358,40 +426,6 @@ function createEvaluatorFunction(
     }
 }
 
-/**
- * Check if a code string is a simple identifier.
- */
-function isSimpleIdentifier(code: string): boolean {
-    return /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(code);
-}
-
-/**
- * Check if a code string is a literal value.
- */
-function isLiteral(code: string): boolean {
-    return /^(true|false|null|undefined|\d+|".*"|'.*'|`.*`)$/.test(code);
-}
-
-/**
- * Check if a code string is a binary expression.
- */
-function isBinaryExpression(code: string): boolean {
-    return /[+\-*/%<>!=&|^]/.test(code);
-}
-
-/**
- * Check if a code string is a member expression.
- */
-function isMemberExpression(code: string): boolean {
-    return /\.|\[.*\]/.test(code);
-}
-
-/**
- * Check if a code string is a function call.
- */
-function isFunctionCall(code: string): boolean {
-    return /\(.*\)$/.test(code);
-}
 
 /**
  * Create an evaluator for binary expressions.

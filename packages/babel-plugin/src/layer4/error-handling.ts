@@ -16,6 +16,7 @@ import {
     ErrorCodes
 } from '@cmdr-dev/testy-core';
 import { getLogger } from '@cmdr-dev/testy-shared';
+import { createExprNode } from '../utils/test-helpers.js';
 
 // Module logger
 const logger = getLogger('babel-plugin:error-handling');
@@ -108,11 +109,7 @@ export function createPlaceholderExpression(): TestyTarget {
             code: 'true',
             loc: [0, 0],
             nodes: {
-                0: {
-                    code: 'true',
-                    parent: null,
-                    eval: () => true
-                }
+                0: createExprNode('true', null, () => true)
             }
         },
         with: []

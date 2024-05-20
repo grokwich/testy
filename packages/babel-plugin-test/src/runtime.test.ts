@@ -69,6 +69,8 @@ function processCode(code: string): TestyTarget | null {
                                 0: {
                                     code: expression,
                                     parent: null,
+                                    nodeType: "Identifier", // Add required nodeType property
+                                    meta: {}, // Add required meta property
                                     eval: (ctx: any) => {
                                         // For tests, just return the value from the context
                                         return ctx[name];

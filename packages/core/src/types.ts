@@ -82,7 +82,7 @@ export interface TestyAST {
  */
 export interface ExprNode {
     /**
-     * Original source code.
+     * Original source code (for debugging).
      */
     code: string;
 
@@ -104,6 +104,48 @@ export interface ExprNode {
      * @returns Evaluated value
      */
     eval: (ctx: any, res: Record<number, any>) => any;
+
+    /**
+     * Absolute source location from Babel AST.
+     */
+    absLoc?: {
+        start: { line: number; column: number };
+        end: { line: number; column: number };
+    };
+
+    /**
+     * Type of the AST node.
+     */
+    nodeType: string;
+
+    /**
+     * Node-specific data based on node type.
+     */
+    meta: {
+        // For binary/logical expressions
+        operator?: string;
+
+        // For member expressions
+        property?: string;
+        computed?: boolean;
+
+        // For call expressions
+        arguments?: number[]; // IDs of argument nodes
+
+        // For conditional expressions
+        alternate?: number; // ID of alternate node
+        consequent?: number; // ID of consequent node
+        test?: number; // ID of test node
+
+        // For array expressions
+        elements?: number[]; // IDs of array elements
+
+        // For object expressions
+        properties?: Record<string, number>; // Property name to node ID mapping
+
+        // For sequence expressions
+        expressions?: number[]; // IDs of sequence expressions
+    };
 }
 
 /**
