@@ -275,6 +275,19 @@ function target_expr_node_toBabelAST(node: any): t.ObjectExpression {
         )
     );
 
+    // Location (only for child nodes)
+    if (node.loc) {
+        properties.push(
+            t.objectProperty(
+                t.identifier('loc'),
+                t.arrayExpression([
+                    t.numericLiteral(node.loc[0]),
+                    t.numericLiteral(node.loc[1])
+                ])
+            )
+        );
+    }
+
     // Evaluator function - create a proper evaluator that uses cached results
     properties.push(
         t.objectProperty(

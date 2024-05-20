@@ -92,6 +92,12 @@ export interface ExprNode {
     parent: number | null;
 
     /**
+     * Source location as [start_index, length] for child nodes.
+     * Not included for parent/root nodes which represent the full expression.
+     */
+    loc?: [number, number];
+
+    /**
      * Evaluator function.
      * @param ctx Context object with variable values
      * @param res Results object with previously evaluated nodes

@@ -174,6 +174,9 @@ class ExprNodeGenerator {
         this.nextId = 1;
         this.rootId = 0;
 
+        // Store the original source code for location calculations
+        this.originalSource = this.nodeToString(ast);
+
         // Process the AST
         this.processNode(ast, null);
 
@@ -184,13 +187,22 @@ class ExprNodeGenerator {
     }
 
     /**
+     * Original source code of the expression being processed.
+     * Used for location calculations.
+     */
+    private originalSource: string = '';
+
+    /**
      * Process an Babel-AST node.
      *
      * @param node Babel-AST node
      * @param parentId Parent node ID or null for root
      * @returns Node ID
      */
-    private processNode(node: t.Node, parentId: number | null): number {
+    private processNode(
+        node: t.Node,
+        parentId: number | null
+    ): number {
         try {
             // Generate a unique ID for this node
             const nodeId = this.nextId++;
@@ -204,11 +216,27 @@ class ExprNodeGenerator {
             const code = this.nodeToString(node);
 
             // Create the expression node
-            this.nodes[nodeId] = {
+            const exprNode: ExprNode = {
                 code,
                 parent: parentId,
                 eval: () => null // Placeholder, will be replaced later
             };
+
+            // Add location information for child nodes (not for root/parent nodes)
+            if (parentId !== null && node.loc) {
+                // Convert Babel's line/column location to offset-based location
+                const startOffset = this.getOffsetFromLoc(node.loc.start);
+                const endOffset = this.getOffsetFromLoc(node.loc.end);
+
+                if (startOffset !== -1 && endOffset !== -1) {
+                    const length = endOffset - startOffset;
+                    exprNode.loc = [startOffset, length];
+
+                    logger.debug(`Node location: [${startOffset}, ${length}] for "${code}"`);
+                }
+            }
+
+            this.nodes[nodeId] = exprNode;
 
             // Process child nodes based on node type
             this.processChildren(node, nodeId);
@@ -233,6 +261,48 @@ class ExprNodeGenerator {
                     }
                 }
             );
+        }
+    }
+
+    /**
+     * Convert Babel's line/column position to a character offset in the original source.
+     *
+     * @param loc Babel location object with line and column
+     * @returns Character offset or -1 if conversion failed
+     */
+    private getOffsetFromLoc(loc: { line: number; column: number }): number {
+        try {
+            // For simplicity in this implementation, we'll use a basic approach
+            // that works for single-line expressions
+
+            // Since we're dealing with expressions that are typically single line,
+            // we can use a simplified approach
+            if (loc.line === 1) {
+                return loc.column;
+            }
+
+            // For multi-line expressions, we would need to count characters
+            // in each line up to the specified line and column
+            // This is a simplified implementation
+            const lines = this.originalSource.split('\n');
+            let offset = 0;
+
+            // Add lengths of all previous lines (plus 1 for each newline character)
+            for (let i = 0; i < loc.line - 1; i++) {
+                if (i < lines.length) {
+                    offset += lines[i].length + 1; // +1 for the newline
+                }
+            }
+
+            // Add the column offset in the current line
+            if (loc.line - 1 < lines.length) {
+                offset += Math.min(loc.column, lines[loc.line - 1].length);
+            }
+
+            return offset;
+        } catch (error) {
+            logger.error(`Failed to convert location to offset: ${error}`);
+            return -1;
         }
     }
 
@@ -328,7 +398,9 @@ class ExprNodeGenerator {
      */
     private processChildren(node: t.Node, parentId: number): void {
         try {
-            // Process different node types
+            logger.debug(`Processing children of node type: ${node.type}`);
+
+            // Process different node types directly without using traverse
             switch (node.type) {
                 case 'BinaryExpression':
                 case 'LogicalExpression': {
