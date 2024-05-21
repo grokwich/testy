@@ -283,4 +283,83 @@ describe('L4: TestyScript Generator', () => {
             expect(enabledProp).toBeDefined();
         });
     });
+
+    describe('Debug Metadata Exclusion', () => {
+        it('should exclude debug metadata from the final script', () => {
+            // Create a TestyTarget with debug metadata
+            const testyTarget: TestyTarget = {
+                validation: {
+                    code: 'x > 5',
+                    loc: [1, 1],
+                    nodes: {
+                        1: {
+                            code: 'x > 5',
+                            parent: null,
+                            eval: () => true,
+                            nodeType: 'BinaryExpression',
+                            meta: {
+                                operator: '>'
+                            },
+                            absLoc: {
+                                start: { line: 1, column: 0 },
+                                end: { line: 1, column: 5 }
+                            }
+                        }
+                    }
+                },
+                with: []
+            };
+
+            // Generate the script
+            const result = generateTestyScript(testyTarget, null);
+
+            // Get the object expression (first argument)
+            const objExpr = result.arguments[0] as t.ObjectExpression;
+
+            // Find the testy property
+            const testyProp = objExpr.properties.find(
+                p => p.type === 'ObjectProperty' &&
+                (p as t.ObjectProperty).key.type === 'Identifier' &&
+                ((p as t.ObjectProperty).key as t.Identifier).name === 'testy'
+            ) as t.ObjectProperty;
+
+            // Get the nodes property
+            const testyObj = testyProp.value as t.ObjectExpression;
+            const nodesProp = testyObj.properties.find(
+                p => p.type === 'ObjectProperty' &&
+                (p as t.ObjectProperty).key.type === 'Identifier' &&
+                ((p as t.ObjectProperty).key as t.Identifier).name === 'nodes'
+            ) as t.ObjectProperty;
+
+            const nodesObj = nodesProp.value as t.ObjectExpression;
+            const node1Prop = nodesObj.properties.find(
+                p => p.type === 'ObjectProperty' &&
+                (p as t.ObjectProperty).key.type === 'NumericLiteral' &&
+                ((p as t.ObjectProperty).key as t.NumericLiteral).value === 1
+            ) as t.ObjectProperty;
+
+            // The node should be a tuple [parent, loc, eval]
+            const nodeTuple = node1Prop.value as t.ArrayExpression;
+
+            // Verify it's a tuple with exactly 3 elements
+            expect(nodeTuple.elements.length).toBe(3);
+
+            // First element should be parent (null)
+            expect(nodeTuple.elements[0]?.type).toBe('NullLiteral');
+
+            // Second element should be loc (null in this case)
+            expect(nodeTuple.elements[1]?.type).toBe('NullLiteral');
+
+            // Third element should be eval function
+            expect(nodeTuple.elements[2]?.type).toBe('ArrowFunctionExpression');
+
+            // Verify debug metadata is not present in the tuple
+            // The tuple should not contain code, nodeType, absLoc, or meta
+            const tupleString = JSON.stringify(nodeTuple);
+            expect(tupleString).not.toContain('code');
+            expect(tupleString).not.toContain('nodeType');
+            expect(tupleString).not.toContain('absLoc');
+            expect(tupleString).not.toContain('meta');
+        });
+    });
 });

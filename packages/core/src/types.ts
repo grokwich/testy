@@ -154,6 +154,108 @@ export interface ExprNode {
 export type ExprNodes = Record<number, ExprNode>;
 
 /**
+ * Compact tuple representation of an expression node.
+ * [parent, loc, eval]
+ */
+export type TestyScriptNode = [
+    number | null,                      // Parent node ID or null for root
+    [number, number] | null,            // Source location or null
+    (ctx: any, res: Record<number, any>) => any  // Evaluator function
+];
+
+/**
+ * Collection of script nodes indexed by numeric ID.
+ */
+export type TestyScriptNodes = Record<number, TestyScriptNode>;
+
+/**
+ * Runtime representation of a Testy validation.
+ * This is the compact format consumed by __testy_validate.
+ */
+export interface TestyScript {
+    /**
+     * Main validation expression.
+     */
+    testy: {
+        /**
+         * Source code of expression.
+         */
+        code: string;
+
+        /**
+         * Source location [line, column].
+         */
+        loc: [number, number];
+
+        /**
+         * Expression nodes with evaluators in compact tuple format.
+         * [parent, loc, eval]
+         */
+        nodes: TestyScriptNodes;
+    };
+
+    /**
+     * Associated expressions.
+     */
+    with: Array<{
+        /**
+         * Variable name in context.
+         */
+        name: string;
+
+        /**
+         * Source code of expression.
+         */
+        code: string;
+
+        /**
+         * Source location [line, column].
+         */
+        loc: [number, number];
+
+        /**
+         * Expression nodes with evaluators in compact tuple format.
+         */
+        nodes: TestyScriptNodes;
+    }>;
+
+    /**
+     * Optional message template.
+     */
+    msg?: {
+        /**
+         * Message with #{var} placeholders.
+         */
+        template: string;
+
+        /**
+         * Source location [line, column].
+         */
+        loc: [number, number];
+    };
+
+    /**
+     * Optional expected error type.
+     */
+    throws?: {
+        /**
+         * Expected error type.
+         */
+        errorType: any;
+
+        /**
+         * Source location [line, column].
+         */
+        loc?: [number, number];
+    };
+
+    /**
+     * Whether validation is enabled.
+     */
+    enabled?: boolean;
+}
+
+/**
  * Complete validation expression structure.
  */
 export interface TestyTarget {

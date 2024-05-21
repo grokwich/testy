@@ -2,7 +2,8 @@
  * Runtime validation system for Testy.
  */
 
-import { TestyTarget, ExprNodes } from "./types.js";
+import { TestyScript, TestyScriptNodes } from "./types.js";
+import { PARENT, LOC, EVAL } from "./constants.js";
 import {
     ValidationError,
     TestyError,
@@ -14,46 +15,55 @@ import {
     UnexpectedError,
     BadValidationExpressionError
 } from "./errors.js";
-import { formatMessage, buildEvaluationSteps, findRootNode } from "./utils.js";
+import { formatMessage, buildEvaluationSteps } from "./utils.js";
 import { getLogger, LogLevel } from '@cmdr-dev/testy-shared';
 
 // Module logger
 const logger = getLogger('core:testy');
 
 /**
- * Evaluates a TestyTarget and throws an error if validation fails.
+ * Evaluates a TestyScript and throws an error if validation fails.
  *
- * @param testyTarget The TestyTarget to evaluate
+ * @param testyScript The TestyScript to evaluate
  * @param context Optional context object with values
  * @returns true if validation succeeds, never returns false (throws instead)
  * @throws ValidationError if validation fails
  */
-export function __testy_validate(testyTarget: TestyTarget | undefined, context: Record<string, any> = {}): boolean {
-    // Check for invalid target (likely due to missing transformation)
-    if (!testyTarget || !testyTarget.validation || !testyTarget.validation.nodes) {
+export function __testy_validate(testyScript: TestyScript | undefined, context: Record<string, any> = {}): boolean {
+    // Check for invalid script (likely due to missing transformation)
+    if (!testyScript || !testyScript.testy || !testyScript.testy.nodes) {
         throw new Error(
             'Testy validation called with invalid target. This is likely a bug in the Babel ' +
             'transformation. Please report this issue with a reproducible example.'
         );
     }
+    // Debug log the input
+    logger.debug('Validating TestyScript:', {
+        testyScript: JSON.stringify(testyScript, (key, value) => {
+            // Skip functions in the output to avoid circular references
+            return typeof value === 'function' ? '[Function]' : value;
+        }, 2),
+        context
+    });
 
     // Skip if disabled
-    if (testyTarget.enabled === false) {
+    if (testyScript.enabled === false) {
+        logger.debug('Validation skipped (disabled)');
         return true;
     }
 
     try {
         // First evaluate with expressions to build context
-        const withContext = buildWithContext(testyTarget, context);
+        const withContext = buildWithContext(testyScript, context);
 
         // Then evaluate main expression
-        const result = testyValidation(testyTarget.validation.nodes, withContext);
+        const result = evaluateScriptNodes(testyScript.testy.nodes, withContext);
 
         // Check result
         if (!result) {
             throw new ValidationError(
-                formatErrorMessage(testyTarget, withContext),
-                testyTarget,
+                formatErrorMessage(testyScript, withContext),
+                testyScript as any, // Type cast for compatibility
                 withContext);
         };
         return true;
@@ -83,7 +93,7 @@ export function __testy_validate(testyTarget: TestyTarget | undefined, context: 
                 {
                     cause: err,
                     details: {
-                        source: testyTarget?.validation?.code || 'unknown',
+                        source: testyScript?.testy?.code || 'unknown',
                         context
                     }
                 });
@@ -98,17 +108,17 @@ export function __testy_validate(testyTarget: TestyTarget | undefined, context: 
 /**
  * Build context from with expressions.
  *
- * @param testyTarget The TestyTarget
+ * @param testyScript The TestyScript
  * @param outerContext Outer context object
  * @returns Combined context object
  */
-function buildWithContext(testyTarget: TestyTarget, outerContext: Record<string, any>): Record<string, any> {
+function buildWithContext(testyScript: TestyScript, outerContext: Record<string, any>): Record<string, any> {
     const context = { ...outerContext };
 
     // Evaluate each with expression
-    for (const withExpr of testyTarget.with) {
+    for (const withExpr of testyScript.with) {
         try {
-            const result = testyValidation(withExpr.nodes, context);
+            const result = evaluateScriptNodes(withExpr.nodes, context);
             context[withExpr.name] = result;
         } catch (err: unknown) {
             // Wrap non-TestyError exceptions
@@ -133,47 +143,54 @@ function buildWithContext(testyTarget: TestyTarget, outerContext: Record<string,
     return context;
 }
 
+
 /**
- * Evaluate an expression using its nodes.
+ * Evaluate script nodes in bottom-up order.
+ * This evaluates nodes in reverse ID order to ensure all children are evaluated
+ * before their parents, which is more efficient than recursive traversal.
  *
- * @param nodes Expression nodes
+ * @param nodes Script nodes in tuple format
  * @param context Context object
  * @returns Evaluation result
  */
-function testyValidation(nodes: ExprNodes, context: Record<string, any>): any {
-    // Find root node
-    const rootId = findRootNode(nodes);
+function evaluateScriptNodes(
+    nodes: TestyScriptNodes,
+    context: Record<string, any>
+): any {
+    logger.debug('Evaluating script nodes:', {
+        nodeCount: Object.keys(nodes).length,
+        firstNode: Object.keys(nodes).length > 0 ?
+            JSON.stringify(nodes[Object.keys(nodes)[0] as unknown as number], (key, value) => {
+                return typeof value === 'function' ? '[Function]' : value;
+            }) : 'none',
+        context: Object.keys(context)
+    });
+
+    // Find root node (node with null parent)
+    let rootId: number | null = null;
+
+    // First try to find a node with parent === null
+    for (const id in nodes) {
+        if (nodes[id][PARENT] === null) {
+            rootId = parseInt(id, 10);
+            logger.debug(`Found root node with ID ${rootId}`);
+            break;
+        }
+    }
+
+    // If no root node found, use the first node as root (for backward compatibility)
+    if (rootId === null && Object.keys(nodes).length > 0) {
+        rootId = parseInt(Object.keys(nodes)[0], 10);
+        logger.debug(`No explicit root node found, using first node with ID ${rootId}`);
+    }
 
     if (rootId === null) {
+        logger.error('No root node found in expression', { nodes });
         throw new BadValidationExpressionError(
             'No root node found in expression', { details: { nodes } }
         );
     }
 
-    try {
-        // Use the optimized bottom-up evaluator
-        return evaluateBottomUp(nodes, context, rootId);
-    } catch (err: unknown) {
-        // Errors from evaluateBottomUp are already properly wrapped
-        throw err;
-    }
-}
-
-/**
- * Evaluate nodes in bottom-up order (optimize for performance).
- * This evaluates nodes in reverse ID order to ensure all children are evaluated
- * before their parents, which is more efficient than recursive traversal.
- *
- * @param nodes All nodes
- * @param context Context object
- * @param rootId Root node ID to start evaluation from
- * @returns Evaluation result
- */
-function evaluateBottomUp(
-    nodes: ExprNodes,
-    context: Record<string, any>,
-    rootId: number
-): any {
     // Results cache
     const results: Record<number, any> = {};
 
@@ -182,21 +199,32 @@ function evaluateBottomUp(
         .map(id => parseInt(id, 10))
         .sort((a, b) => b - a);
 
+    logger.debug(`Evaluating ${nodeIds.length} nodes in reverse order, root ID: ${rootId}`);
+
     // Evaluate all nodes in reverse order
     for (const id of nodeIds) {
         try {
-            results[id] = nodes[id].eval(context, results);
+            // Access the eval function at index 2 of the tuple
+            const evalFn = nodes[id][EVAL];
+            if (typeof evalFn !== 'function') {
+                logger.error(`Node ${id} has invalid eval function:`, nodes[id]);
+                throw new Error(`Node ${id} has invalid eval function`);
+            }
+
+            results[id] = evalFn(context, results);
+            logger.debug(`Node ${id} evaluated to:`, results[id]);
         } catch (err: unknown) {
+            logger.error(`Error evaluating node ${id}:`, err as Record<string, any>);
+
             // Only propagate errors from the root node
             if (id === rootId) {
                 // Wrap non-TestyError exceptions
                 if (!(err instanceof TestyError)) {
                     const error = err instanceof Error ? err : new Error(String(err));
-                    throw new NodeEvaluationError(`Failed to evaluate node ${id}: ${nodes[id].code}`, {
+                    throw new NodeEvaluationError(`Failed to evaluate node ${id}`, {
                         cause: error,
                         details: {
                             nodeId: id,
-                            code: nodes[id]?.code,
                             originalError: error
                         }
                     });
@@ -207,23 +235,23 @@ function evaluateBottomUp(
         }
     }
 
+    logger.debug(`Evaluation complete, returning result from root node ${rootId}:`, results[rootId]);
     return results[rootId];
 }
 
-
 /**
- * Format error message from TestyTarget and context.
+ * Format error message from TestyScript and context.
  *
- * @param testyTarget The TestyTarget
+ * @param testyScript The TestyScript
  * @param context Context object
  * @returns Formatted error message
  */
-function formatErrorMessage(testyTarget: TestyTarget, context: Record<string, any>): string {
-    if (!testyTarget.msg) {
+function formatErrorMessage(testyScript: TestyScript, context: Record<string, any>): string {
+    if (!testyScript.msg) {
         return "Validation failed";
     }
 
-    return formatMessage(testyTarget.msg.template, context);
+    return formatMessage(testyScript.msg.template, context);
 }
 
 /**

@@ -26,7 +26,7 @@ export {
 
 export {
     generateTestyScript,
-    targetToBabelAST
+    targetToScriptAST
 } from './testy-script-generator.js';
 
 // Re-export types that might be needed by other layers

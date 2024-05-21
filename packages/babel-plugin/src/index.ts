@@ -8,7 +8,7 @@ import { getLogger } from '@cmdr-dev/testy-shared';
 
 // Import from our layered architecture
 import { babelToTestyAST } from './layer2/index.js';
-import { compileTestyAST, generateTestyScript, targetToBabelAST } from './layer4/index.js';
+import { compileTestyAST, generateTestyScript, targetToScriptAST } from './layer4/index.js';
 import { initConfig, isTestyCall } from './layer2/ast-finder.js';
 
 // Module logger

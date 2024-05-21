@@ -10,10 +10,52 @@
 
 import { describe, expect, it } from 'vitest';
 import { babelToTestyAST } from '../../babel-plugin/src/layer2/index.js';
-import { compileTestyAST } from '../../babel-plugin/src/layer4/index.js';
-import { TestyTarget, ValidationError, __testy_validate } from '../../core/src/index.js';
+import { compileTestyAST, targetToScriptAST } from '../../babel-plugin/src/layer4/index.js';
+import { TestyTarget, TestyScript, ValidationError, __testy_validate, ExprNodes, TestyScriptNodes } from '../../core/src/index.js';
 import { findCallExpression, singleArgCallPredicate } from '../../test-utils/src/babel-utils.js';
 import { withLogSpies } from '../../test-utils/src/logger-spy.js';
+
+/**
+ * Convert a TestyTarget to a TestyScript
+ *
+ * @param target The TestyTarget to convert
+ * @returns The TestyScript
+ */
+function convertToTestyScript(target: TestyTarget): TestyScript {
+    // Convert ExprNodes to TestyScriptNodes (tuple format)
+    const convertNodes = (nodes: ExprNodes): TestyScriptNodes => {
+        const result: TestyScriptNodes = {};
+
+        for (const [idStr, node] of Object.entries(nodes)) {
+            const id = parseInt(idStr, 10);
+            // Create tuple [parent, loc, eval]
+            result[id] = [
+                node.parent,  // PARENT = 0
+                node.loc || null,  // LOC = 1
+                node.eval     // EVAL = 2
+            ];
+        }
+
+        return result;
+    };
+
+    return {
+        testy: {
+            code: target.validation.code,
+            loc: target.validation.loc,
+            nodes: convertNodes(target.validation.nodes)
+        },
+        with: target.with.map(w => ({
+            name: w.name,
+            code: w.code,
+            loc: w.loc,
+            nodes: convertNodes(w.nodes)
+        })),
+        msg: target.msg,
+        throws: target.throws,
+        enabled: target.enabled
+    };
+}
 
 /**
  * Process code through the transformation pipeline to create a TestyTarget
@@ -99,7 +141,7 @@ describe('Layer 5: Runtime Validation', () => {
             expect(expr).not.toBeNull();
 
             // Should not throw for a true condition
-            expect(() => __testy_validate(expr!)).not.toThrow();
+            expect(() => __testy_validate(convertToTestyScript(expr!))).not.toThrow();
         });
 
         it('should throw for a failing expression', () => {
@@ -109,7 +151,7 @@ describe('Layer 5: Runtime Validation', () => {
             expect(expr).not.toBeNull();
 
             // Should throw for a false condition
-            expect(() => __testy_validate(expr!)).toThrow(ValidationError);
+            expect(() => __testy_validate(convertToTestyScript(expr!))).toThrow(ValidationError);
         });
 
         it('should skip disabled validations', () => {
@@ -122,7 +164,7 @@ describe('Layer 5: Runtime Validation', () => {
             expr!.enabled = false;
 
             // Should not throw even though condition is false
-            expect(() => __testy_validate(expr!)).not.toThrow();
+            expect(() => __testy_validate(convertToTestyScript(expr!))).not.toThrow();
         });
     });
 
@@ -134,7 +176,7 @@ describe('Layer 5: Runtime Validation', () => {
             expect(expr).not.toBeNull();
 
             // Should not throw for a true condition
-            expect(() => __testy_validate(expr!)).not.toThrow();
+            expect(() => __testy_validate(convertToTestyScript(expr!))).not.toThrow();
         });
 
         it('should handle nested expressions', () => {
@@ -144,7 +186,7 @@ describe('Layer 5: Runtime Validation', () => {
             expect(expr).not.toBeNull();
 
             // Should not throw for a true condition
-            expect(() => __testy_validate(expr!)).not.toThrow();
+            expect(() => __testy_validate(convertToTestyScript(expr!))).not.toThrow();
         });
     });
 
@@ -163,7 +205,7 @@ describe('Layer 5: Runtime Validation', () => {
             // Create a mock ValidationError with the expected message
             const mockError = new ValidationError(
                 'Value must be less than 5',
-                expr!,
+                convertToTestyScript(expr!),
                 {}
             );
 
@@ -188,7 +230,7 @@ describe('Layer 5: Runtime Validation', () => {
             // Create a mock ValidationError with the expected message
             const mockError = new ValidationError(
                 'Value 10 must be less than 5',
-                expr!,
+                convertToTestyScript(expr!),
                 context
             );
 
@@ -205,12 +247,12 @@ describe('Layer 5: Runtime Validation', () => {
             expect(expr).not.toBeNull();
 
             try {
-                __testy_validate(expr!);
+                __testy_validate(convertToTestyScript(expr!));
                 expect(true).toBe(false); // Should not reach this point
             } catch (err: unknown) {
                 const error = err as ValidationError;
                 expect(error).toBeInstanceOf(ValidationError);
-                expect(error.failedTarget).toBe(expr);
+                expect(error.failedTarget).not.toBe(expr); // It's now a TestyScript, not a TestyTarget
                 expect(error.context).toEqual({ x: 3 });
             }
         });
@@ -223,7 +265,7 @@ describe('Layer 5: Runtime Validation', () => {
                 expect(expr).not.toBeNull();
 
                 // Should not throw a direct error but log it
-                expect(() => __testy_validate(expr!)).not.toThrow();
+                expect(() => __testy_validate(convertToTestyScript(expr!))).not.toThrow();
 
                 // Instead, it should log an error
                 expect(spies.error).toHaveBeenCalledWith(
@@ -245,7 +287,7 @@ describe('Layer 5: Runtime Validation', () => {
                 expect(expr).not.toBeNull();
 
                 // Should not throw from __testy_validate
-                expect(() => __testy_validate(expr!, context)).not.toThrow();
+                expect(() => __testy_validate(convertToTestyScript(expr!), context)).not.toThrow();
 
                 // Error should be reported
                 expect(spies.error).toHaveBeenCalledWith(
@@ -261,7 +303,7 @@ describe('Layer 5: Runtime Validation', () => {
             const expr = processCode(code);
 
             // Should throw ValidationError
-            expect(() => __testy_validate(expr!)).toThrow(ValidationError);
+            expect(() => __testy_validate(convertToTestyScript(expr!))).toThrow(ValidationError);
         });
 
         it('should report but not throw InternalErrors', () => {
@@ -279,7 +321,7 @@ describe('Layer 5: Runtime Validation', () => {
                 const expr = processCode(code);
 
                 // Should not throw
-                expect(() => __testy_validate(expr!, context)).not.toThrow();
+                expect(() => __testy_validate(convertToTestyScript(expr!), context)).not.toThrow();
 
                 // Should log error
                 expect(spies.error).toHaveBeenCalledWith(
@@ -297,7 +339,7 @@ describe('Layer 5: Runtime Validation', () => {
                 expect(expr).not.toBeNull();
 
                 // Should not throw
-                expect(() => __testy_validate(expr!, {})).not.toThrow();
+                expect(() => __testy_validate(convertToTestyScript(expr!), {})).not.toThrow();
 
                 // Error should be reported
                 expect(spies.error).toHaveBeenCalledWith(

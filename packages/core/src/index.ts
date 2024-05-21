@@ -234,7 +234,8 @@ class TestyDSLImpl implements TestyDSL {
     }
 }
 
-// Export utility functions
+// Export constants and utility functions
+export * from './constants.js';
 export * from './utils.js';
 
 // Note: We don't create default instances to avoid polluting global space

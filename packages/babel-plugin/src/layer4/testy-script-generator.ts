@@ -6,12 +6,12 @@
  */
 
 import * as t from '@babel/types';
-import { TestyTarget, resolve } from '@cmdr-dev/testy-core';
+import { TestyTarget, TestyScript, resolve, PARENT, LOC, EVAL } from '@cmdr-dev/testy-core';
 
 /**
  * Create the final __testy_validate() call with the given testy target.
  *
- * @param testyTarget Testy Target to convert to BabelAST.
+ * @param testyTarget Testy Target to convert to TestyScript and then to BabelAST.
  * @param testyTestyId Identifier for the __testy_validate function
  * @returns Babel-AST node for the complete Javascript representation.
  */
@@ -19,13 +19,13 @@ export function generateTestyScript(
     testyTarget: TestyTarget,
     testyTestyId: t.Identifier | null
 ): t.CallExpression {
-    // Create a object expression representing the testy expression
-    const verifyArg = targetToBabelAST(testyTarget);
+    // Create a object expression representing the TestyScript
+    const scriptArg = targetToScriptAST(testyTarget);
 
     // Create the function call
     const callExpr = t.callExpression(
         testyTestyId || t.identifier('__testy_validate'),
-        [verifyArg]
+        [scriptArg]
     );
 
     // Add a comment to mark this as processed to prevent chain methods from being added
@@ -35,45 +35,46 @@ export function generateTestyScript(
 }
 
 /**
- * Convert an instance of TestyTarget to Babel-AST (Javascript representation).
+ * Convert a TestyTarget to a TestyScript Babel AST representation.
+ * This uses the tuple format for nodes to optimize runtime performance.
  *
  * @param testyTarget Testy Target to transform
- * @returns Babel-AST (Javascript representation) of TestyTarget.
+ * @returns Babel-AST (Javascript representation) of TestyScript.
  */
-export function targetToBabelAST(testyTarget: TestyTarget): t.ObjectExpression {
+export function targetToScriptAST(testyTarget: TestyTarget): t.ObjectExpression {
     const properties: t.ObjectProperty[] = [];
 
-    // Testy Target
-    properties.push(target_verify_toBabelAST(testyTarget.validation));
+    // Testy Target - renamed to 'testy' in the script format
+    properties.push(createTestyProperty(testyTarget.validation));
 
     // With expressions
-    properties.push(target_with_toBabelAST(testyTarget.with));
+    properties.push(createWithProperty(testyTarget.with));
 
     // Optional msg
     if (testyTarget.msg) {
-        properties.push(target_msg_toBabelAST(testyTarget.msg));
+        properties.push(createMsgProperty(testyTarget.msg));
     }
 
     // Optional throws
     if (testyTarget.throws) {
-        properties.push(target_throws_toBabelAST(testyTarget.throws));
+        properties.push(createThrowsProperty(testyTarget.throws));
     }
 
     // Optional enabled
     if (testyTarget.enabled !== undefined) {
-        properties.push(target_enabled_toBabelAST(testyTarget.enabled));
+        properties.push(createEnabledProperty(testyTarget.enabled));
     }
 
     return t.objectExpression(properties);
 }
 
 /**
- * transform target.validation to Babel AST.
+ * Create testy property in TestyScript.
  *
- * @param verify Testy object to transform
+ * @param validation Validation object to transform
  * @returns Babel AST property for testy expression
  */
-function target_verify_toBabelAST(validation: any): t.ObjectProperty {
+function createTestyProperty(validation: any): t.ObjectProperty {
     return t.objectProperty(
         t.identifier('testy'),
         t.objectExpression([
@@ -83,39 +84,38 @@ function target_verify_toBabelAST(validation: any): t.ObjectProperty {
             ),
             t.objectProperty(
                 t.identifier('loc'),
-                target_location_toBabelAST(validation.loc)
+                createLocationArray(validation.loc)
             ),
             t.objectProperty(
                 t.identifier('nodes'),
-                target_expr_nodes_toBabelAST(validation.nodes)
+                createExprNodesObject(validation.nodes)
             )
         ])
     );
 }
 
-
 /**
- * transform target.with to Babel AST.
+ * Create with property in TestyScript.
  *
  * @param withExpressions The with expressions to transform
  * @returns Babel AST property for with expressions
  */
-function target_with_toBabelAST(withExpressions: any[]): t.ObjectProperty {
+function createWithProperty(withExpressions: any[]): t.ObjectProperty {
     return t.objectProperty(
         t.identifier('with'),
         t.arrayExpression(
-            withExpressions.map((w: any) => target_with_item_toBabelAST(w))
+            withExpressions.map((w: any) => createWithItemObject(w))
         )
     );
 }
 
 /**
-  * transform target.msg to Babel AST.
+ * Create msg property in TestyScript.
  *
  * @param msg Message object to transform
  * @returns Babel AST property for message
  */
-function target_msg_toBabelAST(msg: any): t.ObjectProperty {
+function createMsgProperty(msg: any): t.ObjectProperty {
     return t.objectProperty(
         t.identifier('msg'),
         t.objectExpression([
@@ -125,19 +125,19 @@ function target_msg_toBabelAST(msg: any): t.ObjectProperty {
             ),
             t.objectProperty(
                 t.identifier('loc'),
-                target_location_toBabelAST(msg.loc)
+                createLocationArray(msg.loc)
             )
         ])
     );
 }
 
 /**
-  * transform target.enabed flag to Babel AST.
+ * Create enabled property in TestyScript.
  *
  * @param enabled Enabled flag to transform
  * @returns Babel AST property for enabled flag
  */
-function target_enabled_toBabelAST(enabled: boolean): t.ObjectProperty {
+function createEnabledProperty(enabled: boolean): t.ObjectProperty {
     return t.objectProperty(
         t.identifier('enabled'),
         t.booleanLiteral(enabled)
@@ -145,12 +145,12 @@ function target_enabled_toBabelAST(enabled: boolean): t.ObjectProperty {
 }
 
 /**
- * transform target.throws to Babel AST.
+ * Create throws property in TestyScript.
  *
  * @param throws Throws object to transform
  * @returns Babel AST property for throws
  */
-function target_throws_toBabelAST(throws: any): t.ObjectProperty {
+function createThrowsProperty(throws: any): t.ObjectProperty {
     return t.objectProperty(
         t.identifier('throws'),
         t.objectExpression([
@@ -160,19 +160,19 @@ function target_throws_toBabelAST(throws: any): t.ObjectProperty {
             ),
             t.objectProperty(
                 t.identifier('loc'),
-                target_location_toBabelAST(throws.loc)
+                createLocationArray(throws.loc)
             )
         ])
     );
 }
 
 /**
- * transform a single target.with*.item to Babel AST.
+ * Create a with item object in TestyScript.
  *
  * @param withItem With element to transform.
  * @returns the Babel-AST for a single with item.
  */
-function target_with_item_toBabelAST(withItem: any): t.ObjectExpression {
+function createWithItemObject(withItem: any): t.ObjectExpression {
     return t.objectExpression([
         t.objectProperty(
             t.identifier('name'),
@@ -184,22 +184,22 @@ function target_with_item_toBabelAST(withItem: any): t.ObjectExpression {
         ),
         t.objectProperty(
             t.identifier('loc'),
-            target_location_toBabelAST(withItem.loc)
+            createLocationArray(withItem.loc)
         ),
         t.objectProperty(
             t.identifier('nodes'),
-            target_expr_nodes_toBabelAST(withItem.nodes)
+            createExprNodesObject(withItem.nodes)
         )
     ]);
 }
 
 /**
- * transform a single Location to Babel AST.
+ * Create a location array in TestyScript.
  *
  * @param loc Location tuple [line, column]
  * @returns a Babel-AST location array.
  */
-function target_location_toBabelAST(loc: [number, number]): t.ArrayExpression {
+function createLocationArray(loc: [number, number]): t.ArrayExpression {
     return t.arrayExpression([
         t.numericLiteral(loc[0]),
         t.numericLiteral(loc[1])
@@ -207,12 +207,12 @@ function target_location_toBabelAST(loc: [number, number]): t.ArrayExpression {
 }
 
 /**
- * transform the full set of Expression Nodes (ExprNodes) to Babel AST.
+ * Create expression nodes object in TestyScript using tuple representation.
  *
  * @param nodes set of Expression Nodes
- * @returns Babel-AST (javascript) representation of ExprNodes.
+ * @returns Babel-AST (javascript) representation of TestyScriptNodes.
  */
-function target_expr_nodes_toBabelAST(nodes: Record<number, any>): t.ObjectExpression {
+function createExprNodesObject(nodes: Record<number, any>): t.ObjectExpression {
     const properties: t.ObjectProperty[] = [];
 
     // First pass: collect all nodes and their relationships
@@ -237,7 +237,7 @@ function target_expr_nodes_toBabelAST(nodes: Record<number, any>): t.ObjectExpre
         properties.push(
             t.objectProperty(
                 t.numericLiteral(nodeId),
-                target_expr_node_toBabelAST({
+                createExprNodeTuple({
                     ...node,
                     _childIds: childIds // Add child IDs for the evaluator generator
                 })
@@ -249,193 +249,34 @@ function target_expr_nodes_toBabelAST(nodes: Record<number, any>): t.ObjectExpre
 }
 
 /**
- * transform a single Expression Node to Babel AST.
+ * Create a tuple representation of an Expression Node.
  *
  * @param node Expression node
- * @returns AST object expression
+ * @returns AST array expression representing the tuple [parent, loc, eval]
  */
-function target_expr_node_toBabelAST(node: any): t.ObjectExpression {
-    const properties: t.ObjectProperty[] = [];
+function createExprNodeTuple(node: any): t.ArrayExpression {
+    // Element 0: parent
+    const parentElement = node.parent === null
+        ? t.nullLiteral()
+        : t.numericLiteral(node.parent);
 
-    // Essential properties
+    // Element 1: loc (optional)
+    const locElement = node.loc
+        ? t.arrayExpression([
+            t.numericLiteral(node.loc[0]),
+            t.numericLiteral(node.loc[1])
+          ])
+        : t.nullLiteral();
 
-    // Parent
-    properties.push(
-        t.objectProperty(
-            t.identifier('parent'),
-            node.parent === null
-                ? t.nullLiteral()
-                : t.numericLiteral(node.parent)
-        )
-    );
+    // Element 2: eval function
+    const evalElement = generateEvaluatorFunction(node);
 
-    // Node type
-    properties.push(
-        t.objectProperty(
-            t.identifier('nodeType'),
-            t.stringLiteral(node.nodeType)
-        )
-    );
-
-    // Metadata
-    if (node.meta) {
-        const metaProperties: t.ObjectProperty[] = [];
-
-        // Add operator if present
-        if (node.meta.operator) {
-            metaProperties.push(
-                t.objectProperty(
-                    t.identifier('operator'),
-                    t.stringLiteral(node.meta.operator)
-                )
-            );
-        }
-
-        // Add property if present
-        if (node.meta.property) {
-            metaProperties.push(
-                t.objectProperty(
-                    t.identifier('property'),
-                    t.stringLiteral(node.meta.property)
-                )
-            );
-        }
-
-        // Add computed flag if present
-        if (node.meta.computed !== undefined) {
-            metaProperties.push(
-                t.objectProperty(
-                    t.identifier('computed'),
-                    t.booleanLiteral(node.meta.computed)
-                )
-            );
-        }
-
-        // Add arguments if present
-        if (node.meta.arguments) {
-            metaProperties.push(
-                t.objectProperty(
-                    t.identifier('arguments'),
-                    t.arrayExpression(
-                        node.meta.arguments.map((id: number) => t.numericLiteral(id))
-                    )
-                )
-            );
-        }
-
-        // Add test, consequent, alternate if present
-        if (node.meta.test !== undefined) {
-            metaProperties.push(
-                t.objectProperty(
-                    t.identifier('test'),
-                    t.numericLiteral(node.meta.test)
-                )
-            );
-        }
-
-        if (node.meta.consequent !== undefined) {
-            metaProperties.push(
-                t.objectProperty(
-                    t.identifier('consequent'),
-                    t.numericLiteral(node.meta.consequent)
-                )
-            );
-        }
-
-        if (node.meta.alternate !== undefined) {
-            metaProperties.push(
-                t.objectProperty(
-                    t.identifier('alternate'),
-                    t.numericLiteral(node.meta.alternate)
-                )
-            );
-        }
-
-        // Add elements if present
-        if (node.meta.elements) {
-            metaProperties.push(
-                t.objectProperty(
-                    t.identifier('elements'),
-                    t.arrayExpression(
-                        node.meta.elements.map((id: number) => t.numericLiteral(id))
-                    )
-                )
-            );
-        }
-
-        // Add properties if present
-        if (node.meta.properties) {
-            const propEntries = Object.entries(node.meta.properties);
-            if (propEntries.length > 0) {
-                const propProperties = propEntries.map(([key, value]) =>
-                    t.objectProperty(
-                        t.identifier(key),
-                        t.numericLiteral(value as number)
-                    )
-                );
-
-                metaProperties.push(
-                    t.objectProperty(
-                        t.identifier('properties'),
-                        t.objectExpression(propProperties)
-                    )
-                );
-            }
-        }
-
-        // Add expressions if present
-        if (node.meta.expressions) {
-            metaProperties.push(
-                t.objectProperty(
-                    t.identifier('expressions'),
-                    t.arrayExpression(
-                        node.meta.expressions.map((id: number) => t.numericLiteral(id))
-                    )
-                )
-            );
-        }
-
-        // Add meta object if we have any properties
-        if (metaProperties.length > 0) {
-            properties.push(
-                t.objectProperty(
-                    t.identifier('meta'),
-                    t.objectExpression(metaProperties)
-                )
-            );
-        }
-    }
-
-    // Location (only for child nodes)
-    if (node.loc) {
-        properties.push(
-            t.objectProperty(
-                t.identifier('loc'),
-                t.arrayExpression([
-                    t.numericLiteral(node.loc[0]),
-                    t.numericLiteral(node.loc[1])
-                ])
-            )
-        );
-    }
-
-    // Include code for debugging purposes
-    properties.push(
-        t.objectProperty(
-            t.identifier('code'),
-            t.stringLiteral(node.code)
-        )
-    );
-
-    // Evaluator function - create a proper evaluator that uses cached results
-    properties.push(
-        t.objectProperty(
-            t.identifier('eval'),
-            generateEvaluatorFunction(node)
-        )
-    );
-
-    return t.objectExpression(properties);
+    // Return the tuple array [parent, loc, eval]
+    return t.arrayExpression([
+        parentElement,
+        locElement,
+        evalElement
+    ]);
 }
 
 /**
