@@ -5,17 +5,14 @@
  */
 
 // Import types we need to reference in this file
-import { TestyDSL, TestyConfig } from './types.js';
+import { TestyDSL, TestyConfig } from './layer1/types.js';
 import { getLogger } from '@cmdr-dev/testy-shared';
 
 // Export all types from types.js
-export * from './types.js';
+export * from './layer1/types.js';
 
 // Export all error types and utilities
-export * from './errors.js';
-
-// Export runtime validation
-export { __testy_validate } from './validation.js';
+export * from './layer1/errors.js';
 
 // Module logger
 const logger = getLogger('core');
@@ -235,8 +232,8 @@ class TestyDSLImpl implements TestyDSL {
 }
 
 // Export constants and utility functions
-export * from './constants.js';
-export * from './utils.js';
+export * from './layer1/constants.js';
+export * from './layer1/utils.js';
 
 // Note: We don't create default instances to avoid polluting global space
 // Applications should create their own instances using createTesty()

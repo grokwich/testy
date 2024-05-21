@@ -1,25 +1,27 @@
 /**
- * Runtime validation system for Testy.
+ * Layer 6: Runtime validation system for Testy.
  */
 
-import { TestyScript, TestyScriptNodes } from "./types.js";
-import { PARENT, LOC, EVAL } from "./constants.js";
 import {
-    ValidationError,
-    TestyError,
-    UserError,
-    InternalError,
-    NodeEvaluationError,
+    BadValidationExpressionError,
     ContextEvaluationError,
     ErrorCodes,
+    EVAL,
+    formatMessage,
+    InternalError,
+    NodeEvaluationError,
+    PARENT,
+    TestyError,
+    TestyScript,
+    TestyScriptNodes,
     UnexpectedError,
-    BadValidationExpressionError
-} from "./errors.js";
-import { formatMessage, buildEvaluationSteps } from "./utils.js";
-import { getLogger, LogLevel } from '@cmdr-dev/testy-shared';
+    UserError,
+    ValidationError
+} from "../../../core/src/index.js";
+import { getLogger } from '../../../shared/src/index.js';
 
 // Module logger
-const logger = getLogger('core:testy');
+const logger = getLogger('runtime:testy');
 
 /**
  * Evaluates a TestyScript and throws an error if validation fails.

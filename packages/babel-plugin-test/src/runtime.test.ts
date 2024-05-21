@@ -1,5 +1,5 @@
 /**
- * Layer 5 Tests: Runtime Validation
+ * Layer 6 Tests: Runtime Validation
  *
  * These tests validate the runtime validation system's ability to:
  * 1. Evaluate expressions correctly
@@ -10,8 +10,9 @@
 
 import { describe, expect, it } from 'vitest';
 import { babelToTestyAST } from '../../babel-plugin/src/layer2/index.js';
-import { compileTestyAST, targetToScriptAST } from '../../babel-plugin/src/layer4/index.js';
-import { TestyTarget, TestyScript, ValidationError, __testy_validate, ExprNodes, TestyScriptNodes } from '../../core/src/index.js';
+import { compileTestyAST } from '../../babel-plugin/src/layer4/index.js';
+import { ExprNodes, TestyScript, TestyScriptNodes, TestyTarget, ValidationError } from '../../core/src/index.js';
+import { __testy_validate } from '../../runtime/src/index.js';
 import { findCallExpression, singleArgCallPredicate } from '../../test-utils/src/babel-utils.js';
 import { withLogSpies } from '../../test-utils/src/logger-spy.js';
 
@@ -132,7 +133,7 @@ function processCode(code: string): TestyTarget | null {
     }
 }
 
-describe('Layer 5: Runtime Validation', () => {
+describe('Layer 6: Runtime Validation', () => {
     describe('Basic Expression Evaluation', () => {
         it('should evaluate a simple expression successfully', () => {
             const code = 'testy(10 > 5)';

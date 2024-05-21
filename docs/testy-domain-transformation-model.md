@@ -11,21 +11,23 @@ The transformation pipeline is the core process that converts the developer-writ
 ### Pipeline Overview
 
 ```mermaid
-graph LR
-    A[JavaScript Source Code] -->|parseJavascript| B[Babel-AST]
-    B -->|parseTestyDSL| C[TestyAST]
-    B -->|buildExpressionNodes| D[Expression Nodes]
-    C -->|buildTestyTarget| E[TestyTarget]
-    D -->|buildTestyTarget| E
-    E -->|targetToScriptAST| F[TestyScript]
-    F -->|generateTestyScript| G[Babel-AST/JS]
-    G -->|execute| H[__testy_validate]
-    H -->|evaluate| I[Validation Result]
+graph TD
+    A[TestyDSL in JavaScript Source Code] -->|Babel Plugin| B[Babel-AST]
+    B -->|isTestyCall + babelToTestyAST| C[TestyAST]
+    C -->|buildExpressionNodes + compileTestyAST| D[TestyTarget]
+    D -->|targetToScriptAST| E[TestyScript]
+    E -->|generateTestyScript| F[Babel-AST/JS]
+    F -->|execute| G["__testy_validate(script: TestyScript)"]
+    G -->|evaluate| H[Validation Result]
     
-    style A fill:#f9f9f9,stroke:#333,stroke-width:2px
-    style E fill:#d5e8d4,stroke:#82b366,stroke-width:2px
-    style F fill:#ffcc99,stroke:#ff9933,stroke-width:2px
-    style I fill:#dae8fc,stroke:#6c8ebf,stroke-width:2px
+    style A fill:#f9f9f9,stroke:#333,stroke-width:2px,color:#000
+    style B fill:#e6f2ff,stroke:#0066cc,stroke-width:2px,color:#000
+    style C fill:#e6ffe6,stroke:#009900,stroke-width:2px,color:#000
+    style D fill:#d5e8d4,stroke:#82b366,stroke-width:3px,color:#000
+    style E fill:#ffcc99,stroke:#ff9933,stroke-width:3px,color:#000
+    style F fill:#e6e6ff,stroke:#0000cc,stroke-width:2px,color:#000
+    style G fill:#d5e8d4,stroke:#82b366,stroke-width:3px,color:#000
+    style H fill:#dae8fc,stroke:#6c8ebf,stroke-width:3px,color:#000
 ```
 
 ### Pipeline Stages
@@ -38,6 +40,38 @@ graph LR
 6. **Code Generation**: The TestyScript is compiled into a JavaScript Babel-AST for the `__testy_validate` call
 7. **Runtime Execution**: When executed, the generated code calls `__testy_validate` with the TestyScript
 8. **Validation**: The `__testy_validate` function evaluates the invariant and produces a Validation Result
+
+### Package Structure
+
+The transformation pipeline is implemented across several packages, each responsible for specific stages of the transformation:
+
+1. **@cmdr-dev/testy-core**:
+   - Contains Layer 1: Core Types and Utilities
+   - Provides fundamental types and interfaces used by all other packages
+   - No dependencies on other Testy packages
+
+2. **@cmdr-dev/testy-babel-plugin**:
+   - Contains Layers 2-5 (DSL Parsing through Script Generation)
+   - Implements the build-time transformation pipeline
+   - Depends on testy-core for types
+
+3. **@cmdr-dev/testy-runtime**:
+   - Contains Layer 6: Runtime Validation
+   - Implements the `__testy_validate` function
+   - Depends on testy-core for types
+
+4. **@cmdr-dev/testy-babel-plugin-test**:
+   - Contains tests for all layers
+   - Integration tests for the full pipeline
+   - Depends on all other packages
+
+5. **@cmdr-dev/testy-shared**:
+   - Shared utilities used by multiple packages
+   - Logging, error handling, etc.
+
+6. **@cmdr-dev/testy**:
+   - Main package that re-exports functionality from other packages
+   - Entry point for users
 
 ## Entity Descriptions
 

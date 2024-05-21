@@ -127,42 +127,69 @@ The Testy system transforms the developer-written DSL into a runtime validation 
 3. **Expression Nodes**: The parsed representation of JavaScript expressions with parent references and evaluator functions
 4. **TestyTarget**: The complete, information-rich representation with evaluation functions
 5. **TestyScript**: The optimized, runtime-efficient representation with tuple-based node representation
-6. **Babel-AST/JS**: The JavaScript code that calls `__testy_validate` with the TestyScript
-7. **__testy_validate**: The Testy validation expression evaluator
-8. **Validation Result**: The outcome of the validation process
+6. **__testy_validate**: The runtime validation function that evaluates the TestyScript
+7. **Validation Result**: The outcome of the validation process
 
 ### Entity Relationships
 
 ```mermaid
 graph TD
-    A[TestyDSL] -->|parseTestyDSL| B[TestyAST]
-    C[JavaScript Source Code] -->|parseJavascript| D[Babel-AST]
-    D -->|buildExpressionNodes| E[Expression Nodes]
-    B -->|buildTestyTarget| F[TestyTarget]
-    E -->|buildTestyTarget| F
-    F -->|targetToScriptAST| G[TestyScript]
-    G -->|generateTestyScript| H[Babel-AST/JS]
-    H -->|execute| I[__testy_validate]
-    I -->|evaluate| J[Validation Result]
+    A[TestyDSL in JavaScript Source Code] -->|Babel Plugin| B[Babel-AST]
+    B -->|isTestyCall + babelToTestyAST| C[TestyAST]
+    C -->|buildExpressionNodes + compileTestyAST| D[TestyTarget]
+    D -->|targetToScriptAST| E[TestyScript]
+    E -->|generateTestyScript| F[Babel-AST/JS]
+    F -->|execute| G["__testy_validate(script: TestyScript)"]
+    G -->|evaluate| H[Validation Result]
     
-    style A fill:#f9f9f9,stroke:#333,stroke-width:2px
-    style F fill:#d5e8d4,stroke:#82b366,stroke-width:2px
-    style G fill:#ffcc99,stroke:#ff9933,stroke-width:2px
-    style J fill:#dae8fc,stroke:#6c8ebf,stroke-width:2px
+    style A fill:#f9f9f9,stroke:#333,stroke-width:2px,color:#000
+    style B fill:#e6f2ff,stroke:#0066cc,stroke-width:2px,color:#000
+    style C fill:#e6ffe6,stroke:#009900,stroke-width:2px,color:#000
+    style D fill:#d5e8d4,stroke:#82b366,stroke-width:3px,color:#000
+    style E fill:#ffcc99,stroke:#ff9933,stroke-width:3px,color:#000
+    style F fill:#e6e6ff,stroke:#0000cc,stroke-width:2px,color:#000
+    style G fill:#d5e8d4,stroke:#82b366,stroke-width:3px,color:#000
+    style H fill:#dae8fc,stroke:#6c8ebf,stroke-width:3px,color:#000
 ```
 
 ### Transformation Pipeline
 
 The transformation pipeline converts the developer-written DSL into a runtime validation:
 
-1. **JavaScript Source Code** containing TestyDSL is parsed into a **Babel-AST**
-2. The Babel-AST is analyzed to extract the **TestyAST** structure
-3. The expressions in the TestyAST are parsed to create **Expression Nodes**
-4. The TestyAST and Expression Nodes are combined to create a **TestyTarget**
-5. The TestyTarget is transformed into an optimized **TestyScript** format
-6. The TestyScript is compiled into a JavaScript **Babel-AST/JS** for the `__testy_validate` call
-7. When executed, the generated code calls **__testy_validate** with the TestyScript
-8. The __testy_validate function evaluates the invariant and produces a **Validation Result**
+1. **Layer 1: Core Types** - Define fundamental types and utilities used throughout the system
+2. **Layer 2: DSL Parsing** - Transform Babel AST of testy DSL into TestyAST structures
+3. **Layer 3: Expression Generation** - Build expression nodes from TestyAST expressions
+4. **Layer 4: Target Builder** - Assemble the complete TestyTarget with nodes, context, and metadata
+5. **Layer 5: Script Generator** - Transform TestyTarget into optimized TestyScript format
+6. **Layer 6: Runtime Validation** - Evaluate TestyScript at runtime with __testy_validate
+
+### Package Structure
+
+The Testy system is organized into several packages, each responsible for specific layers of the architecture:
+
+1. **@cmdr-dev/testy-core**:
+   - Contains Layer 1 (Core Types)
+   - Provides fundamental types and utilities used by all other packages
+
+2. **@cmdr-dev/testy-babel-plugin**:
+   - Contains Layers 2-5 (DSL Parsing through Script Generation)
+   - Responsible for build-time transformations
+
+3. **@cmdr-dev/testy-runtime**:
+   - Contains Layer 6 (Runtime Validation)
+   - Provides runtime validation functionality
+
+4. **@cmdr-dev/testy-babel-plugin-test**:
+   - Contains tests for all layers
+   - Integration tests for the full pipeline
+
+5. **@cmdr-dev/testy-shared**:
+   - Shared utilities used by multiple packages
+   - Logging, error handling, etc.
+
+6. **@cmdr-dev/testy**:
+   - Main package that re-exports functionality from other packages
+   - Entry point for users
 
 ## Glossary
 

@@ -1,5 +1,5 @@
 /**
- * Layer 4: TestyScript Generator
+ * Layer 5: Script Generator
  *
  * This module is responsible for converting TestyTarget structures into
  * Babel AST nodes representing __testy_validate() function calls.

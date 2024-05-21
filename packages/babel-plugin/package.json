@@ -13,8 +13,8 @@
     "scripts": {
         "build": "tsc -b",
         "test": "vitest run",
-        "test:gen": "vitest layer4/testy-script-generator.test.ts",
-        "test:gen2": "vitest layer4/testy-script-generator.test.ts -t \"minimal DSL transform result\"",
+        "test:gen": "vitest layer5/testy-script-generator.test.ts",
+        "test:gen2": "vitest layer5/testy-script-generator.test.ts -t \"minimal DSL transform result\"",
         "test:coverage": "vitest run --coverage",
         "clean": "rm -rf dist coverage reports && rm -f tsconfig.tsbuildinfo"
     },

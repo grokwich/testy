@@ -10,7 +10,8 @@
     "references": [
         { "path": "../core" },
         { "path": "../babel-plugin" },
-        { "path": "../test-utils" }
+        { "path": "../test-utils" },
+        { "path": "../runtime" }
     ],
     "include": ["src/**/*"],
     "exclude": ["node_modules", "dist"]

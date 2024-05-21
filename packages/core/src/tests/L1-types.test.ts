@@ -13,9 +13,9 @@ import {
     TestyTarget,
     TestyConfig,
     TestyDSL
-} from './types.js';
-import { ValidationError } from './errors.js';
-import { createTesty } from './index.js';
+} from '../layer1/types.js';
+import { ValidationError } from '../layer1/errors.js';
+import { createTesty } from '../index.js';
 
 describe('L1: Core Types and Structures', () => {
     describe('TestyAST', () => {

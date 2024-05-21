@@ -1,0 +1,23 @@
+{
+    "name": "@cmdr-dev/testy-runtime",
+    "version": "0.1.0",
+    "type": "module",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "default": "./dist/index.js"
+        }
+    },
+    "scripts": {
+        "build": "tsc -b",
+        "test": "vitest run",
+        "test:coverage": "vitest run --coverage",
+        "clean": "rm -rf dist coverage reports && rm -f tsconfig.tsbuildinfo"
+    },
+    "dependencies": {
+        "@cmdr-dev/testy-core": "workspace:*",
+        "@cmdr-dev/testy-shared": "workspace:*"
+    }
+}

@@ -4,7 +4,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { transformSync } from '@babel/core';
-import testyPlugin from '@cmdr-dev/testy-babel-plugin';
+import testyPlugin from '../../babel-plugin/src/layer5/index.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 

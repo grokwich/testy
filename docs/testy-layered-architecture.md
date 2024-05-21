@@ -16,10 +16,8 @@ flowchart TD
     B --> C[Layer 2: DSL Parsing]
     C --> D[Layer 3: Expression Generation]
     D --> E[Layer 4: Target Builder]
-    E --> F[Layer 4.5: Script Generator]
-    F --> G[Layer 5: Runtime Validation]
-    G --> H[Layer 6: Integration]
-    H --> I[Final Result\n__testy_validate({...})]
+    E --> F[Layer 5: Script Generator]
+    F --> G[Layer 6: Runtime Validation]
     
     style F fill:#ffcc99,stroke:#ff9933,stroke-width:2px
 ```
@@ -35,7 +33,6 @@ flowchart TD
 
 **Packages**:
 - `@cmdr-dev/testy-core`
-- `@cmdr-dev/testy-shared`
 
 **Documentation**:
 - [Core Schema Definitions](./testy-target-schema.md)
@@ -111,7 +108,7 @@ A set of Expression Nodes are built for the testy() expression and each of the w
 **Test Coverage**:
 - `layer4/target-builder.test.ts`: Validation expression building
 
-### Layer 4.5: Script Generator
+### Layer 5: Script Generator
 
 **Purpose**: Transform the complete TestyTarget into an optimized TestyScript format for runtime efficiency.
 
@@ -125,16 +122,16 @@ A set of Expression Nodes are built for the testy() expression and each of the w
 - Compact location representation
 
 **Packages**:
-- `@cmdr-dev/testy-babel-plugin` (`layer4/` directory)
+- `@cmdr-dev/testy-babel-plugin` (`layer5/` directory)
 
 **Documentation**:
 - [Target Schema](./testy-target-schema.md)
 - [Transformation Model](./testy-domain-transformation-model.md)
 
 **Test Coverage**:
-- `layer4/testy-script-generator.test.ts`: Script generation
+- `babel-plugin-test/src/L5-script-generator.test.ts`: Script generation
 
-### Layer 5: Runtime Validation
+### Layer 6: Runtime Validation
 
 **Purpose**: Evaluate validation expressions at runtime.
 
@@ -149,35 +146,63 @@ A set of Expression Nodes are built for the testy() expression and each of the w
 - Error handling
 
 **Packages**:
-- `@cmdr-dev/testy-core` (`validation.ts`)
+- `@cmdr-dev/testy-runtime` (`layer6/` directory)
 
 **Documentation**:
 - [Runtime Validation](./testy-target-validation.md)
 
 **Test Coverage**:
-- `L5-runtime.test.ts`: Runtime validation
+- `babel-plugin-test/src/L6-runtime.test.ts`: Runtime validation
 
-### Layer 6: Integration
+## Package Structure
 
-**Purpose**: Full end-to-end integration of the transformation pipeline.
+The Testy system is organized into several packages, each responsible for specific layers of the architecture:
 
-**Input**: Source code with testy DSL  
-**Output**: Transformed code with validation calls
+```mermaid
+graph TD
+    Testy[@cmdr-dev/testy] --> A
+    Testy --> B
+    Testy --> C
+    Testy --> E
+    A[babel-plugin] --> B[core]
+    A --> D[shared]
+    C[runtime] --> B
+    C --> D
+    E[babel-plugin-test] --> A
+    E --> C
+    E --> F[test-utils]
+    F --> B
+```
 
-**Key Components**:
-- Babel plugin
-- AST transformation
-- Import management
+### Package Responsibilities
 
-**Packages**:
-- `@cmdr-dev/testy-babel-plugin` (`index.ts`)
-- `@cmdr-dev/testy` (main package)
+1. **@cmdr-dev/testy-core**:
+   - Contains Layer 1 (Core Types)
+   - Provides fundamental types and utilities used by all other packages
+   - No dependencies on other Testy packages
 
-**Documentation**:
-- [Transformation Architecture](./testy-transformation-architecture.md)
+2. **@cmdr-dev/testy-babel-plugin**:
+   - Contains Layers 2-5 (DSL Parsing through Script Generation)
+   - Responsible for build-time transformations
+   - Depends on testy-core for types
 
-**Test Coverage**:
-- `L6-integration.test.ts`: End-to-end tests
+3. **@cmdr-dev/testy-runtime**:
+   - Contains Layer 6 (Runtime Validation)
+   - Provides runtime validation functionality
+   - Depends on testy-core for types
+
+4. **@cmdr-dev/testy-babel-plugin-test**:
+   - Contains tests for all layers
+   - Integration tests for the full pipeline
+   - Depends on all other packages
+
+5. **@cmdr-dev/testy-shared**:
+   - Shared utilities used by multiple packages
+   - Logging, error handling, etc.
+
+6. **@cmdr-dev/testy**:
+   - Main package that re-exports functionality from other packages
+   - Entry point for users
 
 ## Transformation Flow Example
 
@@ -279,7 +304,7 @@ Here's an example of how a validation expression transforms through the layers:
    }
    ```
 
-5. **After Layer 4.5 (Script Generator)**:
+5. **After Layer 5 (Script Generator)**:
    ```js
    {
      testy: {
@@ -306,14 +331,14 @@ Here's an example of how a validation expression transforms through the layers:
    }
    ```
 
-6. **After Layer 5 (Runtime) - at execution time**:
+6. **After Layer 6 (Runtime) - at execution time**:
    - Evaluates nodes in bottom-up order using the tuple representation
    - If false, formats error message with interpolated values
    - Includes detailed context and evaluation steps in error
 
-7. **After Layer 6 (Integration) - transformed code**:
+7. **Final Transformed Code**:
    ```js
-   import { __testy_validate } from '@cmdr-dev/testy-core';
+   import { __testy_validate } from '@cmdr-dev/testy-runtime';
    
    __testy_validate({
      testy: {
@@ -340,23 +365,6 @@ Here's an example of how a validation expression transforms through the layers:
    });
    ```
 
-## Package Dependencies
-
-The package dependencies are structured to support this layered architecture:
-
-```mermaid
-graph TD
-    Testy[@cmdr-dev/testy] --> A
-    Testy --> B
-    Testy --> C
-    Testy --> E
-    A[babel-plugin] --> B[core]
-    A --> C[shared]
-    D[babel-plugin-test] --> A
-    D --> E[test-utils]
-    E --> B
-```
-
 ## Layer Testing Strategy
 
 Each layer must be tested independently to ensure correct behavior before integration:
@@ -381,18 +389,18 @@ Each layer must be tested independently to ensure correct behavior before integr
    - Test location tracking
    - Test error type handling
 
-5. **Layer 4.5 Tests**
+5. **Layer 5 Tests**
    - Test TestyScript generation
    - Test tuple-based node representation
    - Test optimized evaluator functions
 
-6. **Layer 5 Tests**
+6. **Layer 6 Tests**
    - Test runtime validation
    - Test context handling
    - Test error formatting
    - Validate error reporting
 
-7. **Layer 6 Tests**
+7. **Integration Tests**
    - Full end-to-end integration
    - Test Babel plugin transformation
    - Test import handling
@@ -406,10 +414,9 @@ Each layer depends on the outputs of previous layers, creating a clear dependenc
 | Layer 1: Core Types | None | All layers |
 | Layer 2: DSL Parsing | Layer 1 | Layer 3, 4 |
 | Layer 3: Expression Generation | Layer 1, 2 | Layer 4 |
-| Layer 4: Target Builder | Layer 1, 2, 3 | Layer 4.5 |
-| Layer 4.5: Script Generator | Layer 1, 4 | Layer 5, 6 |
-| Layer 5: Runtime | Layer 1, 4.5 | None |
-| Layer 6: Integration | Layer 1, 2, 3, 4, 4.5, 5 | Final output |
+| Layer 4: Target Builder | Layer 1, 2, 3 | Layer 5 |
+| Layer 5: Script Generator | Layer 1, 4 | Layer 6 |
+| Layer 6: Runtime | Layer 1, 5 | None |
 
 ## Implementation Status
 
@@ -419,7 +426,6 @@ The current implementation status by layer:
 - **Layer 2**: Complete
 - **Layer 3**: Complete
 - **Layer 4**: Complete
-- **Layer 4.5**: Complete
 - **Layer 5**: Complete
 - **Layer 6**: Complete
 
@@ -447,18 +453,13 @@ The layered architecture enables clean extension points at each layer:
    - Validation expression optimizations
    - Enhanced context handling
 
-5. **Layer 4.5 Extensions**
+5. **Layer 5 Extensions**
    - Further optimizations for node representation
    - More compact serialization formats
    - Advanced code generation techniques
 
-6. **Layer 5 Extensions**
+6. **Layer 6 Extensions**
    - Async validation support
    - Custom formatters
    - Performance monitoring
    - Validation recording
-
-7. **Layer 6 Extensions**
-   - Framework-specific integrations
-   - Custom transformations
-   - Development tools

@@ -20,7 +20,7 @@ export {
 } from '@cmdr-dev/testy-core';
 
 // Export Babel plugin
-import testyBabelPlugin from '@cmdr-dev/testy-babel-plugin';
+import testyBabelPlugin from 'packages/babel-plugin/dist/layer5/index.js';
 export { testyBabelPlugin };
 
 // Export shared utilities
