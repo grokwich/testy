@@ -1,12 +1,12 @@
 # validation: Runtime Expression Verification
 
-This document details the runtime validation process that evaluates TestyTarget structures.
+This document details the runtime validation process that evaluates TestyScript structures.
 
 ## Overview
 
-The runtime validation system evaluates a TestyTarget by:
+The runtime validation system evaluates a TestyScript by:
 1. Building the evaluation context from with expressions
-2. Evaluating the main expression using parent-based traversal
+2. Evaluating the main expression using an optimized bottom-up approach
 3. Handling validation failures with detailed context information
 4. Formatting error messages with template substitution
 
@@ -14,29 +14,29 @@ The runtime validation system evaluates a TestyTarget by:
 
 ```typescript
 function __testy_validate(
-  testyTarget: TestyTarget, 
+  testyScript: TestyScript, 
   context: Record<string, any> = {}
 ): boolean {
   // Skip if disabled
-  if (testyTarget.enabled === false) return true;
+  if (testyScript.enabled === false) return true;
   
   try {
     // First evaluate with expressions to build context
-    const withContext = buildWithContext(testyTarget, context);
+    const withContext = buildWithContext(testyScript, context);
     
     // Then evaluate main expression
-    const result = evaluateExpression(
-      testyTarget.validation.nodes,
+    const result = evaluateScriptNodes(
+      testyScript.testy.nodes,
       withContext
     );
     
     // Check result
     if (!result) {
-      throw new ValidationError({
-        message: formatMessage(testyTarget, withContext),
-        context: withContext,
-        result: false
-      });
+      throw new ValidationError(
+        formatErrorMessage(testyScript, withContext),
+        testyScript,
+        withContext
+      );
     }
     
     return true;
@@ -59,15 +59,16 @@ function __testy_validate(
       unexpectedError = error;
     } else {
       // Wrap unknown errors
-      unexpectedError = new InternalError({
-        code: 'UNEXPECTED_ERROR',
-        message: 'An unexpected error occurred during validation',
-        details: {
-          originalError: error,
-          source: testyTarget?.validation?.code || 'unknown',
-          context
-        }
-      });
+      const wrappedError = error instanceof Error ? error : new Error(String(error));
+      unexpectedError = new UnexpectedError(
+        `An unexpected error occurred during validation: ${wrappedError.message}`,
+        {
+          cause: error,
+          details: {
+            source: testyScript?.testy?.code || 'unknown',
+            context
+          }
+        });
     }
 
     // Report the unexpected error but don't throw
@@ -108,95 +109,85 @@ function getErrorGuidance(error: UserError): string {
 }
 ```
 
-## Expression Evaluation Process
+## Optimized Expression Evaluation Process
 
-The evaluation process uses a bottom-up approach following parent references:
+The evaluation process uses a bottom-up approach with tuple-based node representation:
 
 ```typescript
-function evaluateExpression(
-  nodes: Record<number, ExprNode>,
-  context: Record<string, any>
+/**
+ * Evaluate script nodes in bottom-up order.
+ * This evaluates nodes in reverse ID order to ensure all children are evaluated
+ * before their parents, which is more efficient than recursive traversal.
+ *
+ * @param nodes Script nodes in tuple format
+ * @param context Context object
+ * @returns Evaluation result
+ */
+function evaluateScriptNodes(
+    nodes: TestyScriptNodes,
+    context: Record<string, any>
 ): any {
-  // Track results for each node
-  const results: Record<number, any> = {};
-  
-  // Find root node
-  const rootId = Object.entries(nodes)
-    .find(([_, node]) => node.parent === null)?.[0];
-  
-  if (!rootId) {
-    // This is an internal error
-    throw new InternalError({
-      code: 'MISSING_ROOT_NODE',
-      message: 'No root node found in expression',
-      details: { nodes }
-    });
-  }
-  
-  // Evaluate from root (recursively evaluates children first)
-  return evaluateNode(rootId, nodes, context, results);
-}
+    // Find root node (node with null parent)
+    let rootId: number | null = null;
 
-function evaluateNode(
-  nodeId: number,
-  nodes: Record<number, ExprNode>,
-  context: Record<string, any>,
-  results: Record<number, any>
-): any {
-  const node = nodes[nodeId];
-  
-  // First evaluate child nodes
-  const children = Object.entries(nodes)
-    .filter(([_, n]) => n.parent === nodeId)
-    .map(([id]) => Number(id));
-    
-  for (const childId of children) {
-    try {
-      results[childId] = evaluateNode(
-        childId,
-        nodes,
-        context,
-        results
-      );
-    } catch (error) {
-      // Wrap non-TestyError exceptions
-      if (!(error instanceof TestyError)) {
-        throw new NodeEvaluationError({
-          code: 'CHILD_EVALUATION_FAILED',
-          message: `Failed to evaluate node: ${nodes[childId]?.code}`,
-          details: {
-            nodeId: childId,
-            code: nodes[childId]?.code,
-            originalError: error
-          }
-        });
-      } else {
-        throw error;
-      }
-    }
-  }
-  
-  try {
-    // Evaluate this node
-    results[nodeId] = node.eval(context, results);
-    return results[nodeId];
-  } catch (error) {
-    // Wrap non-TestyError exceptions
-    if (!(error instanceof TestyError)) {
-      throw new NodeEvaluationError({
-        code: 'NODE_EVALUATION_FAILED',
-        message: `Failed to evaluate node: ${node.code}`,
-        details: {
-          nodeId,
-          code: node.code,
-          originalError: error,
-          evaluationSteps: buildEvaluationSteps(results, nodes)
+    // First try to find a node with parent === null
+    for (const id in nodes) {
+        if (nodes[id][PARENT] === null) {
+            rootId = parseInt(id, 10);
+            break;
         }
-      });
-    } else {
-      throw error;
     }
-  }
+
+    // If no root node found, use the first node as root (for backward compatibility)
+    if (rootId === null && Object.keys(nodes).length > 0) {
+        rootId = parseInt(Object.keys(nodes)[0], 10);
+    }
+
+    if (rootId === null) {
+        throw new BadValidationExpressionError(
+            'No root node found in expression', { details: { nodes } }
+        );
+    }
+
+    // Results cache
+    const results: Record<number, any> = {};
+
+    // Sort node IDs in reverse order (highest to lowest)
+    const nodeIds = Object.keys(nodes)
+        .map(id => parseInt(id, 10))
+        .sort((a, b) => b - a);
+
+    // Evaluate all nodes in reverse order
+    for (const id of nodeIds) {
+        try {
+            // Access the eval function at index 2 of the tuple
+            const evalFn = nodes[id][EVAL];
+            if (typeof evalFn !== 'function') {
+                throw new Error(`Node ${id} has invalid eval function`);
+            }
+
+            results[id] = evalFn(context, results);
+        } catch (err) {
+            // Only propagate errors from the root node
+            if (id === rootId) {
+                // Wrap non-TestyError exceptions
+                if (!(err instanceof TestyError)) {
+                    const error = err instanceof Error ? err : new Error(String(err));
+                    throw new NodeEvaluationError(`Failed to evaluate node ${id}`, {
+                        cause: error,
+                        details: {
+                            nodeId: id,
+                            originalError: error
+                        }
+                    });
+                }
+                throw err;
+            }
+            // Otherwise continue evaluating other nodes
+        }
+    }
+
+    return results[rootId];
 }
 ```
 
@@ -205,101 +196,106 @@ function evaluateNode(
 The context is built by evaluating with expressions first:
 
 ```typescript
-function buildWithContext(
-  testyTarget: TestyTarget,
-  outerContext: Record<string, any>
-): Record<string, any> {
-  const context = { ...outerContext };
-  
-  // Evaluate each with expression
-  for (const withExpr of testyTarget.with) {
-    try {
-      const result = evaluateExpression(
-        withExpr.nodes,
-        context
-      );
-      context[withExpr.name] = result;
-    } catch (error) {
-      // Wrap non-TestyError exceptions
-      if (!(error instanceof TestyError)) {
-        throw new ContextEvaluationError({
-          code: 'WITH_EXPRESSION_FAILED',
-          message: `Failed to evaluate with expression: ${withExpr.name}`,
-          details: {
-            withExpression: withExpr.name,
-            code: withExpr.code,
-            originalError: error
-          }
-        });
-      } else {
-        throw error;
-      }
+/**
+ * Build context from with expressions.
+ *
+ * @param testyScript The TestyScript
+ * @param outerContext Outer context object
+ * @returns Combined context object
+ */
+function buildWithContext(testyScript: TestyScript, outerContext: Record<string, any>): Record<string, any> {
+    const context = { ...outerContext };
+
+    // Evaluate each with expression
+    for (const withExpr of testyScript.with) {
+        try {
+            const result = evaluateScriptNodes(withExpr.nodes, context);
+            context[withExpr.name] = result;
+        } catch (err) {
+            // Wrap non-TestyError exceptions
+            if (!(err instanceof TestyError)) {
+                const error = err instanceof Error ? err : new Error(String(err));
+                throw new ContextEvaluationError(`Failed to evaluate with expression: ${withExpr.name}`,
+                    {
+                        cause: err,
+                        details: {
+                            withExpression: withExpr.name,
+                            code: withExpr.code,
+                            originalError: error
+                        }
+                    });
+            }
+
+            // Re-throw TestyError
+            throw err;
+        }
     }
-  }
-  
-  return context;
+
+    return context;
 }
 ```
 
 ## Helper Utilities
 
-### Safe Property Access
+### Variable Resolution
 
 ```typescript
-function propAccess(obj: any, prop: string, objName: string): any {
-  if (obj === null || obj === undefined) {
-    throw new NodeEvaluationError({
-      code: 'PROPERTY_ACCESS_ON_NULL',
-      message: `Cannot access property '${prop}' of ${objName} (${obj})`,
-      details: { property: prop, object: objName, value: obj }
-    });
-  }
-  return obj[prop];
+/**
+ * Resolve a variable from context or global scope.
+ * 
+ * @param ctx Context object
+ * @param name Variable name
+ * @returns Resolved value
+ */
+export function resolve(ctx: any, name: string): any {
+    return ctx[name] !== undefined ? ctx[name] : eval(name);
 }
 ```
 
-### Node Result Tracking
+### Tuple Access Constants
 
 ```typescript
-interface EvaluationStep {
-  nodeId: string;
-  code: string;
-  value?: any;
-  error?: string;
-}
-
-function buildEvaluationSteps(
-  results: Record<number, any>,
-  nodes: Record<number, ExprNode>
-): EvaluationStep[] {
-  return Object.entries(results)
-    .sort(([a], [b]) => Number(a) - Number(b))
-    .map(([nodeId, value]) => ({
-      nodeId,
-      code: nodes[nodeId].code,
-      value
-    }));
-}
+/**
+ * Indices for the tuple representation of ExprNode.
+ */
+export const PARENT = 0;
+export const LOC = 1;
+export const EVAL = 2;
 ```
 
 ### Message Template Processing
 
 ```typescript
-function formatMessage(
-  testyTarget: TestyTarget,
-  context: Record<string, any>
-): string {
-  if (!testyTarget.msg) {
-    return 'Verification failed';
-  }
-  
-  return testyTarget.msg.template.replace(
-    /#{([^}]+)}/g,
-    (_, name) => {
-      const value = context[name];
-      return value !== undefined ? String(value) : `<${name}>`;
+/**
+ * Format error message from TestyScript and context.
+ *
+ * @param testyScript The TestyScript
+ * @param context Context object
+ * @returns Formatted error message
+ */
+function formatErrorMessage(testyScript: TestyScript, context: Record<string, any>): string {
+    if (!testyScript.msg) {
+        return "Validation failed";
     }
-  );
+
+    return formatMessage(testyScript.msg.template, context);
+}
+
+/**
+ * Format a message template with context variables.
+ * 
+ * @param template Message template with #{var} placeholders
+ * @param context Context object with values
+ * @returns Formatted message
+ */
+export function formatMessage(template: string, context: Record<string, any>): string {
+    return template.replace(
+        /#{([^}]+)}/g,
+        (_, name) => {
+            const value = context[name];
+            return value !== undefined ? String(value) : `<${name}>`;
+        }
+    );
 }
 ```
 
@@ -310,13 +306,15 @@ Testy uses a three-tier error handling system to clearly distinguish between dif
 ```typescript
 // Base error class for all Testy errors
 class TestyError extends Error {
-  constructor(message: string, public details: Record<string, any> = {}) {
-    super(message);
+  constructor(message: string, code: string, options?: { cause?: unknown; details?: Record<string, any> }) {
+    super(message, options);
     this.name = this.constructor.name;
-    this.code = details.code || 'UNKNOWN_ERROR';
+    this.code = code;
+    this.details = options?.details;
   }
   
   code: string;
+  details?: Record<string, any>;
 }
 ```
 
@@ -327,14 +325,13 @@ This is the primary error type representing a legitimate validation failure:
 ```typescript
 // For when testy() expression evaluates to false
 class ValidationError extends TestyError {
-  constructor(details: {
-    message: string;
-    context?: Record<string, any>;
-    result?: boolean;
-  }) {
-    super(details.message, details);
-    this.name = 'ValidationError';
-    this.code = 'VALIDATION_ERROR';
+  constructor(
+    message: string,
+    public failedTarget: TestyScript,
+    public context: Record<string, any>,
+    options?: { cause?: unknown; details?: Record<string, any> }
+  ) {
+    super(message, ErrorCodes.VALIDATION_USER_ERROR, options);
   }
 }
 ```
@@ -366,11 +363,13 @@ class ContextError extends UserError {}
 
 ```typescript
 // Example of throwing a user error
-throw new DslSyntaxError({
-  code: 'INVALID_DSL_ORDER',
-  message: 'msg() must come before with() in testy DSL',
-  details: { dslSource: 'testy(x > 5).with("x", 10).msg("Error")' }
-});
+throw new DslSyntaxError(
+  'msg() must come before with() in testy DSL',
+  ErrorCodes.DSL_SYNTAX_USER_ERROR,
+  {
+    details: { dslSource: 'testy(x > 5).with("x", 10).msg("Error")' }
+  }
+);
 ```
 
 ### 3. InternalError
@@ -386,6 +385,8 @@ class NodeEvaluationError extends InternalError {}
 class DslParserError extends InternalError {}
 class TransformationError extends InternalError {}
 class ContextEvaluationError extends InternalError {}
+class BadValidationExpressionError extends InternalError {}
+class UnexpectedError extends InternalError {}
 ```
 
 **Purpose**: These errors indicate bugs in Testy itself. They should be caught and logged with detailed debugging information, but should not break application execution.
@@ -397,14 +398,16 @@ class ContextEvaluationError extends InternalError {}
 
 ```typescript
 // Example of throwing an internal error
-throw new DslParserError({
-  code: 'PARSER_FAILED',
-  message: 'Failed to parse testy DSL',
-  details: { 
-    astNode: node,
-    originalError: error
+throw new DslParserError(
+  'Failed to parse testy DSL',
+  ErrorCodes.PARSER_FAILED,
+  {
+    details: { 
+      astNode: node,
+      originalError: error
+    }
   }
-});
+);
 ```
 
 ### Error Handling Strategy
@@ -435,64 +438,22 @@ try {
     unexpectedError = error;
   } else {
     // Wrap unknown errors
-    unexpectedError = new InternalError({
-      code: 'UNEXPECTED_ERROR',
-      message: 'An unexpected error occurred during validation',
-      details: {
-        originalError: error,
-        source: testyTarget?.validation?.code || 'unknown',
-        context
-      }
-    });
+    const wrappedError = error instanceof Error ? error : new Error(String(error));
+    unexpectedError = new UnexpectedError(
+      `An unexpected error occurred during validation: ${wrappedError.message}`,
+      {
+        cause: error,
+        details: {
+          source: testyScript?.testy?.code || 'unknown',
+          context
+        }
+      });
   }
 
   // Report the unexpected error but don't throw
   reportUnexpectedError(unexpectedError);
   return true;
 }
-```
-
-### Error Examples
-
-**1. ValidationError (Primary)**
-```typescript
-// Expression: age >= minAge
-// Context: { age: 16, minAge: 18 }
-throw new ValidationError({
-  message: 'User age 16 must be at least 18',
-  context: { age: 16, minAge: 18 },
-  result: false
-});
-```
-
-**2. UserError (Developer Mistake)**
-```typescript
-// Invalid DSL: testy().msg().validation()
-throw new DslSyntaxError({
-  code: 'INVALID_DSL_STRUCTURE',
-  message: 'Testy DSL cannot contain multiple testy() calls',
-  details: { dslSource: 'testy(x > 5).msg("Error").validation(y < 10)' }
-});
-
-// Will be handled by
-reportUserError(error); // Logs with helpful guidance
-```
-
-**3. InternalError (Testy Bug)**
-```typescript
-// Failed to parse DSL correctly
-throw new DslParserError({
-  code: 'BABEL_TRAVERSAL_FAILED',
-  message: 'Unable to traverse Babel-AST node',
-  details: { 
-    nodeType: node.type,
-    source: node.source,
-    originalError: error
-  }
-});
-
-// Will be handled by
-reportUnexpectedError(error); // Logs with detailed context for debugging
 ```
 
 ## Implementation Example
@@ -516,27 +477,62 @@ const context = {
   }
 };
 
+// Transformed TestyScript
+const testyScript = {
+  testy: {
+    code: "user.profile.age >= minAge",
+    loc: [1, 10],
+    nodes: {
+      "1": [2, [0, 4], (ctx, res) => ctx.user !== undefined ? ctx.user : user],
+      "2": [3, [0, 12], (ctx, res) => res[1].profile],
+      "3": [5, [0, 16], (ctx, res) => res[2].age],
+      "4": [5, [20, 6], (ctx, res) => ctx.minAge !== undefined ? ctx.minAge : minAge],
+      "5": [null, null, (ctx, res) => res[3] >= res[4]]
+    }
+  },
+  msg: {
+    template: "User age #{age} must be at least #{required}",
+    loc: [2, 5]
+  },
+  with: [
+    {
+      name: "age",
+      code: "user.profile.age",
+      loc: [3, 7],
+      nodes: {
+        "1": [2, [0, 4], (ctx, res) => ctx.user !== undefined ? ctx.user : user],
+        "2": [3, [0, 12], (ctx, res) => res[1].profile],
+        "3": [null, [0, 16], (ctx, res) => res[2].age]
+      }
+    },
+    {
+      name: "required",
+      code: "config.minAge",
+      loc: [4, 7],
+      nodes: {
+        "1": [2, [0, 6], (ctx, res) => ctx.config !== undefined ? ctx.config : config],
+        "2": [null, [0, 13], (ctx, res) => res[1].minAge]
+      }
+    }
+  ]
+};
+
 // Verification process
 try {
   // 1. Build with context
-  const withContext = {
-    ...context,
-    age: 16,      // From evaluating user.profile.age
-    required: 18   // From evaluating config.minAge
-  };
+  const withContext = buildWithContext(testyScript, context);
+  // withContext = { ...context, age: 16, required: 18 }
   
-  // 2. Evaluate main expression
-  const result = evaluateExpression(
-    testyTarget.validation.nodes,
-    withContext
-  );
+  // 2. Evaluate main expression using bottom-up approach
+  const result = evaluateScriptNodes(testyScript.testy.nodes, withContext);
+  // result = false (16 >= 18)
   
   // 3. Check result (false)
-  throw new ValidationError({
-    message: 'User age 16 must be at least 18',
-    context: withContext,
-    result: false
-  });
+  throw new ValidationError(
+    formatErrorMessage(testyScript, withContext),
+    testyScript,
+    withContext
+  );
 } catch (error) {
   // 4. Error handling
   if (error instanceof ValidationError) {
@@ -546,37 +542,27 @@ try {
 
   // For all other errors (whether user or internal)
   // we log appropriately but don't break app flow
-  handleNonValidationError(error, testyTarget, context);
+  handleNonValidationError(error, testyScript, context);
   return true;
 }
-
-function handleNonValidationError(error, testyTarget, context) {
-  if (error instanceof UserError) {
-    reportUserError(error);
-    return;
-  }
-
-  let unexpectedError;
-  if (error instanceof InternalError) {
-    unexpectedError = error;
-  } else {
-    unexpectedError = new InternalError({
-      code: 'UNEXPECTED_ERROR',
-      message: 'An unexpected error occurred during validation',
-      details: {
-        originalError: error,
-        source: testyTarget?.validation?.code || 'unknown',
-        context
-      }
-    });
-  }
-
-  reportUnexpectedError(unexpectedError);
-}
 ```
+
+## Optimization Benefits
+
+The TestyScript format and its evaluation process provide several performance benefits:
+
+1. **Memory Efficiency**: The tuple-based node representation `[parent, loc, eval]` is more memory-efficient than the object-based representation.
+
+2. **Bottom-Up Evaluation**: The evaluation process uses a bottom-up approach, evaluating nodes in reverse ID order to ensure all children are evaluated before their parents. This is more efficient than recursive traversal.
+
+3. **Reduced Property Access**: Accessing tuple elements by index is faster than accessing object properties by name.
+
+4. **Specialized Evaluators**: Each node has a specialized evaluator function that is optimized for its specific type.
+
+5. **Result Caching**: The results of evaluating each node are cached to avoid redundant computation.
 
 ## See Also
 
 - [Testy Target Schema](./testy-target-schema.md)
 - [Expression Node Generator](./testy-expression-node-generator.md)
-- [Testing Strategy](./testy-testing-strategy.md)
+- [Transformation Architecture](./testy-domain-transformation-model.md)

@@ -17,13 +17,15 @@ graph LR
     B -->|buildExpressionNodes| D[Expression Nodes]
     C -->|buildTestyTarget| E[TestyTarget]
     D -->|buildTestyTarget| E
-    E -->|compileToJs| F[TestyScript]
-    F -->|execute| G[__testy_validate]
-    G -->|evaluate| H[Validation Result]
+    E -->|targetToScriptAST| F[TestyScript]
+    F -->|generateTestyScript| G[Babel-AST/JS]
+    G -->|execute| H[__testy_validate]
+    H -->|evaluate| I[Validation Result]
     
     style A fill:#f9f9f9,stroke:#333,stroke-width:2px
     style E fill:#d5e8d4,stroke:#82b366,stroke-width:2px
-    style H fill:#dae8fc,stroke:#6c8ebf,stroke-width:2px
+    style F fill:#ffcc99,stroke:#ff9933,stroke-width:2px
+    style I fill:#dae8fc,stroke:#6c8ebf,stroke-width:2px
 ```
 
 ### Pipeline Stages
@@ -32,9 +34,10 @@ graph LR
 2. **DSL Extraction**: The Babel-AST is analyzed to extract the TestyAST structure
 3. **Expression Parsing**: The expressions in the TestyAST are parsed to create Expression Nodes
 4. **Target Building**: The TestyAST and Expression Nodes are combined to create a TestyTarget
-5. **Code Generation**: The TestyTarget is compiled into a TestyScript (JavaScript code)
-6. **Runtime Execution**: When executed, the TestyScript calls __testy_validate with the TestyTarget
-7. **Validation**: The __testy_validate function evaluates the invariant and produces a Validation Result
+5. **Script Generation**: The TestyTarget is transformed into a more compact TestyScript format
+6. **Code Generation**: The TestyScript is compiled into a JavaScript Babel-AST for the `__testy_validate` call
+7. **Runtime Execution**: When executed, the generated code calls `__testy_validate` with the TestyScript
+8. **Validation**: The `__testy_validate` function evaluates the invariant and produces a Validation Result
 
 ## Entity Descriptions
 
@@ -145,6 +148,13 @@ interface ExprNode {
   code: string;
   parent: number | null;
   eval: (ctx: any, res: Record<number, any>) => any;
+  nodeType: string;
+  meta: {
+    operator?: string;
+    property?: string;
+    // Additional metadata based on node type
+  };
+  loc?: [number, number];
 }
 
 type ExprNodes = Record<number, ExprNode>;
@@ -155,6 +165,9 @@ type ExprNodes = Record<number, ExprNode>;
 - **code**: The source code of the expression
 - **parent**: The ID of the parent node, or null for the root node
 - **eval**: A function that evaluates the expression in a given context
+- **nodeType**: Type of the AST node (e.g., "BinaryExpression", "Identifier")
+- **meta**: Node-specific metadata based on node type
+- **loc**: Optional source location as [start_index, length]
 
 #### Example
 
@@ -163,21 +176,29 @@ type ExprNodes = Record<number, ExprNode>;
   1: {
     code: "user",
     parent: 2,
+    nodeType: "Identifier",
+    meta: {},
     eval: (ctx, res) => ctx.user
   },
   2: {
     code: "user.age",
     parent: 3,
+    nodeType: "MemberExpression",
+    meta: { property: "age" },
     eval: (ctx, res) => res[1].age
   },
   3: {
     code: "minAge",
     parent: 4,
+    nodeType: "Identifier",
+    meta: {},
     eval: (ctx, res) => ctx.minAge
   },
   4: {
     code: "user.age >= minAge",
     parent: null,
+    nodeType: "BinaryExpression",
+    meta: { operator: ">=" },
     eval: (ctx, res) => res[2] >= res[3]
   }
 }
@@ -185,7 +206,7 @@ type ExprNodes = Record<number, ExprNode>;
 
 ### TestyTarget
 
-The **TestyTarget** is the runtime form of the TestyDSL with evaluation functions. It combines the structure of the TestyAST with the evaluation capabilities of Expression Nodes.
+The **TestyTarget** is the complete, information-rich representation of the validation rule. It combines the structure of the TestyAST with the evaluation capabilities of Expression Nodes. TestyTarget contains all the information needed for code generation.
 
 #### Structure
 
@@ -230,10 +251,10 @@ interface TestyTarget {
     code: "user.age >= minAge",
     loc: [1, 10],
     nodes: {
-      1: { code: "user", parent: 2, eval: (ctx, res) => ctx.user },
-      2: { code: "user.age", parent: 4, eval: (ctx, res) => res[1].age },
-      3: { code: "minAge", parent: 4, eval: (ctx, res) => ctx.minAge },
-      4: { code: "user.age >= minAge", parent: null, eval: (ctx, res) => res[2] >= res[3] }
+      1: { code: "user", parent: 2, nodeType: "Identifier", meta: {}, eval: (ctx, res) => ctx.user },
+      2: { code: "user.age", parent: 4, nodeType: "MemberExpression", meta: { property: "age" }, eval: (ctx, res) => res[1].age },
+      3: { code: "minAge", parent: 4, nodeType: "Identifier", meta: {}, eval: (ctx, res) => ctx.minAge },
+      4: { code: "user.age >= minAge", parent: null, nodeType: "BinaryExpression", meta: { operator: ">=" }, eval: (ctx, res) => res[2] >= res[3] }
     }
   },
   msg: {
@@ -246,8 +267,8 @@ interface TestyTarget {
       code: "user.age",
       loc: [3, 7],
       nodes: {
-        1: { code: "user", parent: 2, eval: (ctx, res) => ctx.user },
-        2: { code: "user.age", parent: null, eval: (ctx, res) => res[1].age }
+        1: { code: "user", parent: 2, nodeType: "Identifier", meta: {}, eval: (ctx, res) => ctx.user },
+        2: { code: "user.age", parent: null, nodeType: "MemberExpression", meta: { property: "age" }, eval: (ctx, res) => res[1].age }
       }
     },
     {
@@ -255,7 +276,7 @@ interface TestyTarget {
       code: "minAge",
       loc: [4, 7],
       nodes: {
-        1: { code: "minAge", parent: null, eval: (ctx, res) => ctx.minAge }
+        1: { code: "minAge", parent: null, nodeType: "Identifier", meta: {}, eval: (ctx, res) => ctx.minAge }
       }
     }
   ],
@@ -265,22 +286,71 @@ interface TestyTarget {
 
 ### TestyScript
 
-The **TestyScript** is the final JavaScript Babel-AST of the `__testy_validate(<target>)` call. It represents the compiled form of the validation rule that will be executed at runtime.
+The **TestyScript** is the optimized, runtime-efficient representation of the validation rule. It is a reduced, serialized format of TestyTarget specifically designed for efficient runtime validation. TestyScript uses a compact tuple-based representation for expression nodes to minimize memory usage and improve evaluation performance.
 
 #### Structure
 
-The TestyScript is a JavaScript AST that represents a call to the `__testy_validate` function with the TestyTarget as its argument.
+```typescript
+interface TestyScript {
+  // Main validation expression (renamed from 'validation' to 'testy')
+  testy: {
+    code: string;
+    loc: [number, number];
+    nodes: TestyScriptNodes;
+  };
+  
+  with: Array<{
+    name: string;
+    code: string;
+    loc: [number, number];
+    nodes: TestyScriptNodes;
+  }>;
+  
+  msg?: {
+    template: string;
+    loc: [number, number];
+  };
+  
+  throws?: {
+    errorType: any;
+    loc?: [number, number];
+  };
+  
+  enabled?: boolean;
+}
+
+// Compact tuple representation of an expression node
+// [parent, loc, eval]
+type TestyScriptNode = [
+  number | null,                      // Parent node ID or null for root
+  [number, number] | null,            // Source location or null
+  (ctx: any, res: Record<number, any>) => any  // Evaluator function
+];
+
+// Node collection type using tuple format
+type TestyScriptNodes = Record<number, TestyScriptNode>;
+```
+
+#### Components
+
+- **testy**: The main validation expression with its nodes in tuple format (renamed from 'validation')
+- **with**: Array of named expressions with their nodes in tuple format
+- **msg**: Optional message template
+- **throws**: Optional expected error type
+- **enabled**: Whether validation is enabled
 
 #### Example
 
-```javascript
-// Simplified representation of the generated code
-__testy_validate({
-  validation: {
+```typescript
+{
+  testy: {
     code: "user.age >= minAge",
     loc: [1, 10],
     nodes: {
-      // Expression nodes with evaluator functions
+      "1": [2, [0, 4], (ctx, res) => ctx.user !== undefined ? ctx.user : user],
+      "2": [4, [0, 8], (ctx, res) => res[1].age],
+      "3": [4, [12, 6], (ctx, res) => ctx.minAge !== undefined ? ctx.minAge : minAge],
+      "4": [null, null, (ctx, res) => res[2] >= res[3]]
     }
   },
   msg: {
@@ -293,7 +363,8 @@ __testy_validate({
       code: "user.age",
       loc: [3, 7],
       nodes: {
-        // Expression nodes with evaluator functions
+        "1": [2, [0, 4], (ctx, res) => ctx.user !== undefined ? ctx.user : user],
+        "2": [null, [0, 8], (ctx, res) => res[1].age]
       }
     },
     {
@@ -301,12 +372,12 @@ __testy_validate({
       code: "minAge",
       loc: [4, 7],
       nodes: {
-        // Expression nodes with evaluator functions
+        "1": [null, [0, 6], (ctx, res) => ctx.minAge !== undefined ? ctx.minAge : minAge]
       }
     }
   ],
   enabled: true
-});
+}
 ```
 
 ## Transform Functions
@@ -414,7 +485,7 @@ Builds a TestyTarget from a TestyAST and expression nodes.
 
 #### Returns
 
-- A TestyTarget representing the runtime form of the validation rule
+- A TestyTarget representing the complete form of the validation rule
 
 #### Example
 
@@ -424,6 +495,54 @@ const testyTarget = buildTestyTarget(
   validationNodes,
   [withNodes1, withNodes2]
 );
+```
+
+### targetToScriptAST
+
+```typescript
+function targetToScriptAST(testyTarget: TestyTarget): TestyScript
+```
+
+Transforms a TestyTarget into the optimized TestyScript format.
+
+#### Parameters
+
+- **testyTarget**: The TestyTarget to transform
+
+#### Returns
+
+- A TestyScript representing the optimized form of the validation rule
+
+#### Example
+
+```typescript
+const testyScript = targetToScriptAST(testyTarget);
+```
+
+### generateTestyScript
+
+```typescript
+function generateTestyScript(
+  testyScript: TestyScript,
+  testyTestyId: t.Identifier | null
+): t.CallExpression
+```
+
+Generates a Babel-AST call expression for the `__testy_validate` function with the TestyScript as its argument.
+
+#### Parameters
+
+- **testyScript**: The TestyScript to include in the call
+- **testyTestyId**: Optional identifier for the `__testy_validate` function
+
+#### Returns
+
+- A Babel-AST call expression for the `__testy_validate` function
+
+#### Example
+
+```typescript
+const callExpr = generateTestyScript(testyScript, null);
 ```
 
 ## Transformation Process Details
@@ -472,29 +591,45 @@ The TestyAST and Expression Nodes are then combined to create a TestyTarget. Thi
 const testyTarget = buildTestyTarget(testyAST, validationNodes, withNodes);
 ```
 
-### 5. Code Generation
+### 5. Script Generation
 
-The TestyTarget is then compiled into a TestyScript, which is a JavaScript AST representing a call to the `__testy_validate` function with the TestyTarget as its argument.
+The TestyTarget is then transformed into the optimized TestyScript format. This is done using the `targetToScriptAST` function, which converts the object-based ExprNodes into more compact tuple-based TestyScriptNodes.
 
 ```typescript
-const testyScript = compileToJs(testyTarget);
+const testyScript = targetToScriptAST(testyTarget);
 ```
 
-### 6. Runtime Execution
+### 6. Code Generation
 
-When the generated code is executed, it calls the `__testy_validate` function with the TestyTarget.
+The TestyScript is then compiled into a JavaScript Babel-AST representing a call to the `__testy_validate` function with the TestyScript as its argument.
+
+```typescript
+const callExpr = generateTestyScript(testyScript, null);
+```
+
+### 7. Runtime Execution
+
+When the generated code is executed, it calls the `__testy_validate` function with the TestyScript.
 
 ```javascript
-__testy_validate(testyTarget);
+__testy_validate(testyScript);
 ```
 
-### 7. Validation
+### 8. Validation
 
 The `__testy_validate` function evaluates the invariant and produces a Validation Result. If the invariant holds true, the function returns true. If the invariant is violated, the function throws a ValidationError with detailed information about the failure.
 
 ## Optimization Techniques
 
 The transformation process includes several optimization techniques to improve the performance and reliability of the validation:
+
+### TestyScript Optimization
+
+The TestyScript format is optimized for runtime efficiency:
+
+- **Tuple Representation**: Expression nodes are represented as tuples `[parent, loc, eval]` instead of objects with properties, making them more memory-efficient
+- **Compact Location**: Node locations are represented more compactly, using `[start_index, length]` instead of storing the full code
+- **Optimized Evaluation**: The evaluation process is optimized to use a bottom-up approach, evaluating nodes in reverse ID order
 
 ### Expression Node Optimization
 
@@ -534,4 +669,4 @@ If the TestyTarget cannot be built (e.g., missing nodes, invalid structure), the
 
 ## Conclusion
 
-The transformation model of Testy provides a robust, efficient pipeline for converting developer-written validation expressions into executable runtime validation code. By breaking the process into well-defined stages and entities, Testy ensures that validation rules are correctly parsed, optimized, and executed.
+The transformation model of Testy provides a robust, efficient pipeline for converting developer-written validation expressions into executable runtime validation code. By breaking the process into well-defined stages and entities, Testy ensures that validation rules are correctly parsed, optimized, and executed. The introduction of the TestyScript format as an intermediate step between TestyTarget and runtime execution provides significant performance benefits through its compact representation and optimized evaluation process.

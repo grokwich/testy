@@ -15,10 +15,13 @@ flowchart TD
     A[Source Code\ntesty(x > 5).msg("Error")] --> B[Layer 1: Core Types]
     B --> C[Layer 2: DSL Parsing]
     C --> D[Layer 3: Expression Generation]
-    D --> E[Layer 4:  Builder]
-    E --> F[Layer 5: Runtime Validation]
-    F --> G[Layer 6: Integration]
-    G --> H[Final Result\n__testy_validate({...})]
+    D --> E[Layer 4: Target Builder]
+    E --> F[Layer 4.5: Script Generator]
+    F --> G[Layer 5: Runtime Validation]
+    G --> H[Layer 6: Integration]
+    H --> I[Final Result\n__testy_validate({...})]
+    
+    style F fill:#ffcc99,stroke:#ff9933,stroke-width:2px
 ```
 
 ### Layer 1: Core Types and Utilities
@@ -26,7 +29,7 @@ flowchart TD
 **Purpose**: Define the fundamental types and utilities used throughout the system.
 
 **Key Components**:
-- Type definitions (`TestyAST`, `ExprNode`, `TestyTarget`)
+- Type definitions (`TestyAST`, `ExprNode`, `TestyTarget`, `TestyScript`)
 - Utility functions
 - Factory methods
 
@@ -36,7 +39,7 @@ flowchart TD
 
 **Documentation**:
 - [Core Schema Definitions](./testy-target-schema.md)
-- [Schema Examples](./testy-testy-expr-schema-examples.md)
+- [Schema Examples](./testy-target-schema-examples.md)
 
 **Test Coverage**:
 - `L1-types.test.ts`: Type validations
@@ -58,7 +61,7 @@ flowchart TD
 - `@cmdr-dev/testy-babel-plugin` (`layer2/` directory)
 
 **Documentation**:
-- [DSL Parsing Process](./testy-testy-dsl-parser.md)
+- [DSL Parsing Process](./testy-dsl-parser.md)
 
 **Test Coverage**:
 - `layer2/dsl-parser.test.ts`: DSL parsing
@@ -86,7 +89,7 @@ A set of Expression Nodes are built for the testy() expression and each of the w
 **Test Coverage**:
 - `layer3/expr-generator.test.ts`: Expression generation
 
-### Layer 4: Testy Target Builder
+### Layer 4: Target Builder
 
 **Purpose**: Assemble the complete validation expression structure.
 
@@ -103,20 +106,44 @@ A set of Expression Nodes are built for the testy() expression and each of the w
 - `@cmdr-dev/testy-babel-plugin` (`layer4/` directory)
 
 **Documentation**:
-- [Validation Expression Building](./testy-testy-expression-builder.md)
+- [Validation Expression Building](./testy-target-builder.md)
 
 **Test Coverage**:
 - `layer4/target-builder.test.ts`: Validation expression building
+
+### Layer 4.5: Script Generator
+
+**Purpose**: Transform the complete TestyTarget into an optimized TestyScript format for runtime efficiency.
+
+**Input**: `TestyTarget` object  
+**Output**: Optimized `TestyScript` with tuple-based node representation
+
+**Key Components**:
+- Script generator (`targetToScriptAST`)
+- Tuple-based node representation
+- Optimized evaluator functions
+- Compact location representation
+
+**Packages**:
+- `@cmdr-dev/testy-babel-plugin` (`layer4/` directory)
+
+**Documentation**:
+- [Target Schema](./testy-target-schema.md)
+- [Transformation Model](./testy-domain-transformation-model.md)
+
+**Test Coverage**:
+- `layer4/testy-script-generator.test.ts`: Script generation
 
 ### Layer 5: Runtime Validation
 
 **Purpose**: Evaluate validation expressions at runtime.
 
-**Input**: `TestyTarget` object  
+**Input**: `TestyScript` object  
 **Output**: Boolean result or thrown error
 
 **Key Components**:
 - Runtime validation (`__testy_validate`)
+- Bottom-up evaluation process
 - Context management
 - Error message formatting
 - Error handling
@@ -176,20 +203,60 @@ Here's an example of how a validation expression transforms through the layers:
      // TestyAST from Layer 2
      // Added expression nodes with parent-child relationships
      nodes: {
-       1: { code: "x > 5", parent: null, ... },
-       2: { code: "x", parent: 1, ... },
-       3: { code: "5", parent: 1, ... }
+       1: { 
+         code: "x", 
+         parent: 2, 
+         nodeType: "Identifier",
+         meta: {},
+         eval: (ctx, res) => ctx.x !== undefined ? ctx.x : x 
+       },
+       2: { 
+         code: "5", 
+         parent: 3, 
+         nodeType: "NumericLiteral",
+         meta: {},
+         eval: (ctx, res) => 5 
+       },
+       3: { 
+         code: "x > 5", 
+         parent: null, 
+         nodeType: "BinaryExpression",
+         meta: { operator: ">" },
+         eval: (ctx, res) => res[1] > res[2] 
+       }
      }
    }
    ```
 
-4. **After Layer 4 ( Builder)**:
+4. **After Layer 4 (Target Builder)**:
    ```js
    {
      validation: {
        code: "x > 5",
        loc: [1, 10],
-       nodes: { ... }
+       nodes: {
+         1: { 
+           code: "x", 
+           parent: 3, 
+           nodeType: "Identifier",
+           meta: {},
+           eval: (ctx, res) => ctx.x !== undefined ? ctx.x : x 
+         },
+         2: { 
+           code: "5", 
+           parent: 3, 
+           nodeType: "NumericLiteral",
+           meta: {},
+           eval: (ctx, res) => 5 
+         },
+         3: { 
+           code: "x > 5", 
+           parent: null, 
+           nodeType: "BinaryExpression",
+           meta: { operator: ">" },
+           eval: (ctx, res) => res[1] > res[2] 
+         }
+       }
      },
      msg: {
        template: "Value #{x} must be greater than 5",
@@ -199,24 +266,77 @@ Here's an example of how a validation expression transforms through the layers:
        name: "x",
        code: "x",
        loc: [1, 30],
-       nodes: { ... }
+       nodes: {
+         1: { 
+           code: "x", 
+           parent: null, 
+           nodeType: "Identifier",
+           meta: {},
+           eval: (ctx, res) => ctx.x !== undefined ? ctx.x : x 
+         }
+       }
      }]
    }
    ```
 
-5. **After Layer 5 (Runtime) - at execution time**:
-   - Evaluates `x > 5` with given context
+5. **After Layer 4.5 (Script Generator)**:
+   ```js
+   {
+     testy: {
+       code: "x > 5",
+       loc: [1, 10],
+       nodes: {
+         "1": [3, [0, 1], (ctx, res) => ctx.x !== undefined ? ctx.x : x],
+         "2": [3, [4, 1], (ctx, res) => 5],
+         "3": [null, null, (ctx, res) => res[1] > res[2]]
+       }
+     },
+     msg: {
+       template: "Value #{x} must be greater than 5",
+       loc: [1, 20]
+     },
+     with: [{
+       name: "x",
+       code: "x",
+       loc: [1, 30],
+       nodes: {
+         "1": [null, [0, 1], (ctx, res) => ctx.x !== undefined ? ctx.x : x]
+       }
+     }]
+   }
+   ```
+
+6. **After Layer 5 (Runtime) - at execution time**:
+   - Evaluates nodes in bottom-up order using the tuple representation
    - If false, formats error message with interpolated values
    - Includes detailed context and evaluation steps in error
 
-6. **After Layer 6 (Integration) - transformed code**:
+7. **After Layer 6 (Integration) - transformed code**:
    ```js
    import { __testy_validate } from '@cmdr-dev/testy-core';
    
    __testy_validate({
-     validation: { code: "x > 5", loc: [1, 10], nodes: {...} },
-     msg: { template: "Value #{x} must be greater than 5", loc: [1, 20] },
-     with: [{ name: "x", code: "x", loc: [1, 30], nodes: {...} }]
+     testy: {
+       code: "x > 5",
+       loc: [1, 10],
+       nodes: {
+         "1": [3, [0, 1], (ctx, res) => ctx.x !== undefined ? ctx.x : x],
+         "2": [3, [4, 1], (ctx, res) => 5],
+         "3": [null, null, (ctx, res) => res[1] > res[2]]
+       }
+     },
+     msg: {
+       template: "Value #{x} must be greater than 5",
+       loc: [1, 20]
+     },
+     with: [{
+       name: "x",
+       code: "x",
+       loc: [1, 30],
+       nodes: {
+         "1": [null, [0, 1], (ctx, res) => ctx.x !== undefined ? ctx.x : x]
+       }
+     }]
    });
    ```
 
@@ -244,33 +364,38 @@ Each layer must be tested independently to ensure correct behavior before integr
 1. **Layer 1 Tests**
    - Validate type definitions
    - Test utility functions
-   -  factory methods
+   - Test factory methods
 
 2. **Layer 2 Tests**
    - Test DSL to TestyAST conversion
-   - Testy DSL parsing with different configurations
+   - Test DSL parsing with different configurations
    - Test error handling during parsing
 
 3. **Layer 3 Tests**
-   - Testy expression node generation
+   - Test expression node generation
    - Test parent-child relationships
    - Validate evaluator function creation
 
 4. **Layer 4 Tests** 
    - Test complete TestyTarget assembly
-   -  location tracking
+   - Test location tracking
    - Test error type handling
 
-5. **Layer 5 Tests**
+5. **Layer 4.5 Tests**
+   - Test TestyScript generation
+   - Test tuple-based node representation
+   - Test optimized evaluator functions
+
+6. **Layer 5 Tests**
    - Test runtime validation
-   -  context handling
+   - Test context handling
    - Test error formatting
    - Validate error reporting
 
-6. **Layer 6 Tests**
+7. **Layer 6 Tests**
    - Full end-to-end integration
    - Test Babel plugin transformation
-   -  import handling
+   - Test import handling
 
 ## Layer Dependencies
 
@@ -281,9 +406,10 @@ Each layer depends on the outputs of previous layers, creating a clear dependenc
 | Layer 1: Core Types | None | All layers |
 | Layer 2: DSL Parsing | Layer 1 | Layer 3, 4 |
 | Layer 3: Expression Generation | Layer 1, 2 | Layer 4 |
-| Layer 4:  Builder | Layer 1, 2, 3 | Layer 5, 6 |
-| Layer 5: Runtime | Layer 1, 4 | None |
-| Layer 6: Integration | Layer 1, 2, 3, 4, 5 | Final output |
+| Layer 4: Target Builder | Layer 1, 2, 3 | Layer 4.5 |
+| Layer 4.5: Script Generator | Layer 1, 4 | Layer 5, 6 |
+| Layer 5: Runtime | Layer 1, 4.5 | None |
+| Layer 6: Integration | Layer 1, 2, 3, 4, 4.5, 5 | Final output |
 
 ## Implementation Status
 
@@ -293,6 +419,7 @@ The current implementation status by layer:
 - **Layer 2**: Complete
 - **Layer 3**: Complete
 - **Layer 4**: Complete
+- **Layer 4.5**: Complete
 - **Layer 5**: Complete
 - **Layer 6**: Complete
 
@@ -320,13 +447,18 @@ The layered architecture enables clean extension points at each layer:
    - Validation expression optimizations
    - Enhanced context handling
 
-5. **Layer 5 Extensions**
+5. **Layer 4.5 Extensions**
+   - Further optimizations for node representation
+   - More compact serialization formats
+   - Advanced code generation techniques
+
+6. **Layer 5 Extensions**
    - Async validation support
    - Custom formatters
    - Performance monitoring
    - Validation recording
 
-6. **Layer 6 Extensions**
+7. **Layer 6 Extensions**
    - Framework-specific integrations
    - Custom transformations
    - Development tools
