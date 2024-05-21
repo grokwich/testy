@@ -164,6 +164,9 @@ export function findTestyCalls(ast: t.File): NodePath<t.CallExpression>[] {
         }
     });
 
+    // Reset binding cache for new file
+    resetBindingCache();
+
     logger.debug(`Found ${testyCalls.length} testy() calls`);
     return testyCalls;
 }

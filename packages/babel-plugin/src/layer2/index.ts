@@ -6,7 +6,6 @@
  */
 
 export { findTestyCalls, isTestyCall, initConfig, resetBindingCache } from './ast-finder.js';
-export { TestyDSLCursor } from './dsl-cursor.js';
 export { babelToTestyAST } from './babel-to-testy-ast.js';
 
 // Re-export types that might be needed by other layers
