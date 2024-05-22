@@ -10,7 +10,7 @@ import {
     TestyError,
     resolve
 } from '@cmdr-dev/testy-core';
-import { ExprNode, ExprNodes, NodeGenerationError } from './expr-generator.js';
+import { ExprNode, ExprNodes, NodeGenerationError } from './expr-generator-v2.js';
 
 // Module logger
 const logger = getLogger('babel-plugin:evaluator-factory');

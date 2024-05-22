@@ -40,11 +40,37 @@ export function babelToTestyAST(path: NodePath<t.CallExpression>): TestyAST | nu
             throw new Error('Missing validation expression');
         }
 
+        // Check if the validation expression is a context arrow function
+        let isContextArrow = false;
+        let expression = '';
+
+        if (t.isArrowFunctionExpression(testyTarget.node) &&
+            testyTarget.node.params.length === 1 &&
+            t.isIdentifier(testyTarget.node.params[0]) &&
+            testyTarget.node.params[0].name === 'ctx') {
+
+            // It's a context arrow function
+            isContextArrow = true;
+
+            // Get the body of the arrow function
+            if (t.isExpression(testyTarget.node.body)) {
+                // If the body is an expression, use it directly
+                expression = testyTarget.get('body').toString();
+            } else {
+                // If it's a block statement, we can't handle it yet
+                throw new Error('Arrow function with block body not supported');
+            }
+        } else {
+            // Regular expression
+            expression = testyTarget.toString();
+        }
+
         // Create basic TestyAST instance with the testy expression
         const testyAST: TestyAST = {
             validation: {
-                expression: testyTarget.toString(),
-                loc: getLocation(testyTarget)
+                expression: expression,
+                loc: getLocation(testyTarget),
+                isContextArrow: isContextArrow
             },
             with: []
         };
@@ -176,10 +202,37 @@ function processChainMethod(path: NodePath, testyAST: TestyAST): void {
                 throw new Error('with() requires a string name and value');
             }
 
+            // Check if the with expression is a context arrow function
+            let withIsContextArrow = false;
+            let withExpression = '';
+            const withValueArg = args[1];
+
+            if (t.isArrowFunctionExpression(withValueArg.node) &&
+                withValueArg.node.params.length === 1 &&
+                t.isIdentifier(withValueArg.node.params[0]) &&
+                withValueArg.node.params[0].name === 'ctx') {
+
+                // It's a context arrow function
+                withIsContextArrow = true;
+
+                // Get the body of the arrow function
+                if (t.isExpression(withValueArg.node.body)) {
+                    // If the body is an expression, use it directly
+                    withExpression = withValueArg.get('body').toString();
+                } else {
+                    // If it's a block statement, we can't handle it yet
+                    throw new Error('Arrow function with block body not supported');
+                }
+            } else {
+                // Regular expression
+                withExpression = withValueArg.toString();
+            }
+
             testyAST.with.push({
                 name: args[0].node.value,
-                expression: args[1].toString(),
-                loc: getLocation(args[1])
+                expression: withExpression,
+                loc: getLocation(args[1]),
+                isContextArrow: withIsContextArrow
             });
             break;
 

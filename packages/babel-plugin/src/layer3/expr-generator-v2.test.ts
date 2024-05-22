@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { ExprNodeGeneratorV2, ExprNodeV2 } from './expr-generator-v2.js';
+import { ExprNodeGeneratorV2, ExprNode } from './expr-generator-v2.js';
 import * as t from '@babel/types';
-import generate from '@babel/generator';
+import { generate } from '@babel/generator';
+
 
 describe('ExprNodeGeneratorV2', () => {
   const generator = new ExprNodeGeneratorV2();
@@ -128,7 +129,7 @@ describe('ExprNodeGeneratorV2', () => {
       expect(rootId).toBeGreaterThan(0);
 
       // Verify that 'ctx' identifiers are filtered out
-      const ctxNodes = Object.values(nodes).filter((n: ExprNodeV2) => n.code === 'ctx');
+      const ctxNodes = Object.values(nodes).filter((n: ExprNode) => n.code === 'ctx');
       expect(ctxNodes.length).toBe(0);
     });
   });

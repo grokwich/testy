@@ -19,6 +19,11 @@ export interface TestyAST {
          * Expression source location [line, column].
          */
         loc: [number, number];
+
+        /**
+         * Whether this is a context arrow function (ctx => expr).
+         */
+        isContextArrow?: boolean;
     };
 
     /**
@@ -54,6 +59,11 @@ export interface TestyAST {
          * Expression source location [line, column].
          */
         loc: [number, number];
+
+        /**
+         * Whether this is a context arrow function (ctx => expr).
+         */
+        isContextArrow?: boolean;
     }>;
 
     /**
@@ -146,6 +156,12 @@ export interface ExprNode {
         // For sequence expressions
         expressions?: number[]; // IDs of sequence expressions
     };
+
+    /**
+     * Babel AST expression node.
+     * This is used during the transformation process.
+     */
+    babelExpr?: any;
 }
 
 /**
@@ -277,6 +293,11 @@ export interface TestyTarget {
          * Expression nodes with evaluators.
          */
         nodes: ExprNodes;
+
+        /**
+         * Whether this is a context arrow function (ctx => expr).
+         */
+        isContextArrow?: boolean;
     };
 
     /**
@@ -317,6 +338,11 @@ export interface TestyTarget {
          * Expression nodes with evaluators.
          */
         nodes: ExprNodes;
+
+        /**
+         * Whether this is a context arrow function (ctx => expr).
+         */
+        isContextArrow?: boolean;
     }>;
 
     /**

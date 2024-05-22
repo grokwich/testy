@@ -40,19 +40,12 @@ export class NodeGenerationError extends InternalError {
     }
 }
 
-/**
- * Extended ExprNode interface with evaluator expression
- */
-export interface ExprNodeV2 extends ExprNode {
-    babelExpr: t.Expression;
-    evaluatorExpr?: t.ArrowFunctionExpression;
-}
 
 /**
  * V2 Expression Node Generator that builds evaluator expressions directly.
  */
 export class ExprNodeGeneratorV2 {
-    private nodes: Record<number, ExprNodeV2> = {};
+    private nodes: Record<number, ExprNode> = {};
     private nextId = 1;
     private rootId = 0;
     private originalSource: string = '';
@@ -65,7 +58,7 @@ export class ExprNodeGeneratorV2 {
      * @returns Object with nodes, node IDs, and root node ID
      */
     generateNodes(source: string, options: { isContextArrow?: boolean } = {}): {
-        nodes: Record<number, ExprNodeV2>;
+        nodes: Record<number, ExprNode>;
         rootId: number;
     } {
         logger.debug(`Generating expression nodes for: "${source}"`);
@@ -133,7 +126,7 @@ export class ExprNodeGeneratorV2 {
         const nodeId = this.nextId++;
 
         // Create the expression node
-        const exprNode: ExprNodeV2 = {
+        const exprNode: ExprNode = {
             code: this.nodeToString(node),
             parent: parentId,
             nodeType: node.type,
@@ -242,133 +235,21 @@ export class ExprNodeGeneratorV2 {
                 .filter(([_, n]) => n.parent === nodeId)
                 .map(([id]) => Number(id));
 
-            // Create evaluator expression
-            if (childIds.length === 0) {
-                // Leaf node
-                node.evaluatorExpr = this.createLeafEvaluator(node);
-            } else {
-                // Parent node
-                node.evaluatorExpr = this.createParentEvaluator(node, childIds);
-            }
-
-            // Also set the eval function
-            node.eval = this.createEvalFunction(node.evaluatorExpr);
+            // Set the eval function
+            node.eval = this.createEvalFunction(node, childIds);
         }
     }
 
     /**
-     * Create an evaluator expression for a leaf node.
+     * Create an eval function for a node.
      *
-     * @param node Leaf node
-     * @returns Arrow function expression
-     */
-    private createLeafEvaluator(node: ExprNodeV2): t.ArrowFunctionExpression {
-        const ctxParam = t.identifier('ctx');
-        const resParam = t.identifier('res');
-
-        let bodyExpr: t.Expression;
-
-        if (t.isIdentifier(node.babelExpr)) {
-            // For identifiers, direct reference
-            bodyExpr = node.babelExpr;
-        } else if (t.isLiteral(node.babelExpr)) {
-            // For literals, direct reference
-            bodyExpr = node.babelExpr;
-        } else if (t.isMemberExpression(node.babelExpr) &&
-                  t.isIdentifier(node.babelExpr.object) &&
-                  node.babelExpr.object.name === 'ctx') {
-            // For ctx.property access
-            bodyExpr = node.babelExpr;
-        } else {
-            // Fallback for other leaf nodes
-            bodyExpr = t.stringLiteral(`[Unsupported: ${node.code}]`);
-        }
-
-        return t.arrowFunctionExpression(
-            [ctxParam, resParam],
-            bodyExpr
-        );
-    }
-
-    /**
-     * Create an evaluator expression for a parent node.
-     *
-     * @param node Parent node
+     * @param node Node to create eval function for
      * @param childIds Child node IDs
-     * @returns Arrow function expression
-     */
-    private createParentEvaluator(node: ExprNodeV2, childIds: number[]): t.ArrowFunctionExpression {
-        const ctxParam = t.identifier('ctx');
-        const resParam = t.identifier('res');
-
-        let bodyExpr: t.Expression;
-
-        // Create res[id] references for child nodes
-        const childRefs = childIds.map(id =>
-            t.memberExpression(t.identifier('res'), t.numericLiteral(id), true)
-        );
-
-        if (t.isBinaryExpression(node.babelExpr) && childIds.length === 2) {
-            // For binary expressions
-            bodyExpr = t.binaryExpression(
-                node.babelExpr.operator,
-                childRefs[0],
-                childRefs[1]
-            );
-        } else if (t.isLogicalExpression(node.babelExpr) && childIds.length === 2) {
-            // For logical expressions
-            bodyExpr = t.logicalExpression(
-                node.babelExpr.operator as t.LogicalExpression['operator'],
-                childRefs[0],
-                childRefs[1]
-            );
-        } else if (t.isMemberExpression(node.babelExpr) && childIds.length === 1) {
-            // For member expressions
-            if (t.isIdentifier(node.babelExpr.property)) {
-                bodyExpr = t.memberExpression(
-                    childRefs[0],
-                    t.identifier(node.babelExpr.property.name)
-                );
-            } else {
-                bodyExpr = t.memberExpression(
-                    childRefs[0],
-                    childRefs[1],
-                    true
-                );
-            }
-        } else if (t.isCallExpression(node.babelExpr)) {
-            // For function calls
-            const callee = childRefs[0];
-            const args = childRefs.slice(1);
-
-            bodyExpr = t.callExpression(callee, args);
-        } else if (t.isConditionalExpression(node.babelExpr) && childIds.length === 3) {
-            // For conditional expressions
-            bodyExpr = t.conditionalExpression(
-                childRefs[0],
-                childRefs[1],
-                childRefs[2]
-            );
-        } else {
-            // Fallback for other parent nodes
-            bodyExpr = t.stringLiteral(`[Unsupported: ${node.code}]`);
-        }
-
-        return t.arrowFunctionExpression(
-            [ctxParam, resParam],
-            bodyExpr
-        );
-    }
-
-    /**
-     * Create an eval function from an evaluator expression.
-     *
-     * @param evaluatorExpr Evaluator expression
      * @returns Eval function
      */
-    private createEvalFunction(evaluatorExpr: t.ArrowFunctionExpression): (ctx: any, res: Record<number, any>) => any {
+    private createEvalFunction(node: ExprNode, childIds: number[]): (ctx: any, res: Record<number, any>) => any {
         // This is a placeholder - in a real implementation, we would
-        // compile the evaluator expression to a function
+        // compile a function based on the node type and structure
         return (ctx, res) => {
             // Just a placeholder that returns null
             return null;

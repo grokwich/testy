@@ -78,6 +78,9 @@ importers:
       '@cmdr-dev/testy-test-utils':
         specifier: workspace:*
         version: link:../test-utils
+      '@types/babel__generator':
+        specifier: ^7.27.0
+        version: 7.27.0
 
   packages/babel-plugin-test:
     dependencies:

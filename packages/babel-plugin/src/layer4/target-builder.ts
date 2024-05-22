@@ -38,11 +38,17 @@ export function compileTestyAST(
         logger.debug('Compiling TestyAST to TestyTarget');
 
         // Generate expression nodes for the main validation expression
-        const { nodes: testyNodes } = buildExpressionNodes(testyAST.validation.expression);
+        const { nodes: testyNodes } = buildExpressionNodes(
+            testyAST.validation.expression,
+            { isContextArrow: testyAST.validation.isContextArrow }
+        );
 
         // Generate expression nodes for with expressions
         const withNodes = testyAST.with.map(w => {
-            const { nodes } = buildExpressionNodes(w.expression);
+            const { nodes } = buildExpressionNodes(
+                w.expression,
+                { isContextArrow: w.isContextArrow }
+            );
             return nodes;
         });
 
@@ -100,7 +106,8 @@ export function buildTestyTarget(
             validation: {
                 code: TestyAST.validation.expression,
                 loc: TestyAST.validation.loc,
-                nodes: testyExprNodes
+                nodes: testyExprNodes,
+                isContextArrow: TestyAST.validation.isContextArrow
             },
             with: []
         };
@@ -119,7 +126,8 @@ export function buildTestyTarget(
                 name: withItem.name,
                 code: withItem.expression,
                 loc: withItem.loc,
-                nodes: withExprNodes[index]
+                nodes: withExprNodes[index],
+                isContextArrow: withItem.isContextArrow
             });
         });
 

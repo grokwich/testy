@@ -5,17 +5,34 @@
  * with parent references and evaluator functions.
  */
 
-export {
-    buildExpressionNodes,
-    generateExpressionEvaluator,
+import {
     ExprNode,
-    ExprNodes,
-    TestyError,
-    UserError,
-    InternalError,
-    ExpressionSyntaxError,
-    NodeEvaluationError,
-    NodeGenerationError
-} from './expr-generator.js';
+    ExprNodeGeneratorV2
+} from './expr-generator-v2.js';
 
-export { generateEvaluatorFunctions } from './evaluator-factory.js';
+// Re-export types directly
+export {
+    ExpressionSyntaxError, ExprNode, InternalError, NodeEvaluationError,
+    NodeGenerationError, TestyError,
+    UserError
+} from './expr-generator-v2.js';
+export { ExprNodes };
+
+// Re-export ExprNodes type
+import { ExprNodes } from '@cmdr-dev/testy-core';
+
+/**
+ * Build expression nodes from a source expression.
+ * This is the main entry point for expression node generation.
+ *
+ * @param source Source expression string
+ * @param options Options including isContextArrow flag
+ * @returns Object with nodes and root node ID
+ */
+export function buildExpressionNodes(source: string, options: { isContextArrow?: boolean } = {}): {
+    nodes: Record<number, ExprNode>;
+    rootId: number;
+} {
+    const generator = new ExprNodeGeneratorV2();
+    return generator.generateNodes(source, options);
+}
