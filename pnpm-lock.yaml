@@ -72,6 +72,9 @@ importers:
         specifier: workspace:*
         version: link:../shared
     devDependencies:
+      '@babel/generator':
+        specifier: ^7.27.1
+        version: 7.27.1
       '@cmdr-dev/testy-test-utils':
         specifier: workspace:*
         version: link:../test-utils
@@ -103,6 +106,15 @@ importers:
 
   packages/core:
     dependencies:
+      '@cmdr-dev/testy-shared':
+        specifier: workspace:*
+        version: link:../shared
+
+  packages/runtime:
+    dependencies:
+      '@cmdr-dev/testy-core':
+        specifier: workspace:*
+        version: link:../core
       '@cmdr-dev/testy-shared':
         specifier: workspace:*
         version: link:../shared
