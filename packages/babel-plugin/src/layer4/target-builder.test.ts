@@ -20,7 +20,7 @@ import {
 } from '@cmdr-dev/testy-core';
 import { createExprNode } from '../utils/test-helpers.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ExprNodes } from '../layer3/expr-generator-v2.js'
+import { ExprNodes } from '../layer3/expr-generator.js'
 import { buildTestyTarget, compileTestyAST } from './target-builder.js';
 import { findRootNode, extractTemplateVariables } from './target-validator.js';
 

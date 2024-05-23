@@ -7,15 +7,15 @@
 
 import {
     ExprNode,
-    ExprNodeGeneratorV2
-} from './expr-generator-v2.js';
+    ExprNodeGenerator
+} from './expr-generator.js';
 
 // Re-export types directly
 export {
     ExpressionSyntaxError, ExprNode, InternalError, NodeEvaluationError,
     NodeGenerationError, TestyError,
     UserError
-} from './expr-generator-v2.js';
+} from './expr-generator.js';
 export { ExprNodes };
 
 // Re-export ExprNodes type
@@ -33,6 +33,6 @@ export function buildExpressionNodes(source: string, options: { isContextArrow?:
     nodes: Record<number, ExprNode>;
     rootId: number;
 } {
-    const generator = new ExprNodeGeneratorV2();
+    const generator = new ExprNodeGenerator();
     return generator.generateNodes(source, options);
 }

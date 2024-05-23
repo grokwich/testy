@@ -22,6 +22,7 @@ interface TestyAST {
   validation: {
     expression: string;    // Expression to verify
     loc: [number, number]; // Source location [line, column]
+    isContextArrow: boolean; // Whether this is a context arrow function
   };
   msg?: {
     template: string;      // Message template
@@ -31,6 +32,7 @@ interface TestyAST {
     name: string;          // Context variable name
     expression: string;    // Value expression
     loc: [number, number]; // Source location
+    isContextArrow: boolean; // Whether this is a context arrow function
   }>;
   throws?: {
     errorType: string;     // Error type to expect
@@ -334,11 +336,15 @@ function parseDSL(callExprPath: NodePath): TestyAST {
     });
   }
   
+  // Check if this is a context arrow function
+  const isContextArrow = isContextArrowFunction(args[0]);
+  
   // Create basic testyAST structure
   const testyAST: TestyAST = {
     validation: {
       expression: args[0].toString(),
-      loc: getSourceLocation(args[0])
+      loc: getSourceLocation(args[0]),
+      isContextArrow
     },
     with: []
   };
@@ -347,6 +353,54 @@ function parseDSL(callExprPath: NodePath): TestyAST {
   findDslMethods(callExprPath, testyAST);
   
   return testyAST;
+}
+
+/**
+ * Determines if a node is a context arrow function.
+ * A context arrow function must:
+ * - Be an arrow function
+ * - Have exactly one parameter
+ * - The parameter must be named 'ctx'
+ */
+function isContextArrowFunction(path: NodePath): boolean {
+  if (!path.isArrowFunctionExpression()) {
+    return false;
+  }
+  
+  const params = path.get('params');
+  
+  // Must have exactly one parameter
+  if (params.length !== 1) {
+    throw new UserError({
+      code: 'INVALID_CONTEXT_ARROW',
+      message: 'Context arrow functions must have exactly one parameter',
+      details: { path: path.toString() }
+    });
+  }
+  
+  // The parameter must be an identifier
+  const param = params[0];
+  if (!param.isIdentifier()) {
+    throw new UserError({
+      code: 'INVALID_CONTEXT_ARROW',
+      message: 'Context arrow function parameter must be an identifier',
+      details: { path: path.toString() }
+    });
+  }
+  
+  // The parameter must be named 'ctx'
+  if (param.node.name !== 'ctx') {
+    throw new UserError({
+      code: 'INVALID_CONTEXT_ARROW',
+      message: 'Context arrow function parameter must be named "ctx"',
+      details: { 
+        path: path.toString(),
+        paramName: param.node.name
+      }
+    });
+  }
+  
+  return true;
 }
 ```
 
@@ -443,10 +497,14 @@ function processWithMethod(args: NodePath[], testyAST: TestyAST): void {
     });
   }
   
+  // Check if this is a context arrow function
+  const isContextArrow = isContextArrowFunction(args[1]);
+  
   testyAST.with.push({
     name,
     expression: args[1].toString(),
-    loc: getSourceLocation(args[1])
+    loc: getSourceLocation(args[1]),
+    isContextArrow
   });
 }
 
@@ -562,7 +620,9 @@ throw new DslParserError({
 });
 ```
 
-## Implementation Example
+## Implementation Examples
+
+### Example 1: Regular Expression
 
 ```typescript
 // Original source code
@@ -579,7 +639,8 @@ const testyAST = parseTestyDSL(callExprPath);
 {
   validation: {
     expression: "user.age > 18",
-    loc: [1, 8]
+    loc: [1, 8],
+    isContextArrow: false
   },
   msg: {
     template: "User must be at least #{min} years old, but was #{age}",
@@ -589,12 +650,55 @@ const testyAST = parseTestyDSL(callExprPath);
     {
       name: "age",
       expression: "user.age",
-      loc: [3, 8]
+      loc: [3, 8],
+      isContextArrow: false
     },
     {
       name: "min",
       expression: "18",
-      loc: [4, 7]
+      loc: [4, 7],
+      isContextArrow: false
+    }
+  ]
+}
+```
+
+### Example 2: Context Arrow Function
+
+```typescript
+// Original source code
+testy(ctx => ctx.user.age > 18)
+  .msg("User must be at least #{min} years old, but was #{age}")
+  .with("age", ctx => ctx.user.age)
+  .with("min", 18);
+
+// Parsing process
+const callExprPath = findCall(babelAST);
+const testyAST = parseTestyDSL(callExprPath);
+
+// Resulting TestyAST
+{
+  validation: {
+    expression: "ctx => ctx.user.age > 18",
+    loc: [1, 8],
+    isContextArrow: true
+  },
+  msg: {
+    template: "User must be at least #{min} years old, but was #{age}",
+    loc: [2, 3]
+  },
+  with: [
+    {
+      name: "age",
+      expression: "ctx => ctx.user.age",
+      loc: [3, 8],
+      isContextArrow: true
+    },
+    {
+      name: "min",
+      expression: "18",
+      loc: [4, 7],
+      isContextArrow: false
     }
   ]
 }

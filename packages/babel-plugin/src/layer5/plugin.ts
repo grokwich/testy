@@ -34,6 +34,14 @@ interface PluginOptions {
      * Import path for the runtime functions.
      */
     importPath?: string;
+
+    /**
+     * Module format to use for imports.
+     * - 'esm': Use ES module imports (import { x } from 'y')
+     * - 'cjs': Use CommonJS imports (const { x } = require('y'))
+     * - 'auto': Detect based on context (default)
+     */
+    moduleFormat?: 'esm' | 'cjs' | 'auto';
 }
 
 /**
@@ -41,7 +49,8 @@ interface PluginOptions {
  */
 const DEFAULT_OPTIONS: PluginOptions = {
     enabled: true,
-    importPath: '@cmdr-dev/testy-runtime'
+    importPath: '@cmdr-dev/testy-runtime',
+    moduleFormat: 'auto'
 };
 
 /**
@@ -191,16 +200,74 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                         throw new Error('Import path is required for testy-babel-plugin');
                     }
 
-                    const importDeclaration = t.importDeclaration(
-                        [t.importSpecifier(
-                            t.identifier('__testy_validate'),
-                            t.identifier('__testy_validate')
-                        )],
-                        t.stringLiteral(importPath)
-                    );
+                    // Determine module format to use
+                    let moduleFormat = options.moduleFormat || DEFAULT_OPTIONS.moduleFormat;
+
+                    // If auto, try to detect the format
+                    if (moduleFormat === 'auto') {
+                        // Check if there are any existing ESM imports in the file
+                        const hasEsmImports = path.node.body.some(
+                            (node: any) => t.isImportDeclaration(node)
+                        );
+
+                        // Check if there are any CommonJS requires in the file
+                        const hasCjsRequires = path.node.body.some(
+                            (node: any) =>
+                                t.isVariableDeclaration(node) &&
+                                node.declarations.some((decl: any) =>
+                                    t.isCallExpression(decl.init) &&
+                                    t.isIdentifier(decl.init.callee) &&
+                                    decl.init.callee.name === 'require'
+                                )
+                        );
+
+                        // Prefer the format that's already in use
+                        if (hasEsmImports && !hasCjsRequires) {
+                            moduleFormat = 'esm';
+                        } else if (hasCjsRequires && !hasEsmImports) {
+                            moduleFormat = 'cjs';
+                        } else {
+                            // Default to ESM if we can't determine
+                            moduleFormat = 'esm';
+                        }
+
+                        logger.debug(`Auto-detected module format: ${moduleFormat}`);
+                    }
+
+                    // Create the appropriate import statement
+                    let importNode;
+                    if (moduleFormat === 'esm') {
+                        // ES Module import
+                        importNode = t.importDeclaration(
+                            [t.importSpecifier(
+                                t.identifier('__testy_validate'),
+                                t.identifier('__testy_validate')
+                            )],
+                            t.stringLiteral(importPath)
+                        );
+                    } else {
+                        // CommonJS require
+                        importNode = t.variableDeclaration('const', [
+                            t.variableDeclarator(
+                                t.objectPattern([
+                                    t.objectProperty(
+                                        t.identifier('__testy_validate'),
+                                        t.identifier('__testy_validate'),
+                                        false, true
+                                    )
+                                ]),
+                                t.callExpression(
+                                    t.identifier('require'),
+                                    [t.stringLiteral(importPath)]
+                                )
+                            )
+                        ]);
+                    }
 
                     // Add import to the top of the file
-                    path.unshiftContainer('body', importDeclaration);
+                    path.unshiftContainer('body', importNode);
+
+                    logger.debug(`Added ${moduleFormat} import for __testy_validate from ${importPath}`);
 
                     // Save the imported identifier for later use
                     testyEvaluatorIdentifier = t.identifier('__testy_validate');

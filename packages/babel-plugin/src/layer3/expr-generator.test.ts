@@ -1,11 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { ExprNodeGeneratorV2, ExprNode } from './expr-generator-v2.js';
+import { ExprNodeGenerator, ExprNode } from './expr-generator.js';
 import * as t from '@babel/types';
 import { generate } from '@babel/generator';
 
 
 describe('ExprNodeGeneratorV2', () => {
-  const generator = new ExprNodeGeneratorV2();
+  const generator = new ExprNodeGenerator();
 
   // Helper function to convert Babel AST to readable code
   function astToString(node: t.Node): string {

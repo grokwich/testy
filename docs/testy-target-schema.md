@@ -13,6 +13,7 @@ interface TestyTarget {
     code: string;              // Source code of expression
     loc: [number, number];     // [line, column]
     nodes: ExprNodes;          // Expression nodes with evaluators
+    isContextArrow: boolean;   // Whether this is a context arrow function
   };
   
   // Optional message template
@@ -27,6 +28,7 @@ interface TestyTarget {
     code: string;             // Source code of expression
     loc: [number, number];    // [line, column]
     nodes: ExprNodes;         // Expression nodes with evaluators
+    isContextArrow: boolean;  // Whether this is a context arrow function
   }>;
   
   // Runtime options
@@ -64,6 +66,7 @@ interface TestyScript {
     code: string;              // Source code of expression
     loc: [number, number];     // [line, column]
     nodes: TestyScriptNodes;   // Expression nodes in tuple format
+    isContextArrow: boolean;   // Whether this is a context arrow function
   };
   
   // Optional message template
@@ -78,6 +81,7 @@ interface TestyScript {
     code: string;             // Source code of expression
     loc: [number, number];    // [line, column]
     nodes: TestyScriptNodes;  // Expression nodes in tuple format
+    isContextArrow: boolean;  // Whether this is a context arrow function
   }>;
   
   // Runtime options
@@ -271,15 +275,18 @@ Optional configuration flags:
 }
 ```
 
-## Complete Example
+## Complete Examples
 
-### TestyTarget Format
+### Example 1: Regular Expression
+
+#### TestyTarget Format
 
 ```typescript
 const testyTarget: TestyTarget = {
   validation: {
     code: "userAge > minAge",
     loc: [1, 7],
+    isContextArrow: false,
     nodes: {
       "0": {
         code: "userAge",
@@ -366,13 +373,14 @@ const testyTarget: TestyTarget = {
 };
 ```
 
-### TestyScript Format (Optimized)
+#### TestyScript Format (Optimized)
 
 ```typescript
 const testyScript: TestyScript = {
   testy: {
     code: "userAge > minAge",
     loc: [1, 7],
+    isContextArrow: false,
     nodes: {
       "0": [2, [0, 7], (ctx, res) => ctx.userAge !== undefined ? ctx.userAge : userAge],
       "1": [2, [10, 6], (ctx, res) => ctx.minAge !== undefined ? ctx.minAge : minAge],
@@ -390,6 +398,7 @@ const testyScript: TestyScript = {
       name: "age",
       code: "user.profile.age",
       loc: [3, 3],
+      isContextArrow: false,
       nodes: {
         "0": [1, [0, 4], (ctx, res) => ctx.user !== undefined ? ctx.user : user],
         "1": [2, [0, 12], (ctx, res) => res[0].profile],
@@ -400,9 +409,164 @@ const testyScript: TestyScript = {
       name: "required",
       code: "config.minAge",
       loc: [4, 3],
+      isContextArrow: false,
       nodes: {
         "0": [1, [0, 6], (ctx, res) => ctx.config !== undefined ? ctx.config : config],
         "1": [null, null, (ctx, res) => res[0].minAge]
+      }
+    }
+  ],
+  
+  enabled: true
+};
+```
+
+### Example 2: Context Arrow Function
+
+#### TestyTarget Format
+
+```typescript
+const testyTarget: TestyTarget = {
+  validation: {
+    code: "ctx => ctx.userAge > ctx.minAge",
+    loc: [1, 7],
+    isContextArrow: true,
+    nodes: {
+      "0": {
+        code: "ctx",
+        parent: 1,
+        nodeType: "Identifier",
+        meta: {},
+        eval: (ctx, res) => ctx
+      },
+      "1": {
+        code: "ctx.userAge",
+        parent: 3,
+        nodeType: "MemberExpression",
+        meta: { property: "userAge" },
+        eval: (ctx, res) => ctx.userAge
+      },
+      "2": {
+        code: "ctx.minAge",
+        parent: 3,
+        nodeType: "MemberExpression",
+        meta: { property: "minAge" },
+        eval: (ctx, res) => ctx.minAge
+      },
+      "3": {
+        code: "ctx.userAge > ctx.minAge",
+        parent: null,
+        nodeType: "BinaryExpression",
+        meta: { operator: ">" },
+        eval: (ctx, res) => res[1] > res[2]
+      }
+    }
+  },
+  
+  msg: {
+    template: "User age #{age} must be at least #{required}",
+    loc: [2, 3]
+  },
+  
+  with: [
+    {
+      name: "age",
+      code: "ctx => ctx.user.profile.age",
+      loc: [3, 3],
+      isContextArrow: true,
+      nodes: {
+        "0": {
+          code: "ctx",
+          parent: 1,
+          nodeType: "Identifier",
+          meta: {},
+          eval: (ctx, res) => ctx
+        },
+        "1": {
+          code: "ctx.user",
+          parent: 2,
+          nodeType: "MemberExpression",
+          meta: { property: "user" },
+          eval: (ctx, res) => ctx.user
+        },
+        "2": {
+          code: "ctx.user.profile",
+          parent: 3,
+          nodeType: "MemberExpression",
+          meta: { property: "profile" },
+          eval: (ctx, res) => res[1].profile
+        },
+        "3": {
+          code: "ctx.user.profile.age",
+          parent: null,
+          nodeType: "MemberExpression",
+          meta: { property: "age" },
+          eval: (ctx, res) => res[2].age
+        }
+      }
+    },
+    {
+      name: "required",
+      code: "18",
+      loc: [4, 3],
+      isContextArrow: false,
+      nodes: {
+        "0": {
+          code: "18",
+          parent: null,
+          nodeType: "NumericLiteral",
+          meta: { value: 18 },
+          eval: (ctx, res) => 18
+        }
+      }
+    }
+  ],
+  
+  enabled: true
+};
+```
+
+#### TestyScript Format (Optimized)
+
+```typescript
+const testyScript: TestyScript = {
+  testy: {
+    code: "ctx => ctx.userAge > ctx.minAge",
+    loc: [1, 7],
+    isContextArrow: true,
+    nodes: {
+      "0": [1, [0, 3], (ctx, res) => ctx],
+      "1": [3, [7, 10], (ctx, res) => ctx.userAge],
+      "2": [3, [20, 10], (ctx, res) => ctx.minAge],
+      "3": [null, null, (ctx, res) => res[1] > res[2]]
+    }
+  },
+  
+  msg: {
+    template: "User age #{age} must be at least #{required}",
+    loc: [2, 3]
+  },
+  
+  with: [
+    {
+      name: "age",
+      code: "ctx => ctx.user.profile.age",
+      loc: [3, 3],
+      isContextArrow: true,
+      nodes: {
+        "0": [1, [0, 3], (ctx, res) => ctx],
+        "1": [2, [7, 8], (ctx, res) => ctx.user],
+        "2": [3, [7, 16], (ctx, res) => res[1].profile],
+        "3": [null, null, (ctx, res) => res[2].age]
+      }
+    },
+    {
+      name: "required",
+      code: "18",
+      loc: [4, 3],
+      isContextArrow: false,
+      nodes: {
+        "0": [null, null, (ctx, res) => 18]
       }
     }
   ],

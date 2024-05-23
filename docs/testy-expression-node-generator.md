@@ -2,7 +2,10 @@
 
 ## Overview
 
-The expression node generator takes a JavaScript expression string and produces a node structure with evaluators. This is a pure function that operates independently of the testy DSL context.
+The expression node generator takes a JavaScript expression string and produces a node structure with evaluators. This is a pure function that operates independently of the testy DSL context. The generator now supports two types of expressions:
+
+1. **Regular Expressions**: Standard JavaScript expressions that are evaluated in the lexical scope
+2. **Context Arrow Functions**: Arrow functions with a single `ctx` parameter that access context values
 
 ## Expression Node Structure
 
@@ -11,9 +14,17 @@ interface ExprNode {
   code: string;              // Source code for this node
   parent: number | null;     // Parent node ID or null for root
   eval: (ctx: any, res: any) => any;  // Node evaluator function
+  loc?: [number, number];    // Source location [start, length]
 }
 
 type ExprNodes = Record<number, ExprNode>;
+
+interface ExpressionTarget {
+  code: string;              // Original expression code
+  loc: [number, number];     // Source location [line, column]
+  nodes: ExprNodes;          // Node structure
+  isContextArrow?: boolean;  // Whether this is a context arrow function
+}
 ```
 
 ## Node Generation Process
@@ -21,18 +32,57 @@ type ExprNodes = Record<number, ExprNode>;
 ### 1. Entry Point
 
 ```typescript
-function buildExpressionNodes(expression: string): ExprNodes {
+function buildExpressionNodes(
+  expression: string, 
+  isContextArrow: boolean = false
+): ExpressionTarget {
   // Parse expression into expression AST
-  const ast = parseExpression(expression);
+  const ast = parseExpression(expression, isContextArrow);
   
   // Build node structure
   const nodes: ExprNodes = {};
-  buildNodes(ast, nodes);
+  buildNodes(ast, nodes, isContextArrow);
   
   // Add evaluators
-  attachEvaluators(nodes);
+  attachEvaluators(nodes, isContextArrow);
   
-  return nodes;
+  return {
+    code: expression,
+    loc: getSourceLocation(ast),
+    nodes,
+    isContextArrow
+  };
+}
+```
+
+### 2. Context Arrow Function Handling
+
+For context arrow functions, the parser extracts the function body and processes it differently:
+
+```typescript
+function parseExpression(expression: string, isContextArrow: boolean): Node {
+  try {
+    if (isContextArrow) {
+      // Extract the body from arrow function: ctx => ctx.user.age > 18
+      const arrowMatch = expression.match(/^\s*ctx\s*=>\s*(.+)$/);
+      if (!arrowMatch) {
+        throw new ExpressionSyntaxError({
+          code: 'INVALID_CONTEXT_ARROW',
+          message: 'Invalid context arrow function format',
+          details: { expression }
+        });
+      }
+      
+      // Parse just the body expression
+      const bodyExpr = arrowMatch[1];
+      return parseExpressionBody(bodyExpr);
+    } else {
+      // Regular expression parsing
+      return parseExpressionBody(expression);
+    }
+  } catch (error) {
+    // Error handling...
+  }
 }
 ```
 
@@ -190,9 +240,20 @@ function generateEvaluator(
 
 ```typescript
 // For identifiers - check context first, then scope
-function generateIdentifierEvaluator(name: string) {
-  return (ctx: any, res: any) => 
-    ctx[name] !== undefined ? ctx[name] : eval(name);
+function generateIdentifierEvaluator(name: string, isContextArrow: boolean) {
+  if (isContextArrow) {
+    // For context arrow functions, all identifiers starting with 'ctx.' are context lookups
+    if (name === 'ctx') {
+      return (ctx: any, res: any) => ctx;
+    } else {
+      // For other identifiers in context arrow functions, use eval to access lexical scope
+      return (ctx: any, res: any) => eval(name);
+    }
+  } else {
+    // For regular expressions, check context first, then lexical scope
+    return (ctx: any, res: any) => 
+      ctx[name] !== undefined ? ctx[name] : eval(name);
+  }
 }
 ```
 
@@ -200,9 +261,16 @@ function generateIdentifierEvaluator(name: string) {
 
 ```typescript
 // For member expressions - use propAccess utility
-function generateMemberEvaluator(obj: string, prop: string) {
-  return (ctx: any, res: any) => 
-    propAccess(res[obj], prop, obj);
+function generateMemberEvaluator(obj: string, prop: string, isContextArrow: boolean) {
+  if (isContextArrow && obj === 'ctx') {
+    // For ctx.property in context arrow functions, access directly from context
+    return (ctx: any, res: any) => 
+      propAccess(ctx, prop, 'ctx');
+  } else {
+    // For other member expressions, use results from child nodes
+    return (ctx: any, res: any) => 
+      propAccess(res[obj], prop, obj);
+  }
 }
 ```
 
@@ -285,41 +353,99 @@ try {
 }
 ```
 
-## Usage Example
+## Usage Examples
+
+### Example 1: Regular Expression
 
 ```typescript
 // Input expression
 const expr = "user.profile.age >= config.minAge";
+const isContextArrow = false;
 
 // Generated nodes
-const nodes = buildExpressionNodes(expr);
+const target = buildExpressionNodes(expr, isContextArrow);
 
 // Result
 {
-  "0": {
-    code: "user",
-    parent: 1,
-    eval: (ctx, res) => ctx.user !== undefined ? ctx.user : user
-  },
-  "1": {
-    code: "user.profile",
-    parent: 2,
-    eval: (ctx, res) => propAccess(res[0], 'profile', 'user')
-  },
-  "2": {
-    code: "user.profile.age",
-    parent: 4,
-    eval: (ctx, res) => propAccess(res[1], 'age', 'user.profile')
-  },
-  "3": {
-    code: "config.minAge",
-    parent: 4,
-    eval: (ctx, res) => propAccess(ctx.config, 'minAge', 'config')
-  },
-  "4": {
-    code: "user.profile.age >= config.minAge",
-    parent: null,
-    eval: (ctx, res) => res[2] >= res[3]
+  code: "user.profile.age >= config.minAge",
+  loc: [1, 10],
+  isContextArrow: false,
+  nodes: {
+    "0": {
+      code: "user",
+      parent: 1,
+      eval: (ctx, res) => ctx.user !== undefined ? ctx.user : user
+    },
+    "1": {
+      code: "user.profile",
+      parent: 2,
+      eval: (ctx, res) => propAccess(res[0], 'profile', 'user')
+    },
+    "2": {
+      code: "user.profile.age",
+      parent: 4,
+      eval: (ctx, res) => propAccess(res[1], 'age', 'user.profile')
+    },
+    "3": {
+      code: "config.minAge",
+      parent: 4,
+      eval: (ctx, res) => propAccess(ctx.config, 'minAge', 'config')
+    },
+    "4": {
+      code: "user.profile.age >= config.minAge",
+      parent: null,
+      eval: (ctx, res) => res[2] >= res[3]
+    }
+  }
+}
+```
+
+### Example 2: Context Arrow Function
+
+```typescript
+// Input expression
+const expr = "ctx => ctx.user.age >= ctx.config.minAge";
+const isContextArrow = true;
+
+// Generated nodes
+const target = buildExpressionNodes(expr, isContextArrow);
+
+// Result
+{
+  code: "ctx => ctx.user.age >= ctx.config.minAge",
+  loc: [1, 10],
+  isContextArrow: true,
+  nodes: {
+    "0": {
+      code: "ctx",
+      parent: 1,
+      eval: (ctx, res) => ctx
+    },
+    "1": {
+      code: "ctx.user",
+      parent: 2,
+      eval: (ctx, res) => propAccess(ctx, 'user', 'ctx')
+    },
+    "2": {
+      code: "ctx.user.age",
+      parent: 5,
+      eval: (ctx, res) => propAccess(res[1], 'age', 'ctx.user')
+    },
+    "3": {
+      code: "ctx",
+      parent: 4,
+      eval: (ctx, res) => ctx
+    },
+    "4": {
+      code: "ctx.config",
+      parent: 5,
+      eval: (ctx, res) => propAccess(ctx, 'config', 'ctx')
+    },
+    "5": {
+      code: "ctx.user.age >= ctx.config.minAge",
+      parent: null,
+      eval: (ctx, res) => res[2] >= propAccess(res[4], 'minAge', 'ctx.config')
+    }
   }
 }
 ```

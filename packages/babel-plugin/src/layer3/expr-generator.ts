@@ -1,10 +1,10 @@
 /**
- * Expression node generator V2 for Testy validation system.
+ * Expression node generator for Testy validation system.
  *
  * This module is responsible for generating optimized expression nodes
  * from source expressions, with parent references and evaluator functions.
  *
- * V2 builds evaluator expressions with res[id] references directly.
+ * Builds evaluator expressions with res[id] references directly.
  */
 
 import * as t from '@babel/types';
@@ -42,9 +42,9 @@ export class NodeGenerationError extends InternalError {
 
 
 /**
- * V2 Expression Node Generator that builds evaluator expressions directly.
+ * Expression Node Generator that builds evaluator expressions directly.
  */
-export class ExprNodeGeneratorV2 {
+export class ExprNodeGenerator {
     private nodes: Record<number, ExprNode> = {};
     private nextId = 1;
     private rootId = 0;
@@ -79,9 +79,9 @@ export class ExprNodeGeneratorV2 {
             this.rootId = this.processNode(ast, null, options.isContextArrow || false);
             logger.debug(`Nodes created, root ID: ${this.rootId}`);
 
-            // Build evaluators bottom-up
-            this.buildEvaluators();
-            logger.debug(`Evaluator expressions built`);
+            // // Build evaluators bottom-up
+            // this.buildEvaluators();
+            // logger.debug(`Evaluator expressions built`);
 
             return {
                 nodes: this.nodes,

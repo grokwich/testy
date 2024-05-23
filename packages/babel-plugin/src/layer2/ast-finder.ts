@@ -270,6 +270,7 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
     const directImports = new Set<string>();
 
     program.traverse({
+        // Handle ES Module imports
         ImportDeclaration(path) {
             const source = path.node.source.value;
 
@@ -335,6 +336,153 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
                         }
                     }
                 });
+            }
+        },
+
+        // Handle CommonJS require statements
+        VariableDeclarator(path) {
+            // Look for patterns like: const { x } = require('y')
+            if (t.isObjectPattern(path.node.init) || !t.isCallExpression(path.node.init)) {
+                return;
+            }
+
+            const init = path.node.init;
+            if (!t.isIdentifier(init.callee) || init.callee.name !== 'require' || init.arguments.length !== 1) {
+                return;
+            }
+
+            // Get the module name
+            const moduleArg = init.arguments[0];
+            if (!t.isStringLiteral(moduleArg)) {
+                return;
+            }
+
+            const source = moduleArg.value;
+
+            // OFFICIAL PACKAGE HANDLING (non-configurable)
+            if (OFFICIAL_PACKAGES.some(pkg => source.startsWith(pkg))) {
+                // For object destructuring: const { createTesty } = require('@cmdr-dev/testy')
+                if (t.isObjectPattern(path.node.id)) {
+                    path.node.id.properties.forEach(prop => {
+                        if (t.isObjectProperty(prop) &&
+                            t.isIdentifier(prop.key) &&
+                            prop.key.name === OFFICIAL_FACTORY_NAME) {
+
+                            const localName = t.isIdentifier(prop.value) ? prop.value.name :
+                                             (t.isIdentifier(prop.key) ? prop.key.name : '');
+
+                            if (localName) {
+                                // Track factory usage
+                                trackFactoryCalls(path, localName, officialFactories);
+                            }
+                        }
+                    });
+                }
+                // For direct assignment: const testy = require('@cmdr-dev/testy')
+                else if (t.isIdentifier(path.node.id)) {
+                    const localName = path.node.id.name;
+                    trackFactoryCalls(path, localName, officialFactories);
+                }
+            }
+
+            // CLIENT FACTORY HANDLING (configurable)
+            if (config.clientFactories.modulePatterns.some(pattern => source.includes(pattern))) {
+                // For object destructuring
+                if (t.isObjectPattern(path.node.id)) {
+                    path.node.id.properties.forEach(prop => {
+                        if (t.isObjectProperty(prop) && t.isIdentifier(prop.key)) {
+                            const importedName = prop.key.name;
+                            const localName = t.isIdentifier(prop.value) ? prop.value.name : importedName;
+
+                            // Check if this import matches any of our factory function names
+                            if (config.clientFactories.functionNames.some(name =>
+                                importedName === name || importedName.includes(name))) {
+
+                                // Track usage of this client factory
+                                trackFactoryCalls(path, localName, clientFactories);
+                            }
+                        }
+                    });
+                }
+                // For direct assignment
+                else if (t.isIdentifier(path.node.id)) {
+                    const localName = path.node.id.name;
+                    // For direct module imports, we'll check the variable usage
+                    trackFactoryCalls(path, localName, clientFactories);
+                }
+            }
+
+            // DIRECT IMPORT HANDLING (configurable)
+            if (config.directImports.modulePatterns.some(pattern => source.includes(pattern))) {
+                console.log(`Found import from module matching directImports pattern: ${source}`);
+
+                // For object destructuring: const { assert, testy } = require('./testies')
+                if (t.isObjectPattern(path.node.id)) {
+                    path.node.id.properties.forEach(prop => {
+                        if (t.isObjectProperty(prop) && t.isIdentifier(prop.key)) {
+                            const importedName = prop.key.name;
+                            const localName = t.isIdentifier(prop.value) ? prop.value.name : importedName;
+
+                            // If functionNames is defined and not empty, filter by function name
+                            if (config.directImports.functionNames &&
+                                config.directImports.functionNames.length > 0) {
+
+                                // Check if this import matches any of our function names
+                                if (config.directImports.functionNames.some(name =>
+                                    importedName === name || importedName.includes(name))) {
+                                    directImports.add(localName);
+                                    console.log(`Added direct import: ${localName} (matched function name)`);
+                                }
+                            } else {
+                                // If no functionNames defined, add all imports from matching modules
+                                directImports.add(localName);
+                                console.log(`Added direct import: ${localName} (no function name filter)`);
+                            }
+                        }
+                    });
+                }
+                // For direct assignment: const testies = require('./testies')
+                // We'd need to track usage of properties like testies.assert
+                else if (t.isIdentifier(path.node.id)) {
+                    const moduleName = path.node.id.name;
+
+                    // Track member expressions like testies.assert
+                    path.scope.path.traverse({
+                        MemberExpression(memberPath) {
+                            if (t.isIdentifier(memberPath.node.object) &&
+                                memberPath.node.object.name === moduleName &&
+                                t.isIdentifier(memberPath.node.property)) {
+
+                                const propName = memberPath.node.property.name;
+
+                                // If functionNames is defined and not empty, filter by function name
+                                if (config.directImports.functionNames &&
+                                    config.directImports.functionNames.length > 0) {
+
+                                    // Check if this property matches any of our function names
+                                    if (config.directImports.functionNames.some(name =>
+                                        propName === name || propName.includes(name))) {
+
+                                        // For member expressions used in variable assignments
+                                        if (memberPath.parent && t.isVariableDeclarator(memberPath.parent) &&
+                                            t.isIdentifier(memberPath.parent.id)) {
+                                            directImports.add(memberPath.parent.id.name);
+                                            console.log(`Added direct import via assignment: ${memberPath.parent.id.name}`);
+                                        }
+                                        // For direct usage in call expressions
+                                        else if (memberPath.parent && t.isCallExpression(memberPath.parent) &&
+                                                memberPath.parent.callee === memberPath.node) {
+                                            // We can't add this directly to directImports since it's not a variable
+                                            // But we can mark the call site as a Testy call
+                                            console.log(`Identified direct member call: ${moduleName}.${propName}()`);
+                                            // This is handled separately in isTestyCall
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    });
+                }
             }
         }
     });
