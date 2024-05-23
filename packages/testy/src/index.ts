@@ -1,7 +1,8 @@
 /**
  * Main entry point for the @cmdr-dev/testy package.
  *
- * This package re-exports the public API from internal packages.
+ * This package re-exports the public API from internal packages
+ * and provides conventional default instances for quick start.
  */
 
 // Re-export core API
@@ -11,7 +12,7 @@ export {
     TestyDSL,
     TestyConfig,
     TestyTarget,
-    ValidationError as ValidationError,
+    ValidationError,
     ExprNode,
     ExprNodes,
     TestyAST,
@@ -19,12 +20,11 @@ export {
     Reporter
 } from '@cmdr-dev/testy-core';
 
-// Export Babel plugin
-import testyBabelPlugin from 'packages/babel-plugin/dist/layer5/index.js';
-export { testyBabelPlugin };
-
 // Export shared utilities
 export * from '@cmdr-dev/testy-shared';
+
+// Export conventional default instances
+export { assert, testy } from './defaults.js';
 
 /**
  * Babel plugin configuration options.
@@ -39,14 +39,4 @@ export interface PluginOptions {
      * Import path for the runtime functions.
      */
     importPath?: string;
-}
-
-/**
- * Babel plugin for testy DSL.
- * @param api Babel API
- * @param opts Plugin options
- * @returns Babel plugin visitor
- */
-export default function testyBabelTransform(api: any, opts: PluginOptions = {}): any {
-    return testyBabelPlugin(api, opts);
 }

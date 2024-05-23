@@ -1,0 +1,46 @@
+/**
+ * Default Testy instances following conventional patterns.
+ *
+ * These provide sensible defaults for most applications:
+ * - assert(): Production-safe assertions (always enabled)
+ * - testy(): Development assertions (disabled in production)
+ */
+
+import { createTesty } from '@cmdr-dev/testy-core';
+
+/**
+ * Production-safe assertions that remain active even in production builds.
+ * Use for critical safety checks that prevent data corruption and security issues.
+ *
+ * @example
+ * ```javascript
+ * import { assert } from '@cmdr-dev/testy';
+ *
+ * assert(userId && typeof userId === 'string')
+ *     .msg("User ID must be valid string")
+ *     .with("userId", userId);
+ * ```
+ */
+export const assert = createTesty({
+    name: 'assert',
+    enabled: true
+});
+
+/**
+ * Development-enhanced assertions that are disabled in production builds.
+ * Use for comprehensive validation and rich debugging in development/staging.
+ *
+ * @example
+ * ```javascript
+ * import { testy } from '@cmdr-dev/testy';
+ *
+ * testy(validateComplexBusinessRules(order))
+ *     .msg("Complex business validation failed")
+ *     .with("order", order)
+ *     .with("validationReport", getValidationReport(order));
+ * ```
+ */
+export const testy = createTesty({
+    name: 'testy',
+    enabled: process.env.NODE_ENV !== 'production'
+});

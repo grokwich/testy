@@ -153,6 +153,22 @@ importers:
         specifier: workspace:*
         version: link:../shared
 
+  packages/demo-bug-detection:
+    dependencies:
+      '@cmdr-dev/testy':
+        specifier: workspace:^
+        version: link:../testy
+      '@cmdr-dev/testy-runtime':
+        specifier: workspace:^
+        version: link:../runtime
+    devDependencies:
+      '@cmdr-dev/testy-babel-plugin':
+        specifier: workspace:^
+        version: link:../babel-plugin
+      '@cmdr-dev/testy-cli':
+        specifier: workspace:^
+        version: link:../cli
+
   packages/runtime:
     dependencies:
       '@cmdr-dev/testy-core':
@@ -193,6 +209,9 @@ importers:
       '@cmdr-dev/testy-core':
         specifier: workspace:*
         version: link:../core
+      '@cmdr-dev/testy-runtime':
+        specifier: workspace:*
+        version: link:../runtime
       '@cmdr-dev/testy-shared':
         specifier: workspace:*
         version: link:../shared
