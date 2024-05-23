@@ -24,7 +24,6 @@ describe('L4: TestyScript Generator', () => {
                         1: {
                             code: 'x > 5',
                             parent: null,
-                            eval: () => true,
                             nodeType: 'BinaryExpression',
                             meta: {
                                 operator: '>'
@@ -56,7 +55,6 @@ describe('L4: TestyScript Generator', () => {
                         1: {
                             code: 'x > 5',
                             parent: null,
-                            eval: () => true,
                             nodeType: 'BinaryExpression',
                             meta: {
                                 operator: '>'
@@ -89,21 +87,18 @@ describe('L4: TestyScript Generator', () => {
                         1: {
                             code: 'x',
                             parent: 3,
-                            eval: () => 'x',
                             nodeType: 'Identifier',
                             meta: {}
                         },
                         2: {
                             code: '5',
                             parent: 3,
-                            eval: () => 5,
                             nodeType: 'NumericLiteral',
                             meta: {}
                         },
                         3: {
                             code: 'x > 5',
                             parent: null,
-                            eval: () => true,
                             nodeType: 'BinaryExpression',
                             meta: {
                                 operator: '>'
@@ -151,7 +146,6 @@ describe('L4: TestyScript Generator', () => {
                         1: {
                             code: 'x > min',
                             parent: null,
-                            eval: () => true,
                             nodeType: 'BinaryExpression',
                             meta: {
                                 operator: '>'
@@ -168,7 +162,6 @@ describe('L4: TestyScript Generator', () => {
                             1: {
                                 code: 'value',
                                 parent: null,
-                                eval: () => 10,
                                 nodeType: 'Identifier',
                                 meta: {}
                             }
@@ -182,7 +175,6 @@ describe('L4: TestyScript Generator', () => {
                             1: {
                                 code: '5',
                                 parent: null,
-                                eval: () => 5,
                                 nodeType: 'NumericLiteral',
                                 meta: {}
                             }
@@ -232,7 +224,6 @@ describe('L4: TestyScript Generator', () => {
                         1: {
                             code: 'x > 5',
                             parent: null,
-                            eval: () => true,
                             nodeType: 'BinaryExpression',
                             meta: {
                                 operator: '>'
@@ -295,7 +286,6 @@ describe('L4: TestyScript Generator', () => {
                         1: {
                             code: 'x > 5',
                             parent: null,
-                            eval: () => true,
                             nodeType: 'BinaryExpression',
                             meta: {
                                 operator: '>'

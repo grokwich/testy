@@ -122,17 +122,17 @@ export function extractTemplateVariables(template: string): string[] {
 }
 
 /**
- * Validate all nodes have evaluator functions.
+ * Validate all nodes have required properties.
  *
  * @param testyTarget TestyTarget to validate
- * @throws Error if any node is missing an evaluator
+ * @throws Error if any node is missing required properties
  */
 function validateAllNodesHaveEvaluators(testyTarget: TestyTarget): void {
     // Check testy expression nodes
     Object.entries(testyTarget.validation.nodes).forEach(([id, node]) => {
-        if (!node.eval) {
+        if (!node.code || node.parent === undefined) {
             throw new NodeEvaluationError(
-                `Missing evaluator for node ${id}`,
+                `Invalid node structure for node ${id}`,
                 { details: { nodeId: id, node } }
             );
         }
@@ -141,9 +141,9 @@ function validateAllNodesHaveEvaluators(testyTarget: TestyTarget): void {
     // Check with expression nodes
     testyTarget.with.forEach(withExpr => {
         Object.entries(withExpr.nodes).forEach(([id, node]) => {
-            if (!node.eval) {
+            if (!node.code || node.parent === undefined) {
                 throw new NodeEvaluationError(
-                    `Missing evaluator for with node ${id}`,
+                    `Invalid node structure for with node ${id}`,
                     {
                         details: {
                             withName: withExpr.name,

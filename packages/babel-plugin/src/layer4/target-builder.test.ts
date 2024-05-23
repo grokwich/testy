@@ -48,9 +48,9 @@ describe('L4: Testy Target Builder', () => {
 
             // Create verify nodes
             const testyNodes: ExprNodes = {
-                1: createExprNode('x', 3, () => 'x'),
-                2: createExprNode('5', 3, () => 5),
-                3: createExprNode('x > 5', null, () => true)
+                1: createExprNode('x', 3),
+                2: createExprNode('5', 3),
+                3: createExprNode('x > 5', null)
             };
 
             // Generate the testy expression
@@ -80,9 +80,9 @@ describe('L4: Testy Target Builder', () => {
 
             // Create verify nodes
             const testyNodes: ExprNodes = {
-                1: createExprNode('x', 3, () => 'x'),
-                2: createExprNode('5', 3, () => 5),
-                3: createExprNode('x > 5', null, () => true)
+                1: createExprNode('x', 3),
+                2: createExprNode('5', 3),
+                3: createExprNode('x > 5', null)
             };
 
             // Generate the testy expression
@@ -118,15 +118,15 @@ describe('L4: Testy Target Builder', () => {
 
             // Create verify nodes
             const testyNodes: ExprNodes = {
-                1: createExprNode('x', 3, () => 'x'),
-                2: createExprNode('min', 3, () => 5),
-                3: createExprNode('x > min', null, () => true)
+                1: createExprNode('x', 3),
+                2: createExprNode('min', 3),
+                3: createExprNode('x > min', null)
             };
 
             // Create with nodes
             const withNodes: ExprNodes[] = [
-                { 1: createExprNode('x', null, () => 10) },
-                { 1: createExprNode('5', null, () => 5) }
+                { 1: createExprNode('x', null) },
+                { 1: createExprNode('5', null) }
             ];
 
             // Generate the testy expression
@@ -160,8 +160,8 @@ describe('L4: Testy Target Builder', () => {
 
             // Create verify nodes
             const testyNodes: ExprNodes = {
-                1: createExprNode('validateEmail', 2, () => () => {}),
-                2: createExprNode('validateEmail(email)', null, () => true)
+                1: createExprNode('validateEmail', 2),
+                2: createExprNode('validateEmail(email)', null)
             };
 
             // Generate the testy expression
@@ -202,15 +202,15 @@ describe('L4: Testy Target Builder', () => {
 
             // Create verify nodes
             const testyNodes: ExprNodes = {
-                1: createExprNode('user.age', 3, () => 16),
-                2: createExprNode('minAge', 3, () => 18),
-                3: createExprNode('user.age >= minAge', null, () => false)
+                1: createExprNode('user.age', 3),
+                2: createExprNode('minAge', 3),
+                3: createExprNode('user.age >= minAge', null)
             };
 
             // Create with nodes
             const withNodes: ExprNodes[] = [
-                { 1: createExprNode('user.age', null, () => 16) },
-                { 1: createExprNode('minAge', null, () => 18) }
+                { 1: createExprNode('user.age', null) },
+                { 1: createExprNode('minAge', null) }
             ];
 
             // Generate the testy expression
@@ -241,7 +241,7 @@ describe('L4: Testy Target Builder', () => {
             } as TestyAST;
 
             const testyNodes: ExprNodes = {
-                1: createExprNode('x > 5', null, () => true)
+                1: createExprNode('x > 5', null)
             };
 
             // Should throw an error
@@ -300,12 +300,12 @@ describe('L4: Testy Target Builder', () => {
 
             // Create verify nodes
             const testyNodes: ExprNodes = {
-                1: createExprNode('x > min', null, () => true)
+                1: createExprNode('x > min', null)
             };
 
             // Only 1 with node (should be 2)
             const withNodes: ExprNodes[] = [
-                { 1: createExprNode('x', null, () => 10) }
+                { 1: createExprNode('x', null) }
             ];
 
             // Should throw an error
@@ -332,9 +332,9 @@ describe('L4: Testy Target Builder', () => {
 
             // Create verify nodes with no root (all have parents)
             const testyNodes: ExprNodes = {
-                1: createExprNode('x', 3, () => 'x'),
-                2: createExprNode('5', 3, () => 5),
-                3: createExprNode('x > 5', 999, () => true) // No root node
+                1: createExprNode('x', 3),
+                2: createExprNode('5', 3),
+                3: createExprNode('x > 5', 999) // No root node
             };
 
             // Should throw an error
@@ -365,12 +365,12 @@ describe('L4: Testy Target Builder', () => {
 
             // Create verify nodes
             const testyNodes: ExprNodes = {
-                1: createExprNode('x > min', null, () => true)
+                1: createExprNode('x > min', null)
             };
 
             // With nodes with no root
             const withNodes: ExprNodes[] = [
-                { 1: createExprNode('x', 2, () => 10) } // No root node
+                { 1: createExprNode('x', 2) } // No root node
             ];
 
             // Should throw an error
@@ -406,12 +406,12 @@ describe('L4: Testy Target Builder', () => {
 
             // Create verify nodes
             const testyNodes: ExprNodes = {
-                1: createExprNode('x > 5', null, () => true)
+                1: createExprNode('x > 5', null)
             };
 
             // Single with node
             const withNodes: ExprNodes[] = [
-                { 1: createExprNode('x', null, () => 10) }
+                { 1: createExprNode('x', null) }
             ];
 
             // Should throw an error
@@ -425,7 +425,7 @@ describe('L4: Testy Target Builder', () => {
             }
         });
 
-        it('should throw when node is missing evaluator', () => {
+        it('should accept nodes without eval property', () => {
             // Create source TestyAST
             const testyAST: TestyAST = {
                 validation: {
@@ -435,25 +435,23 @@ describe('L4: Testy Target Builder', () => {
                 with: []
             };
 
-            // Create verify nodes with missing evaluator
+            // Create verify nodes without eval property
             const testyNodes: ExprNodes = {
                 1: {
                     code: 'x > 5',
                     parent: null,
-                    eval: null,
                     nodeType: 'BinaryExpression',
                     meta: { operator: '>' }
                 } as unknown as ExprNodes[number]
             };
 
-            // Should throw an error
-            expect(() => buildTestyTarget(testyAST, testyNodes, [])).toThrow(NodeEvaluationError);
+            // Should not throw an error
+            const result = buildTestyTarget(testyAST, testyNodes, []);
 
-            try {
-                buildTestyTarget(testyAST, testyNodes, []);
-            } catch (error) {
-                expect((error as InternalError).code).toBe(ErrorCodes.NODE_EVALUATION_INTERNAL_ERROR);
-            }
+            // Verify the result
+            expect(result).toBeDefined();
+            expect(result.validation.code).toBe('x > 5');
+            expect(result.validation.nodes).toBe(testyNodes);
         });
 
         it('should throw when with() references later with() expressions', () => {
@@ -491,15 +489,15 @@ describe('L4: Testy Target Builder', () => {
 
             // Create verify nodes
             const testyNodes: ExprNodes = {
-                1: createExprNode('x > 5', null, () => true)
+                1: createExprNode('x > 5', null)
             };
 
             // Create with nodes
             const withNodes: ExprNodes[] = [
-                { 1: createExprNode('x', null, () => 10) },
-                { 1: createExprNode('value + 10', null, () => 20) },
-                { 1: createExprNode('threshold', null, () => 5) },
-                { 1: createExprNode('42', null, () => 42) }
+                { 1: createExprNode('x', null) },
+                { 1: createExprNode('value + 10', null) },
+                { 1: createExprNode('threshold', null) },
+                { 1: createExprNode('42', null) }
             ];
 
             // Should throw an error
@@ -538,11 +536,6 @@ describe('L4: Testy Target Builder', () => {
             // Should return a placeholder
             expect(result).toBeDefined();
             expect(result.validation.code).toBe('true');
-            expect(typeof result.validation.nodes[0].eval).toBe('function');
-
-            // Placeholder should evaluate to true
-            const evaluator = result.validation.nodes[0].eval;
-            expect(evaluator({}, {})).toBe(true);
         });
 
         it('should provide placeholder expression on internal error', () => {
@@ -560,8 +553,8 @@ describe('L4: Testy Target Builder', () => {
 
             // Create verify nodes with a cycle to trigger internal error
             const testyNodes: ExprNodes = {
-                1: createExprNode('x', 2, () => 'x'),
-                2: createExprNode('5', 1, () => 5) // Cycle
+                1: createExprNode('x', 2),
+                2: createExprNode('5', 1) // Cycle
             };
 
             // Should not throw but return placeholder when suppressErrors is true
@@ -602,13 +595,13 @@ describe('L4: Testy Target Builder', () => {
 
             // Create verify nodes
             const testyNodes: ExprNodes = {
-                1: createExprNode('x > min', null, () => true)
+                1: createExprNode('x > min', null)
             };
 
             // With nodes
             const withNodes: ExprNodes[] = [
-                { 1: createExprNode('x', null, () => 10) },
-                { 1: createExprNode('5', null, () => 5) }
+                { 1: createExprNode('x', null) },
+                { 1: createExprNode('5', null) }
             ];
 
             // Should successfully build the expression
@@ -625,9 +618,9 @@ describe('L4: Testy Target Builder', () => {
         it('should find the root node correctly', () => {
             // Create nodes with a clear root
             const nodes: ExprNodes = {
-                1: createExprNode('x', 3, () => 'x'),
-                2: createExprNode('5', 3, () => 5),
-                3: createExprNode('x > 5', null, () => true)
+                1: createExprNode('x', 3),
+                2: createExprNode('5', 3),
+                3: createExprNode('x > 5', null)
             };
 
             // Use the imported function directly
@@ -740,7 +733,6 @@ describe('L4: Testy Target Builder', () => {
             // Should return a placeholder
             expect(testyTarget).toBeDefined();
             expect(testyTarget.validation.code).toBe('true');
-            expect(typeof testyTarget.validation.nodes[0].eval).toBe('function');
         });
 
         it('should throw errors when suppressErrors is false', () => {

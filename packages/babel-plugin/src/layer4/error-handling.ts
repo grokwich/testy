@@ -109,7 +109,7 @@ export function createPlaceholderExpression(): TestyTarget {
             code: 'true',
             loc: [0, 0],
             nodes: {
-                0: createExprNode('true', null, () => true)
+                0: createExprNode('true', null)
             }
         },
         with: []

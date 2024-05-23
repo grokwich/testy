@@ -9,13 +9,11 @@ import { ExprNode } from '@cmdr-dev/testy-core';
  *
  * @param code The code string
  * @param parent The parent node ID or null for root
- * @param evalFn The evaluation function
  * @returns A complete ExprNode with nodeType and meta properties
  */
 export function createExprNode(
     code: string,
-    parent: number | null,
-    evalFn: (ctx: any, res: Record<number, any>) => any
+    parent: number | null
 ): ExprNode {
     // Determine node type and metadata based on the code
     let nodeType = 'Expression';
@@ -70,7 +68,6 @@ export function createExprNode(
     return {
         code,
         parent,
-        eval: evalFn,
         nodeType,
         meta
     };

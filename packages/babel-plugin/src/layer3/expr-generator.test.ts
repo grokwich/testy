@@ -4,7 +4,7 @@ import * as t from '@babel/types';
 import { generate } from '@babel/generator';
 
 
-describe('ExprNodeGeneratorV2', () => {
+describe('ExprNodeGenerator', () => {
   const generator = new ExprNodeGenerator();
 
   // Helper function to convert Babel AST to readable code

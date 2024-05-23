@@ -22,7 +22,7 @@ import {
 } from '@cmdr-dev/testy-core';
 
 // Module logger
-const logger = getLogger('babel-plugin:expr-generator-v2');
+const logger = getLogger('babel-plugin:expr-generator');
 
 // Re-export core types and error types for external use
 export { TestyError, UserError, InternalError, ExprNode, ExprNodes };
@@ -79,10 +79,6 @@ export class ExprNodeGenerator {
             this.rootId = this.processNode(ast, null, options.isContextArrow || false);
             logger.debug(`Nodes created, root ID: ${this.rootId}`);
 
-            // // Build evaluators bottom-up
-            // this.buildEvaluators();
-            // logger.debug(`Evaluator expressions built`);
-
             return {
                 nodes: this.nodes,
                 rootId: this.rootId
@@ -125,15 +121,14 @@ export class ExprNodeGenerator {
         // Generate a unique ID for this node
         const nodeId = this.nextId++;
 
-        // Create the expression node
-        const exprNode: ExprNode = {
-            code: this.nodeToString(node),
-            parent: parentId,
-            nodeType: node.type,
-            meta: this.extractNodeMetadata(node),
-            babelExpr: node as t.Expression,
-            eval: () => null // Placeholder, will be replaced
-        };
+    // Create the expression node
+    const exprNode: ExprNode = {
+        code: this.nodeToString(node),
+        parent: parentId,
+        nodeType: node.type,
+        meta: this.extractNodeMetadata(node),
+        babelExpr: node as t.Expression
+    };
 
         // Store absolute location from Babel AST
         if (node.loc) {
@@ -218,43 +213,6 @@ export class ExprNodeGenerator {
         }
     }
 
-    /**
-     * Build evaluator expressions for all nodes in bottom-up order.
-     */
-    private buildEvaluators(): void {
-        // Process nodes in reverse ID order (bottom-up)
-        const nodeIds = Object.keys(this.nodes)
-            .map(Number)
-            .sort((a, b) => b - a);
-
-        for (const nodeId of nodeIds) {
-            const node = this.nodes[nodeId];
-
-            // Find child nodes
-            const childIds = Object.entries(this.nodes)
-                .filter(([_, n]) => n.parent === nodeId)
-                .map(([id]) => Number(id));
-
-            // Set the eval function
-            node.eval = this.createEvalFunction(node, childIds);
-        }
-    }
-
-    /**
-     * Create an eval function for a node.
-     *
-     * @param node Node to create eval function for
-     * @param childIds Child node IDs
-     * @returns Eval function
-     */
-    private createEvalFunction(node: ExprNode, childIds: number[]): (ctx: any, res: Record<number, any>) => any {
-        // This is a placeholder - in a real implementation, we would
-        // compile a function based on the node type and structure
-        return (ctx, res) => {
-            // Just a placeholder that returns null
-            return null;
-        };
-    }
 
     /**
      * Convert a Babel-AST node to its string representation.

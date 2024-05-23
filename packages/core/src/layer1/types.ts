@@ -108,14 +108,6 @@ export interface ExprNode {
     loc?: [number, number];
 
     /**
-     * Evaluator function.
-     * @param ctx Context object with variable values
-     * @param res Results object with previously evaluated nodes
-     * @returns Evaluated value
-     */
-    eval: (ctx: any, res: Record<number, any>) => any;
-
-    /**
      * Absolute source location from Babel AST.
      */
     absLoc?: {
