@@ -42,6 +42,13 @@ interface PluginOptions {
      * - 'auto': Detect based on context (default)
      */
     moduleFormat?: 'esm' | 'cjs' | 'auto';
+
+    /**
+     * Whether to include import statements for runtime functions.
+     * When false, assumes runtime functions are available in the execution context.
+     * Useful for testing environments like vm.Script where dependencies are injected manually.
+     */
+    includeImports?: boolean;
 }
 
 /**
@@ -50,7 +57,8 @@ interface PluginOptions {
 const DEFAULT_OPTIONS: PluginOptions = {
     enabled: true,
     importPath: '@cmdr-dev/testy-runtime',
-    moduleFormat: 'auto'
+    moduleFormat: 'auto',
+    includeImports: true
 };
 
 /**
@@ -193,6 +201,15 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                     // Initialize configuration for Testy binding detection
                     initConfig();
 
+                    // Always create the identifier for __testy_validate
+                    testyEvaluatorIdentifier = t.identifier('__testy_validate');
+
+                    // Only add imports if includeImports is true (default)
+                    if (options.includeImports === false) {
+                        logger.debug('Skipping import generation (includeImports: false)');
+                        return;
+                    }
+
                     // Create import for __testy_validate if it doesn't exist
                     const importPath = options.importPath || DEFAULT_OPTIONS.importPath;
 
@@ -268,9 +285,6 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                     path.unshiftContainer('body', importNode);
 
                     logger.debug(`Added ${moduleFormat} import for __testy_validate from ${importPath}`);
-
-                    // Save the imported identifier for later use
-                    testyEvaluatorIdentifier = t.identifier('__testy_validate');
                 }
             },
 
