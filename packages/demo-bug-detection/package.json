@@ -1,0 +1,42 @@
+{
+    "name": "@cmdr-dev/demo-bug-detection",
+    "version": "0.1.0",
+    "description": "Demo project showcasing Testy as a Power Assert library for defensive programming and Design By Contract",
+    "type": "module",
+    "main": "./src/index.js",
+    "scripts": {
+        "build": "echo 'Build scripts coming in Phase 2'",
+        "build:babel": "echo 'Babel transformation demo coming soon'",
+        "build:cli": "echo 'CLI transformation demo coming soon'",
+        "demo": "echo 'Demo scenarios coming in Phase 5'",
+        "test": "echo 'Test framework integration coming in Phase 4'",
+        "dev": "echo 'Development environment setup coming in Phase 2'"
+    },
+    "dependencies": {
+        "@cmdr-dev/testy": "workspace:^",
+        "@cmdr-dev/testy-runtime": "workspace:^"
+    },
+    "devDependencies": {
+        "@cmdr-dev/testy-babel-plugin": "workspace:^",
+        "@cmdr-dev/testy-cli": "workspace:^"
+    },
+    "keywords": [
+        "testy",
+        "power-assert",
+        "defensive-programming",
+        "design-by-contract",
+        "bug-detection",
+        "assertions",
+        "demo"
+    ],
+    "author": "CMDR Team",
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/cmdr-dev/testy.git",
+        "directory": "packages/demo-bug-detection"
+    },
+    "engines": {
+        "node": ">=18.0.0"
+    }
+}
