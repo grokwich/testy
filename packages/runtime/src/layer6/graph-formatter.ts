@@ -2,8 +2,8 @@
  * Graph-style formatter for Testy validation errors
  */
 
-import chalk from 'chalk';
 import type { Formatter, ValidationError } from '@cmdr-dev/testy-core';
+import { colors } from '@cmdr-dev/testy-shared';
 import { extractTestyCallLocation } from './stack-trace-utils.js';
 
 interface ExpressionNode {
@@ -45,8 +45,8 @@ export const GraphFormatter: Formatter = {
             // Add failure indicator directly to the function call
             const rootValue = error.results[1];
             const isRootFailure = isFalsy(rootValue);
-            const failureIndicator = isRootFailure ? '  ' + chalk.red('❌') : '';
-            lines.push(chalk.blue(functionName) + `(${expression})` + failureIndicator);
+            const failureIndicator = isRootFailure ? '  ' + colors.red('❌') : '';
+            lines.push(colors.blue(functionName) + `(${expression})` + failureIndicator);
 
             // Build and render tree using real node structures
             if (Object.keys(error.results).length > 0) {
@@ -61,11 +61,11 @@ export const GraphFormatter: Formatter = {
                     }
                 } else {
                     // Fallback for simple expressions with no sub-expressions
-                    lines.push('    ' + chalk.gray('└─ ') + `result = ${chalk.yellow(String(rootValue))}`);
+                    lines.push('    ' + colors.gray('└─ ') + `result = ${colors.yellow(String(rootValue))}`);
                 }
             } else {
                 // Simple fallback when no results available
-                lines.push('    ' + chalk.gray('└─ ') + 'result = ' + chalk.red('false'));
+                lines.push('    ' + colors.gray('└─ ') + 'result = ' + colors.red('false'));
             }
         }
 
@@ -75,7 +75,7 @@ export const GraphFormatter: Formatter = {
             for (const [key, value] of Object.entries(error.context)) {
                 lines.push('');
                 lines.push(`with("${key}", ${formatContextExpression(value)}):`);
-                lines.push(chalk.gray(' └─ ') + formatContextValue(key, value, dumpSection));
+                lines.push(colors.gray(' └─ ') + formatContextValue(key, value, dumpSection));
             }
         }
 
@@ -103,7 +103,7 @@ function formatMessageWithVariables(message: string, context: Record<string, any
     const [, prefix, messageBody] = failedMatch;
 
     // Format the prefix in red
-    const formattedPrefix = chalk.red(prefix);
+    const formattedPrefix = colors.red(prefix);
 
     // Process #{variable} placeholders in the message body
     const formattedBody = messageBody.replace(/#\{([^}]+)\}/g, (match, varName) => {
@@ -112,10 +112,10 @@ function formatMessageWithVariables(message: string, context: Record<string, any
             // Resolve with actual value and highlight in yellow
             const value = context[varName];
             const formattedValue = typeof value === 'string' ? value : String(value);
-            return chalk.yellow(formattedValue);
+            return colors.yellow(formattedValue);
         } else {
             // Highlight unresolved variables in yellow
-            return chalk.yellow(match);
+            return colors.yellow(match);
         }
     });
 
@@ -213,10 +213,10 @@ function renderExpressionTree(node: ExpressionNode, dumpSection: string[], depth
     }
 
     // Build the line
-    const connector = chalk.gray('└─ ');
+    const connector = colors.gray('└─ ');
     const expression = `${node.expression} = `;
-    const value = chalk.yellow(valueInfo.formatted);
-    const status = node.isFailure ? ' ' + chalk.red('❌') : '';
+    const value = colors.yellow(valueInfo.formatted);
+    const status = node.isFailure ? ' ' + colors.red('❌') : '';
 
     lines.push(indent + connector + expression + value + status);
 
@@ -335,7 +335,7 @@ function formatContextValue(key: string, value: any, dumpSection: string[]): str
     if (valueInfo.shouldDump) {
         dumpSection.push(formatDumpValue(key, value));
     }
-    return `${key} = ${chalk.yellow(valueInfo.formatted)}`;
+    return `${key} = ${colors.yellow(valueInfo.formatted)}`;
 }
 
 /**

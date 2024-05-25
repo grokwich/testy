@@ -15,5 +15,8 @@
         "test": "vitest",
         "test:coverage": "vitest run --coverage",
         "clean": "rm -rf dist coverage reports && rm -f tsconfig.tsbuildinfo"
+    },
+    "dependencies": {
+        "chalk": "^5.3.0"
     }
 }

@@ -16,8 +16,8 @@ import {
     UnexpectedError,
     UserError,
     ValidationError
-} from "../../../core/src/index.js";
-import { getLogger } from '../../../shared/src/index.js';
+} from "@cmdr-dev/testy-core";
+import { getLogger } from '@cmdr-dev/testy-shared';
 
 // Module logger
 const logger = getLogger('runtime:testy');
@@ -76,6 +76,11 @@ export function __testy_validate(testyScript: TestyScript | undefined, context: 
             throw err;
         }
 
+        // Internal errors (including NodeEvaluationError and ContextEvaluationError) should propagate
+        if (err instanceof InternalError) {
+            throw err;
+        }
+
         // User errors are reported but don't throw
         if (err instanceof UserError) {
             reportUserError(err);
@@ -83,26 +88,20 @@ export function __testy_validate(testyScript: TestyScript | undefined, context: 
         }
 
         // Handle unexpected errors
-        let unexpectedError: InternalError;
+        const wrappedError = err instanceof Error ? err : new Error(String(err));
+        const unexpectedError = new UnexpectedError(
+            `An unexpected error occurred during validation: ${wrappedError.message}`,
+            {
+                cause: err,
+                details: {
+                    source: testyScript?.testy?.code || 'unknown',
+                    context
+                }
+            });
 
-        if (err instanceof InternalError) {
-            unexpectedError = err;
-        } else {
-            // Wrap unknown errors
-            const wrappedError = err instanceof Error ? err : new Error(String(err));
-            unexpectedError = new UnexpectedError(
-                `An unexpected error occurred during validation: ${wrappedError.message}`,
-                {
-                    cause: err,
-                    details: {
-                        source: testyScript?.testy?.code || 'unknown',
-                        context
-                    }
-                });
-        }
-        // Report the unexpected error but don't throw
+        // Report the unexpected error and re-throw it
         reportUnexpectedError(unexpectedError);
-        return true;
+        throw unexpectedError;
     }
 }
 
@@ -218,22 +217,18 @@ function evaluateScriptNodes(
         } catch (err: unknown) {
             logger.error(`Error evaluating node ${id}:`, err as Record<string, any>);
 
-            // Only propagate errors from the root node
-            if (id === rootId) {
-                // Wrap non-TestyError exceptions
-                if (!(err instanceof TestyError)) {
-                    const error = err instanceof Error ? err : new Error(String(err));
-                    throw new NodeEvaluationError(`Failed to evaluate node ${id}`, {
-                        cause: error,
-                        details: {
-                            nodeId: id,
-                            originalError: error
-                        }
-                    });
-                }
-                throw err;
+            // Wrap non-TestyError exceptions and propagate all evaluation errors
+            if (!(err instanceof TestyError)) {
+                const error = err instanceof Error ? err : new Error(String(err));
+                throw new NodeEvaluationError(`Failed to evaluate node ${id}`, {
+                    cause: error,
+                    details: {
+                        nodeId: id,
+                        originalError: error
+                    }
+                });
             }
-            // Otherwise continue evaluating other nodes
+            throw err;
         }
     }
 
@@ -312,22 +307,18 @@ function evaluateScriptNodesWithResults(
         } catch (err: unknown) {
             logger.error(`Error evaluating node ${id}:`, err as Record<string, any>);
 
-            // Only propagate errors from the root node
-            if (id === rootId) {
-                // Wrap non-TestyError exceptions
-                if (!(err instanceof TestyError)) {
-                    const error = err instanceof Error ? err : new Error(String(err));
-                    throw new NodeEvaluationError(`Failed to evaluate node ${id}`, {
-                        cause: error,
-                        details: {
-                            nodeId: id,
-                            originalError: error
-                        }
-                    });
-                }
-                throw err;
+            // Wrap non-TestyError exceptions and propagate all evaluation errors
+            if (!(err instanceof TestyError)) {
+                const error = err instanceof Error ? err : new Error(String(err));
+                throw new NodeEvaluationError(`Failed to evaluate node ${id}`, {
+                    cause: error,
+                    details: {
+                        nodeId: id,
+                        originalError: error
+                    }
+                });
             }
-            // Otherwise continue evaluating other nodes
+            throw err;
         }
     }
 
@@ -337,20 +328,28 @@ function evaluateScriptNodesWithResults(
 
 /**
  * Format error message from TestyScript and context.
- * This function preserves #{context_variables} for the GraphFormatter to highlight.
+ * This resolves #{context_variables} to their actual values.
  *
  * @param testyScript The TestyScript
  * @param context Context object
- * @returns Raw template message with #{variables} preserved
+ * @returns Formatted message with resolved variables
  */
 function formatErrorMessage(testyScript: TestyScript, context: Record<string, any>): string {
     if (!testyScript.msg) {
         return "Validation failed";
     }
 
-    // Return the raw template without processing #{variables}
-    // The GraphFormatter will handle highlighting and variable resolution
-    return testyScript.msg.template;
+    // Process #{variable} placeholders and resolve to actual values
+    return testyScript.msg.template.replace(/#\{([^}]+)\}/g, (match, varName) => {
+        // Check if variable exists in context
+        if (context.hasOwnProperty(varName)) {
+            const value = context[varName];
+            return typeof value === 'string' ? value : String(value);
+        } else {
+            // Return the placeholder as-is if variable not found
+            return match;
+        }
+    });
 }
 
 /**

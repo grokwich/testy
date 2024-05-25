@@ -5,9 +5,11 @@
  * validating tree visualization and context reporting.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
 import { ValidationError } from '@cmdr-dev/testy-core';
 import type { TestyScript } from '@cmdr-dev/testy-core';
+import { setColorEnabled } from '@cmdr-dev/testy-shared';
+import { stripAnsi, hasAnsiColors, extractAnsiCodes } from '@cmdr-dev/testy-test-utils';
 import { GraphFormatter } from '../layer6/graph-formatter.js';
 
 describe('GraphFormatter', () => {
@@ -27,7 +29,11 @@ describe('GraphFormatter', () => {
         }
     });
 
-    describe('Basic error formatting', () => {
+    describe('Basic error formatting (no colors)', () => {
+        beforeAll(() => {
+            setColorEnabled(false);
+        });
+
         it('should format simple validation error with message', () => {
             const target = createMockTarget('x > 5');
             const error = new ValidationError(
@@ -45,7 +51,6 @@ describe('GraphFormatter', () => {
         });
 
         it('should handle error without validation target', () => {
-            // Create an error with minimal target to test graceful handling
             const target = createMockTarget('');
             const error = new ValidationError(
                 'Generic error',
@@ -75,7 +80,11 @@ describe('GraphFormatter', () => {
         });
     });
 
-    describe('Expression tree formatting', () => {
+    describe('Expression tree formatting (no colors)', () => {
+        beforeAll(() => {
+            setColorEnabled(false);
+        });
+
         it('should format single node result', () => {
             const target = createMockTarget('x > 5');
             const results = { 1: false };
@@ -157,7 +166,11 @@ describe('GraphFormatter', () => {
         });
     });
 
-    describe('Context values formatting', () => {
+    describe('Context values formatting (no colors)', () => {
+        beforeAll(() => {
+            setColorEnabled(false);
+        });
+
         it('should format simple context variables', () => {
             const target = createMockTarget('age >= minAge');
             const context = {
@@ -197,7 +210,7 @@ describe('GraphFormatter', () => {
             const result = GraphFormatter.format(error);
 
             expect(result).toContain('with("user", expression):');
-            expect(result).toContain('with("scores", expression):');
+            expect(result).toContain('with("scores", Array()):');
             expect(result).toContain('with("config", expression):');
             expect(result).toContain('with("message", expression):');
         });
@@ -245,8 +258,12 @@ describe('GraphFormatter', () => {
         });
     });
 
-    describe('Template variable highlighting', () => {
-        it('should highlight #{} variables in yellow', () => {
+    describe('Template variable highlighting (no colors)', () => {
+        beforeAll(() => {
+            setColorEnabled(false);
+        });
+
+        it('should format resolved variables correctly', () => {
             const target: TestyScript = {
                 testy: {
                     code: "age >= minAge",
@@ -264,7 +281,7 @@ describe('GraphFormatter', () => {
 
             const context = { age: 16, minAge: 18, role: "user" };
             const error = new ValidationError(
-                'User must be #{role} and at least #{minAge} years old (currently #{age})',
+                'User must be user and at least 18 years old (currently 16)',
                 target,
                 context,
                 { 1: false }
@@ -272,14 +289,192 @@ describe('GraphFormatter', () => {
 
             const result = GraphFormatter.format(error);
 
-            // The actual highlighting is done with chalk, but we can test the structure
-            expect(result).toContain('#{role}');
-            expect(result).toContain('#{minAge}');
-            expect(result).toContain('#{age}');
+            // Verify the resolved variables are shown in the error message
+            expect(result).toContain('FAILED: User must be user and at least 18 years old (currently 16)');
+            expect(result).toContain('testy(age >= minAge)');
+            expect(result).toContain('❌');
         });
     });
 
-    describe('Edge cases', () => {
+    describe('Color functionality tests', () => {
+        beforeAll(() => {
+            setColorEnabled(true);
+        });
+
+        it('should apply colors when colors are enabled', () => {
+            const target = createMockTarget('x > 5');
+            const error = new ValidationError(
+                'Test validation failed',
+                target,
+                {},
+                { 1: false }
+            );
+
+            const result = GraphFormatter.format(error);
+
+            expect(hasAnsiColors(result)).toBe(true);
+
+            // Strip colors for content verification
+            const plainResult = stripAnsi(result);
+            expect(plainResult).toContain('FAILED: Test validation failed');
+            expect(plainResult).toContain('testy(x > 5)');
+        });
+
+        it('should not apply colors when colors are disabled', () => {
+            setColorEnabled(false);
+
+            const target = createMockTarget('x > 5');
+            const error = new ValidationError(
+                'Test validation failed',
+                target,
+                {},
+                { 1: false }
+            );
+
+            const result = GraphFormatter.format(error);
+
+            expect(hasAnsiColors(result)).toBe(false);
+            expect(result).toContain('FAILED: Test validation failed');
+        });
+
+        it('should highlight message text with correct specific colors', () => {
+            setColorEnabled(true);
+
+            // Create a comprehensive test case with various message elements
+            const target: TestyScript = {
+                testy: {
+                    code: "user.age >= minAge",
+                    loc: [1, 1],
+                    nodes: {
+                        1: [null, null, () => false],
+                        2: [1, [0, 8], () => 16],
+                        3: [1, [12, 6], () => 18],
+                        4: [2, [0, 4], () => ({ age: 16 })]
+                    }
+                },
+                with: [
+                    {
+                        name: "age",
+                        code: "user.age",
+                        loc: [2, 1],
+                        nodes: {
+                            5: [null, null, () => 16]
+                        }
+                    },
+                    {
+                        name: "minAge",
+                        code: "18",
+                        loc: [3, 1],
+                        nodes: {
+                            6: [null, null, () => 18]
+                        }
+                    }
+                ],
+                msg: {
+                    template: "User must be #{role} and at least #{minAge} years old (currently #{age})",
+                    loc: [4, 1]
+                }
+            };
+
+            const context = { user: { age: 16 }, role: "admin", age: 16, minAge: 18 };
+
+            // Pass the template message instead of resolved message so GraphFormatter can highlight variables
+            const error = new ValidationError(
+                'User must be #{role} and at least #{minAge} years old (currently #{age})',
+                target,
+                context,
+                { 1: false, 2: 16, 3: 18, 4: { age: 16 }, 5: 16, 6: 18 }
+            );
+
+            const result = GraphFormatter.format(error);
+
+            // Verify colors are present
+            expect(hasAnsiColors(result)).toBe(true);
+
+            // Extract ANSI codes to verify specific colors are used
+            const ansiCodes = extractAnsiCodes(result);
+            expect(ansiCodes.length).toBeGreaterThan(0);
+
+            // Test specific color patterns by checking the output contains expected ANSI sequences
+            // Red color for "FAILED:" prefix (should be \u001b[31m)
+            expect(result).toMatch(/\u001b\[31mFAILED:/);
+
+            // Blue color for function name "testy" (should be \u001b[34m)
+            expect(result).toMatch(/\u001b\[34mtesty/);
+
+            // Yellow color for values (should be \u001b[33m)
+            expect(result).toMatch(/\u001b\[33m.*16/);
+            expect(result).toMatch(/\u001b\[33m.*18/);
+            expect(result).toMatch(/\u001b\[33m.*admin/);
+
+            // Gray color for tree connectors (should be \u001b[90m)
+            expect(result).toMatch(/\u001b\[90m.*└─/);
+
+            // Red color for failure indicators (should be \u001b[31m)
+            expect(result).toMatch(/\u001b\[31m.*❌/);
+
+            // Verify content is still correct when colors are stripped
+            const plainResult = stripAnsi(result);
+            expect(plainResult).toContain('FAILED: User must be admin and at least 18 years old (currently 16)');
+            expect(plainResult).toContain('testy(user.age >= minAge)');
+            expect(plainResult).toContain('└─ user.age = 16');
+            expect(plainResult).toContain('└─ minAge = 18');
+            expect(plainResult).toContain('with("age", expression):');
+            expect(plainResult).toContain('with("minAge", expression):');
+            expect(plainResult).toContain('❌');
+
+            // Verify template variable highlighting
+            // Variables should be highlighted in yellow within the error message
+            expect(result).toMatch(/\u001b\[33madmin\u001b\[39m/); // admin highlighted in yellow
+            expect(result).toMatch(/\u001b\[33m18\u001b\[39m/); // 18 highlighted in yellow
+            expect(result).toMatch(/\u001b\[33m16\u001b\[39m/); // 16 highlighted in yellow
+        });
+
+        it('should maintain color consistency across different message types', () => {
+            setColorEnabled(true);
+
+            // Test that different error scenarios use consistent coloring
+            const scenarios = [
+                {
+                    name: 'simple expression',
+                    target: createMockTarget('x > 10'),
+                    context: { x: 5 },
+                    results: { 1: false }
+                },
+                {
+                    name: 'complex expression with context',
+                    target: createMockTarget('user.permissions.includes("admin")'),
+                    context: { user: { permissions: ["read", "write"] } },
+                    results: { 1: false }
+                }
+            ];
+
+            scenarios.forEach(scenario => {
+                const error = new ValidationError(
+                    `${scenario.name} validation failed`,
+                    scenario.target,
+                    scenario.context,
+                    scenario.results
+                );
+
+                const result = GraphFormatter.format(error);
+
+                // Each scenario should have consistent color patterns
+                expect(result).toMatch(/\u001b\[31mFAILED:/); // Red FAILED prefix
+                expect(result).toMatch(/\u001b\[34mtesty/); // Blue function name
+                expect(hasAnsiColors(result)).toBe(true);
+
+                // Should contain color reset codes to prevent bleeding
+                expect(result).toMatch(/\u001b\[39m/); // Reset foreground color
+            });
+        });
+    });
+
+    describe('Edge cases (no colors)', () => {
+        beforeAll(() => {
+            setColorEnabled(false);
+        });
+
         it('should handle ValidationError with minimal data', () => {
             const target = createMockTarget('minimal');
             const error = new ValidationError(

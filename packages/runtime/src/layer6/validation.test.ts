@@ -170,6 +170,7 @@ describe('Runtime Validation', () => {
                 expect(validationError).toBeInstanceOf(ValidationError);
                 expect(validationError.message).toBe("User must be at least 18 years old, but was 16");
                 expect(validationError.context).toEqual({
+                    user: { age: 16 },
                     age: 16,
                     minAge: 18
                 });
