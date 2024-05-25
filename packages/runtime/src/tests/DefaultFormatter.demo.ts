@@ -57,7 +57,7 @@ const error1 = captureValidationError(script1, {
 });
 console.log(GraphFormatter.format(error1));
 
-// Example 2: Complex boolean logic with context and message template
+// Example 2: Complex boolean logic with context and template message
 console.log('\n📝 Example 2: Complex boolean with context and template message');
 console.log('-'.repeat(50));
 
@@ -85,11 +85,29 @@ const script2: TestyScript = {
             nodes: {
                 10: [null, null, (ctx, res) => 21]
             }
+        },
+        {
+            name: "userName",
+            code: "user.name",
+            loc: [3, 1],
+            nodes: {
+                11: [null, null, (ctx, res) => res[12].name],
+                12: [11, [0, 4], (ctx, res) => ctx.user]
+            }
+        },
+        {
+            name: "userAge",
+            code: "user.age",
+            loc: [4, 1],
+            nodes: {
+                13: [null, null, (ctx, res) => res[14].age],
+                14: [13, [0, 4], (ctx, res) => ctx.user]
+            }
         }
     ],
     msg: {
-        template: "User #{user.name} (age #{user.age}) must be at least #{minAge}",
-        loc: [3, 1]
+        template: "User #{userName} (age #{userAge}) must be at least #{minAge}",
+        loc: [5, 1]
     }
 };
 
@@ -230,7 +248,7 @@ const error5 = captureValidationError(script5, {
 });
 console.log(GraphFormatter.format(error5));
 
-// Example 6: Array validation
+// Example 6: Array validation with proper identifier constraint compliance
 console.log('\n📝 Example 6: Array length validation');
 console.log('-'.repeat(50));
 
@@ -245,10 +263,20 @@ const script6: TestyScript = {
             4: [2, [0, 5], (ctx, res) => ctx.items]
         }
     },
-    with: [],
+    with: [
+        {
+            name: "itemCount",
+            code: "items.length",
+            loc: [2, 1],
+            nodes: {
+                5: [null, null, (ctx, res) => res[6].length],
+                6: [5, [0, 5], (ctx, res) => ctx.items]
+            }
+        }
+    ],
     msg: {
-        template: "Too many items: #{items.length}/#{maxItems}",
-        loc: [2, 1]
+        template: "Too many items: #{itemCount}/#{maxItems}",
+        loc: [3, 1]
     }
 };
 

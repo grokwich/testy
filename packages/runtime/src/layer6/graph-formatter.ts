@@ -108,10 +108,10 @@ function formatMessageWithVariables(message: string, context: Record<string, any
     const formattedBody = messageBody.replace(/#\{([^}]+)\}/g, (match, varName) => {
         // Check if variable exists in context
         if (context.hasOwnProperty(varName)) {
-            // Resolve with actual value
+            // Resolve with actual value and highlight in yellow
             const value = context[varName];
             const formattedValue = typeof value === 'string' ? value : String(value);
-            return formattedValue;
+            return chalk.yellow(formattedValue);
         } else {
             // Highlight unresolved variables in yellow
             return chalk.yellow(match);

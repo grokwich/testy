@@ -111,14 +111,37 @@ export function findRootNode(nodes: ExprNodes): ExprNode | undefined {
 }
 
 /**
- * Extract variable names from a template string.
+ * Extract variable names from a template string and validate they are valid identifiers.
  *
  * @param template Template string
  * @returns Array of variable names
+ * @throws DslSyntaxError if any variable is not a valid identifier
  */
 export function extractTemplateVariables(template: string): string[] {
     const matches = template.match(/#{([^}]+)}/g) || [];
-    return matches.map(match => match.substring(2, match.length - 1));
+    const variables = matches.map(match => match.substring(2, match.length - 1));
+
+    // Validate each variable is a valid JavaScript identifier
+    const identifierRegex = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/;
+
+    for (const variable of variables) {
+        if (!identifierRegex.test(variable)) {
+            throw new DslSyntaxError(
+                `Template variable '${variable}' must be a valid identifier. Use .with("${variable.replace(/\./g, '_')}", ${variable}) to alias complex expressions.`,
+                {
+                    details: {
+                        variable,
+                        template,
+                        suggestion: variable.includes('.')
+                            ? `Use .with("${variable.replace(/\./g, '_')}", ${variable})`
+                            : 'Use only letters, numbers, underscore, and dollar sign'
+                    }
+                }
+            );
+        }
+    }
+
+    return variables;
 }
 
 /**
