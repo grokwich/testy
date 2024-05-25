@@ -5,10 +5,10 @@
  * validating tree visualization and context reporting.
  */
 
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
 import { ValidationError } from '@cmdr-dev/testy-core';
 import type { TestyScript } from '@cmdr-dev/testy-core';
-import { setColorEnabled } from '@cmdr-dev/testy-shared';
+import { overrideTestyConfig, resetConfig } from '@cmdr-dev/testy-shared';
 import { stripAnsi, hasAnsiColors, extractAnsiCodes } from '@cmdr-dev/testy-test-utils';
 import { GraphFormatter } from '../layer6/graph-formatter.js';
 
@@ -31,7 +31,7 @@ describe('GraphFormatter', () => {
 
     describe('Basic error formatting (no colors)', () => {
         beforeAll(() => {
-            setColorEnabled(false);
+            overrideTestyConfig({ format: { colors: false } });
         });
 
         it('should format simple validation error with message', () => {
@@ -82,7 +82,7 @@ describe('GraphFormatter', () => {
 
     describe('Expression tree formatting (no colors)', () => {
         beforeAll(() => {
-            setColorEnabled(false);
+            overrideTestyConfig({ format: { colors: false } });
         });
 
         it('should format single node result', () => {
@@ -168,7 +168,7 @@ describe('GraphFormatter', () => {
 
     describe('Context values formatting (no colors)', () => {
         beforeAll(() => {
-            setColorEnabled(false);
+            overrideTestyConfig({ format: { colors: false } });
         });
 
         it('should format simple context variables', () => {
@@ -260,7 +260,7 @@ describe('GraphFormatter', () => {
 
     describe('Template variable highlighting (no colors)', () => {
         beforeAll(() => {
-            setColorEnabled(false);
+            overrideTestyConfig({ format: { colors: false } });
         });
 
         it('should format resolved variables correctly', () => {
@@ -297,11 +297,14 @@ describe('GraphFormatter', () => {
     });
 
     describe('Color functionality tests', () => {
-        beforeAll(() => {
-            setColorEnabled(true);
+        beforeEach(() => {
+            // Reset config state between tests for proper isolation
+            resetConfig();
         });
 
         it('should apply colors when colors are enabled', () => {
+            overrideTestyConfig({ format: { colors: true } });
+
             const target = createMockTarget('x > 5');
             const error = new ValidationError(
                 'Test validation failed',
@@ -321,7 +324,7 @@ describe('GraphFormatter', () => {
         });
 
         it('should not apply colors when colors are disabled', () => {
-            setColorEnabled(false);
+            overrideTestyConfig({ format: { colors: false } });
 
             const target = createMockTarget('x > 5');
             const error = new ValidationError(
@@ -338,7 +341,7 @@ describe('GraphFormatter', () => {
         });
 
         it('should highlight message text with correct specific colors', () => {
-            setColorEnabled(true);
+            overrideTestyConfig({ format: { colors: true } });
 
             // Create a comprehensive test case with various message elements
             const target: TestyScript = {
@@ -431,7 +434,7 @@ describe('GraphFormatter', () => {
         });
 
         it('should maintain color consistency across different message types', () => {
-            setColorEnabled(true);
+            overrideTestyConfig({ format: { colors: true } });
 
             // Test that different error scenarios use consistent coloring
             const scenarios = [
@@ -471,8 +474,10 @@ describe('GraphFormatter', () => {
     });
 
     describe('Edge cases (no colors)', () => {
-        beforeAll(() => {
-            setColorEnabled(false);
+        beforeEach(() => {
+            // Reset config state and disable colors for proper isolation
+            resetConfig();
+            overrideTestyConfig({ format: { colors: false } });
         });
 
         it('should handle ValidationError with minimal data', () => {
@@ -485,8 +490,9 @@ describe('GraphFormatter', () => {
             );
 
             const result = GraphFormatter.format(error);
+            const plainResult = stripAnsi(result);
 
-            expect(result).toContain('FAILED: Minimal error');
+            expect(plainResult).toContain('FAILED: Minimal error');
         });
 
         it('should handle missing source locations gracefully', () => {
@@ -515,9 +521,10 @@ describe('GraphFormatter', () => {
             );
 
             const result = GraphFormatter.format(error);
+            const plainResult = stripAnsi(result);
 
-            expect(result).toContain('FAILED: Location test');
-            expect(result).toContain('node_2'); // Fallback for missing location
+            expect(plainResult).toContain('FAILED: Location test');
+            expect(plainResult).toContain('node_2'); // Fallback for missing location
         });
 
         it('should maintain consistent structure', () => {
@@ -533,7 +540,8 @@ describe('GraphFormatter', () => {
             );
 
             const result = GraphFormatter.format(error);
-            const lines = result.split('\n');
+            const plainResult = stripAnsi(result);
+            const lines = plainResult.split('\n');
 
             // Check for FAILED prefix
             expect(lines[0]).toMatch(/^FAILED:/);

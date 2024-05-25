@@ -6,7 +6,7 @@
  */
 
 import { TestyDSL, TestyConfig } from './types.js';
-import { getLogger } from '@cmdr-dev/testy-shared';
+import { getLogger, registerInstance, getInstanceConfig } from '@cmdr-dev/testy-shared';
 
 // Module logger
 const logger = getLogger('core:testy-dsl');
@@ -50,7 +50,7 @@ export function testy(predicateExpr: any): TestyDSL {
             '   verify(condition)\n\n' +
             '3. Directly imported from your module: import { verify } from "./my-testies"\n' +
             '   verify(condition)\n\n' +
-            'You can configure custom patterns in .testyrc.json.\n\n' +
+            'You can configure custom patterns in .testy.json.\n\n' +
             'For detailed binding resolution logging, set debug.logBindingResolution: true in your config.'
         );
     } else {
@@ -70,14 +70,6 @@ export interface TestyFunction {
 }
 
 /**
- * Default configuration for testy instances.
- */
-const DEFAULT_CONFIG: TestyConfig = {
-    name: "default",
-    enabled: true
-};
-
-/**
  * Map of registered testy instances.
  */
 const verifyInstances: Record<string, TestyFunction> = {};
@@ -89,10 +81,14 @@ const verifyInstances: Record<string, TestyFunction> = {};
  * @returns Testy function instance with the given config.
  */
 export function createTesty(config: TestyConfig): TestyFunction {
+    // Apply defaults by providing fallbacks for undefined properties
     const testyConfig: TestyConfig = {
-        ...DEFAULT_CONFIG,
-        ...config
+        name: config.name || "default",
+        enabled: config.enabled !== undefined ? config.enabled : true
     };
+
+    // Register this instance in the unified config system
+    registerInstance(testyConfig.name);
 
     /**
      * Validation function that initiates a testy DSL.
@@ -177,8 +173,12 @@ class TestyDSLImpl implements TestyDSL {
      * @throws Error if validation fails
      */
     [Symbol.toPrimitive](): boolean {
+        // Get enabled status from unified config system
+        const instanceConfig = getInstanceConfig(this.config.name);
+        const enabled = this.config.enabled !== undefined ? this.config.enabled : instanceConfig.enabled;
+
         // Check if the validation is enabled
-        if (!this.config.enabled) {
+        if (!enabled) {
             return true;
         }
 

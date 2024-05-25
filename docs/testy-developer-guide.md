@@ -12,6 +12,7 @@ A comprehensive guide to using Testy for defensive programming and fail-fast bug
 - [Usage Patterns](#usage-patterns)
 - [Integration & Setup](#integration--setup)
 - [Examples & Recipes](#examples--recipes)
+- [Configuration](#configuration)
 
 ## What is Testy?
 
@@ -344,13 +345,16 @@ The Babel plugin transforms assertions at build time for optimal performance:
 // babel.config.js
 module.exports = {
     plugins: [
-        ['@cmdr-dev/testy-babel-plugin', {
-            // Remove testy() calls in production
-            enabled: process.env.NODE_ENV !== 'production'
-        }]
+        ['@cmdr-dev/testy-babel-plugin']
     ]
 };
 ```
+
+The plugin automatically reads your `.testy.json` configuration for:
+- Client factory detection patterns
+- Direct import detection patterns  
+- Environment-specific behavior
+- Debug settings
 
 #### Environment-Specific Configuration
 
@@ -361,12 +365,9 @@ module.exports = function(api) {
     
     return {
         plugins: [
-            ['@cmdr-dev/testy-babel-plugin', {
-                // Complete removal in production
-                enabled: !isProduction,
-                // Or runtime disabling
-                runtimeDisabled: isProduction && process.env.TESTY_RUNTIME_DISABLE
-            }]
+            ['@cmdr-dev/testy-babel-plugin']
+            // Plugin reads .testy.json automatically
+            // Environment handling done through .testy.json environments section
         ]
     };
 };
@@ -613,9 +614,46 @@ Stack: ${error.stack}
 
 ---
 
+## Configuration
+
+Testy uses a unified configuration system that supports environment-specific settings, runtime overrides, and build tool integration.
+
+For complete configuration documentation, see the **[Testy Configuration Guide](./testy-developer-config.md)**, which covers:
+
+- **Quick Start**: Bootstrap `.testy.json` configuration
+- **Environment Configuration**: Production vs development settings
+- **Build Integration**: Babel and CLI tool setup
+- **Runtime Configuration**: Dynamic instance management
+- **Debugging**: Configuration troubleshooting
+
+### Basic Configuration
+
+Create a `.testy.json` file in your project root:
+
+```json
+{
+  "runtime": {
+    "instances": {
+      "assert": { "enabled": true },
+      "testy": { "enabled": true }
+    }
+  },
+  "environments": {
+    "production": {
+      "instances": {
+        "testy": { "enabled": false }
+      }
+    }
+  }
+}
+```
+
+This ensures `assert()` stays enabled in production for critical safety checks, while `testy()` is disabled for performance.
+
 ## Next Steps
 
 - **Get Started**: Install Testy and try the quick start examples
+- **Configuration**: Review the [Configuration Guide](./testy-developer-config.md) for setup details
 - **Read More**: Check out the [Power Assert Demo](../packages/demo-bug-detection/) for realistic examples
 - **Integration**: Set up Babel plugin or CLI tool for your build process
 - **Patterns**: Adopt the shared module pattern for team consistency

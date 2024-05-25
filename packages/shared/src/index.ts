@@ -8,9 +8,9 @@
 export * from './logger.js';
 
 /**
- * Re-export formatting configuration
+ * Re-export unified configuration system
  */
-export * from './format-config.js';
+export * from './config.js';
 
 /**
  * Re-export color utilities

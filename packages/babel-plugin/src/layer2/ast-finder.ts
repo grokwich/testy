@@ -7,9 +7,7 @@
 import * as t from '@babel/types';
 import { NodePath } from '@babel/traverse';
 import traverse from '@babel/traverse';
-import { getLogger } from '@cmdr-dev/testy-shared';
-import * as fs from 'node:fs';
-import * as path from 'node:path';
+import { getLogger, getBabelConfig } from '@cmdr-dev/testy-shared';
 
 // Module logger
 const logger = getLogger('babel-plugin:ast-finder');
@@ -17,24 +15,6 @@ const logger = getLogger('babel-plugin:ast-finder');
 // Fixed, non-configurable official package rules
 const OFFICIAL_PACKAGES = ['@cmdr-dev/testy'];
 const OFFICIAL_FACTORY_NAME = 'createTesty';
-
-// Default configuration for client-specific rules
-const DEFAULT_CONFIG = {
-    clientFactories: {
-        modulePatterns: ['testy', 'testies'],
-        functionNames: ['getTesty']
-    },
-    directImports: {
-        modulePatterns: ['testy', 'testies'],
-        functionNames: ['assert', 'testy']
-    },
-    debug: {
-        logBindingResolution: false
-    }
-};
-
-// Configuration instance
-let config = DEFAULT_CONFIG;
 
 // File-scoped cache of Testy bindings
 interface TestyBindings {
@@ -55,92 +35,16 @@ export function resetBindingCache(): void {
 }
 
 /**
- * Initialize configuration from project settings.
+ * Initialize configuration from unified config system.
  */
 export function initConfig(): void {
-    config = loadConfig();
     // Reset binding cache when initializing config
     resetBindingCache();
-    if (config.debug.logBindingResolution) {
+
+    const config = getBabelConfig();
+    if (config.debug?.logBindingResolution) {
         logger.debug('Testy configuration loaded', { config });
     }
-}
-
-/**
- * Load and merge configuration from project settings.
- */
-function loadConfig() {
-    try {
-        const configPath = findConfigFile();
-        if (!configPath) return DEFAULT_CONFIG;
-
-        const userConfig = JSON.parse(fs.readFileSync(configPath, 'utf8'));
-
-        // Merge but don't allow overriding of official rules
-        return {
-            clientFactories: {
-                ...DEFAULT_CONFIG.clientFactories,
-                ...(userConfig.clientFactories || {})
-            },
-            directImports: {
-                ...DEFAULT_CONFIG.directImports,
-                ...(userConfig.directImports || {})
-            },
-            debug: {
-                ...DEFAULT_CONFIG.debug,
-                ...(userConfig.debug || {})
-            }
-        };
-    } catch (error) {
-        logger.warn('Failed to load configuration, using defaults', { error });
-        return DEFAULT_CONFIG;
-    }
-}
-
-/**
- * Find the Testy configuration file in standard locations.
- */
-function findConfigFile(): string | null {
-    const possibleLocations = [
-        '.testyrc',
-        '.testyrc.json',
-        '.testyrc.js'
-    ];
-
-    // Try to find config in current directory or parent directories
-    let currentDir = process.cwd();
-    const root = path.parse(currentDir).root;
-
-    while (currentDir !== root) {
-        for (const location of possibleLocations) {
-            const configPath = path.join(currentDir, location);
-            if (fs.existsSync(configPath)) {
-                return configPath;
-            }
-        }
-
-        // Move up one directory
-        const parentDir = path.dirname(currentDir);
-        if (parentDir === currentDir) {
-            break; // Prevent infinite loop
-        }
-        currentDir = parentDir;
-    }
-
-    // Also check for testy section in package.json
-    const packageJsonPath = path.join(process.cwd(), 'package.json');
-    if (fs.existsSync(packageJsonPath)) {
-        try {
-            const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
-            if (packageJson.testy) {
-                return packageJsonPath;
-            }
-        } catch (error) {
-            // Ignore package.json parsing errors
-        }
-    }
-
-    return null;
 }
 
 /**
@@ -245,8 +149,9 @@ export function isTestyCall(path: NodePath): boolean {
     });
 
     // Log the result if debugging is enabled
+    const config = getBabelConfig();
     if (isOfficialFactory || isClientFactory || isDirectImport) {
-        if (config.debug.logBindingResolution) {
+        if (config.debug?.logBindingResolution) {
             logger.debug(`Identified Testy call: ${name}()`, {
                 location: path.node.loc,
                 source: {
@@ -268,6 +173,9 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
     const officialFactories = new Set<string>();
     const clientFactories = new Set<string>();
     const directImports = new Set<string>();
+
+    // Get configuration from unified system
+    const config = getBabelConfig();
 
     program.traverse({
         // Handle ES Module imports
@@ -488,7 +396,7 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
     });
 
     // Log findings if debug is enabled
-    if (config.debug.logBindingResolution) {
+    if (config.debug?.logBindingResolution) {
         logger.debug('Testy binding analysis results:', {
             officialFactories: Array.from(officialFactories),
             clientFactories: Array.from(clientFactories),
@@ -519,7 +427,8 @@ function trackFactoryCalls(
                 // Record the variable name as a TestyCall creator
                 resultSet.add(varPath.node.id.name);
 
-                if (config.debug.logBindingResolution) {
+                const config = getBabelConfig();
+                if (config.debug?.logBindingResolution) {
                     logger.debug(`Found testy factory usage: ${varPath.node.id.name} = ${factoryName}(...)`);
                 }
             }

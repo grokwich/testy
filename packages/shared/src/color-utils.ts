@@ -3,10 +3,10 @@
  */
 
 import chalk from 'chalk';
-import { isColorEnabled } from './format-config.js';
+import { getRuntimeConfig } from './config.js';
 
 function conditionalChalk(colorFn: Function, text: string): string {
-    return isColorEnabled() ? colorFn(text) : text;
+    return getRuntimeConfig().format.colors ? colorFn(text) : text;
 }
 
 export const colors = {

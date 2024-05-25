@@ -1,0 +1,41 @@
+{
+  "runtime": {
+    "instances": {
+      "assert": { "enabled": true },
+      "testy": { "enabled": true }
+    },
+    "format": {
+      "colors": true
+    }
+  },
+  "babel": {
+    "clientFactories": {
+      "modulePatterns": ["testy", "testies"],
+      "functionNames": ["getTesty"]
+    },
+    "directImports": {
+      "modulePatterns": ["testy", "testies"],
+      "functionNames": ["assert", "testy"]
+    },
+    "debug": {
+      "logBindingResolution": false
+    }
+  },
+  "cli": {
+    "defaultExtensions": [".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"],
+    "defaultModuleFormat": "auto"
+  },
+  "environments": {
+    "production": {
+      "instances": {
+        "testy": { "enabled": false }
+      }
+    },
+    "staging": {
+    },
+    "development": {
+    },
+    "local": {
+    }
+  }
+}

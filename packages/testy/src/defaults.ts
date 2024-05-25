@@ -7,6 +7,7 @@
  */
 
 import { createTesty } from '@cmdr-dev/testy-core';
+import { getInstanceConfig } from '@cmdr-dev/testy-shared';
 
 /**
  * Production-safe assertions that remain active even in production builds.
@@ -23,7 +24,9 @@ import { createTesty } from '@cmdr-dev/testy-core';
  */
 export const assert = createTesty({
     name: 'assert',
-    enabled: true
+    get enabled() {
+        return getInstanceConfig('assert').enabled;
+    }
 });
 
 /**
@@ -42,5 +45,7 @@ export const assert = createTesty({
  */
 export const testy = createTesty({
     name: 'testy',
-    enabled: process.env.NODE_ENV !== 'production'
+    get enabled() {
+        return getInstanceConfig('testy').enabled;
+    }
 });

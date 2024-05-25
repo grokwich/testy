@@ -191,12 +191,12 @@ describe('ast-finder', () => {
         it('should respect custom configuration', () => {
             // Mock fs.existsSync to return true for config file
             vi.mocked(fs.existsSync).mockImplementation((p) => {
-                return p === '/test/.testyrc.json';
+                return p === '/test/.testy.json';
             });
 
             // Mock fs.readFileSync to return custom config
             vi.mocked(fs.readFileSync).mockImplementation((p, encoding) => {
-                if (p === '/test/.testyrc.json') {
+                if (p === '/test/.testy.json') {
                     return JSON.stringify({
                         clientFactories: {
                             modulePatterns: ['/custom'],

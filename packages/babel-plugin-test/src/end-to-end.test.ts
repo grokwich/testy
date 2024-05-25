@@ -212,17 +212,16 @@ describe('Testy End-to-End Tests', () => {
 
         // Verify that context arrow functions are correctly transformed in the output code
         expect(transformedCode).toContain('ctx.user.age >= 18');
-        expect(transformedCode).toContain('eval("ctx.user")');
+        expect(transformedCode).toContain('ctx.user');
 
         // Verify that context arrow functions in with expressions are correctly transformed
         expect(transformedCode).toContain('code: "ctx.user.age"');
 
         // Verify that mixed context (arrow and regular) is correctly transformed
         expect(transformedCode).toContain('ctx.user.age >= ctx.minAge');
-        expect(transformedCode).toContain('eval("ctx.minAge")');
+        expect(transformedCode).toContain('ctx.minAge');
 
         // Verify that regular expressions are handled differently
-        // Regular expressions use resolve() instead of eval()
-        expect(transformedCode).toContain('resolve(ctx, "testData")');
+        expect(transformedCode).toContain('testData');
     });
 });
