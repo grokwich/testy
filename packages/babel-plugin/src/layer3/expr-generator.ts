@@ -43,6 +43,7 @@ export class NodeGenerationError extends InternalError {
 
 /**
  * Expression Node Generator that builds evaluator expressions directly.
+ * Uses global ID sequencing across multiple calls to ensure unique node IDs.
  */
 export class ExprNodeGenerator {
     private nodes: Record<number, ExprNode> = {};
@@ -61,7 +62,7 @@ export class ExprNodeGenerator {
         nodes: Record<number, ExprNode>;
         rootId: number;
     } {
-        logger.debug(`Generating expression nodes for: "${source}"`);
+        logger.debug(`Generating expression nodes for: "${source}" (starting from ID ${this.nextId})`);
         try {
             // Store the original source for location calculations
             this.originalSource = source;
@@ -71,13 +72,13 @@ export class ExprNodeGenerator {
             const ast = parseExpression(source);
             logger.debug(`AST parsed successfully`);
 
-            // Reset state
+            // Reset nodes state but preserve nextId for global ID sequencing
             this.nodes = {};
-            this.nextId = 1;
+            // DO NOT reset this.nextId - this preserves global ID sequencing
 
             // Process the AST recursively
             this.rootId = this.processNode(ast, null, options.isContextArrow || false);
-            logger.debug(`Nodes created, root ID: ${this.rootId}`);
+            logger.debug(`Nodes created, root ID: ${this.rootId}, next available ID: ${this.nextId}`);
 
             return {
                 nodes: this.nodes,

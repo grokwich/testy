@@ -12,7 +12,7 @@ import {
     TestyError
 } from '@cmdr-dev/testy-core';
 import { getLogger } from '@cmdr-dev/testy-shared';
-import { buildExpressionNodes } from '../layer3/index.js';
+import { buildExpressionNodes, ExprNodeGenerator } from '../layer3/index.js';
 import { validateInputs, validateFinalStructure } from './target-validator.js';
 import { handleBuilderError, createPlaceholderExpression } from './error-handling.js';
 
@@ -24,7 +24,8 @@ const logger = getLogger('babel-plugin:target-builder');
  *
  * This function handles the complete transformation process from a TestyAST
  * to a fully formed TestyTarget, including generating expression nodes for
- * all validation and with expressions.
+ * all validation and with expressions using a single generator to ensure
+ * global ID uniqueness.
  *
  * @param testyAST The TestyAST structure to compile
  * @param suppressErrors Whether to suppress errors or throw them (default: false)
@@ -35,17 +36,20 @@ export function compileTestyAST(
     suppressErrors: boolean = false
 ): TestyTarget {
     try {
-        logger.debug('Compiling TestyAST to TestyTarget');
+        logger.debug('Compiling TestyAST to TestyTarget with global ID sequencing');
+
+        // Create a single generator instance for global ID sequencing
+        const generator = new ExprNodeGenerator();
 
         // Generate expression nodes for the main validation expression
-        const { nodes: testyNodes } = buildExpressionNodes(
+        const { nodes: testyNodes } = generator.generateNodes(
             testyAST.validation.expression,
             { isContextArrow: testyAST.validation.isContextArrow }
         );
 
-        // Generate expression nodes for with expressions
+        // Generate expression nodes for with expressions using the same generator
         const withNodes = testyAST.with.map(w => {
-            const { nodes } = buildExpressionNodes(
+            const { nodes } = generator.generateNodes(
                 w.expression,
                 { isContextArrow: w.isContextArrow }
             );

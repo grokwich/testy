@@ -12,7 +12,8 @@ export * from './layer1/constants.js';
 export * from './layer1/utils.js';
 
 // Export DSL implementation and factory functions
-export { createTesty, TestyFunction, testy } from './layer1/testy-dsl.js';
+export { createTesty, testy } from './layer1/testy-dsl.js';
+export type { TestyFunction } from './layer1/testy-dsl.js';
 
 // Note: We don't create default instances to avoid polluting global space
 // Applications should create their own instances using createTesty()

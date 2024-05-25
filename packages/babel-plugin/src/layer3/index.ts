@@ -14,7 +14,7 @@ import {
 export {
     ExpressionSyntaxError, ExprNode, InternalError, NodeEvaluationError,
     NodeGenerationError, TestyError,
-    UserError
+    UserError, ExprNodeGenerator
 } from './expr-generator.js';
 export { ExprNodes };
 

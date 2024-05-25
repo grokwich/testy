@@ -18,7 +18,6 @@
     },
     "dependencies": {
         "@cmdr-dev/testy-core": "workspace:*",
-        "@cmdr-dev/testy-babel-plugin": "workspace:*",
         "@cmdr-dev/testy-runtime": "workspace:*",
         "@cmdr-dev/testy-shared": "workspace:*"
     }

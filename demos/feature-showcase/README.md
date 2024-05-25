@@ -28,7 +28,7 @@ This project shows how Testy enables **fail-fast bug detection** through:
 
 ```bash
 # Install dependencies (when Phase 2 is complete)
-pnpm install
+npm install
 
 # Run development demo scenarios
 npm run demo
@@ -80,7 +80,7 @@ This demo uses a realistic e-commerce platform to showcase bug detection in:
 ## 📁 Project Structure
 
 ```
-packages/demo-bug-detection/
+demos/feature-showcase/
 ├── design-doc.md              # Comprehensive technical design
 ├── README.md                  # This file
 ├── package.json               # Package configuration

@@ -309,6 +309,7 @@ describe('L1: Core Types and Structures', () => {
                 'Test failed',
                 testyTarget,
                 {}, // Empty context
+                {}, // Empty results
                 {
                     cause: originalError
                 }

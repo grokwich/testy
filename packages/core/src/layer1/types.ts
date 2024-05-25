@@ -2,6 +2,8 @@
  * Core type definitions for the Testy validation system.
  */
 
+import { ValidationError } from "./errors.js";
+
 /**
  * Javascript source containing the TestyDSL, when parsed, produces a TestyAST.
  */
@@ -415,11 +417,11 @@ export interface TestyConfig {
  */
 export interface Formatter {
     /**
-     * Format error message.
-     * @param error Validation error
+     * Format error message with rich step-by-step information.
+     * @param error Validation error containing results and context
      * @returns Formatted message
      */
-    format(error: Error): string;
+    format(error: ValidationError): string;
 }
 
 /**
@@ -427,8 +429,9 @@ export interface Formatter {
  */
 export interface Reporter {
     /**
-     * Report error.
-     * @param error Validation error
+     * Report formatted error message and decide whether to throw.
+     * @param formattedMessage The formatted error message
+     * @param error The original validation error
      */
-    report(error: Error): void;
+    report(formattedMessage: string, error: ValidationError): void;
 }

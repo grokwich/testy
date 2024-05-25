@@ -2,6 +2,9 @@
  * Error types and utilities for the Testy validation system.
  */
 
+// Import the interfaces from types.ts to avoid duplication
+import type { TestyScript } from './types.js';
+
 /**
  *  The set of all concrete TestyError codes.
  */
@@ -66,9 +69,9 @@ export class TestyError extends Error {
  */
 export class ValidationError extends TestyError {
     /**
-     * TestyTarget that failed validation
+     * TestyScript that failed validation
      */
-    readonly failedTarget: any; // Using any to avoid circular dependency with TestyTarget
+    readonly failedTarget: TestyScript;
 
     /**
      * Validation context at the time of failure (with entries)
@@ -76,25 +79,33 @@ export class ValidationError extends TestyError {
     readonly context: Record<string, any>;
 
     /**
+     * Intermediate evaluation results for each node (nodeID -> result)
+     */
+    readonly results: Record<number, any>;
+
+    /**
      * Constructor for ValidationError
      *
      * @param message Error message explaining the validation failure
-     * @param failedTarget The TestyTarget that failed validation
+     * @param failedTarget The TestyScript that failed validation
      * @param context The execution context at the time of validation failure
+     * @param results The intermediate evaluation results from each node
      * @param options Additional options (cause, extra details)
      */
     constructor(
         message: string,
-        failedTarget: any,
+        failedTarget: TestyScript,
         context: Record<string, any>,
+        results: Record<number, any> = {},
         options: TestyErrorOptions = {}
     ) {
-        // Merge context into details to make it accessible via standard error properties
+        // Merge context and results into details to make them accessible via standard error properties
         const mergedOptions: TestyErrorOptions = {
             ...options,
             details: {
                 ...options.details,
-                context
+                context,
+                results
             }
         };
 
@@ -102,6 +113,7 @@ export class ValidationError extends TestyError {
         this.name = 'ValidationError';
         this.failedTarget = failedTarget;
         this.context = {...context};
+        this.results = {...results};
     }
 }
 

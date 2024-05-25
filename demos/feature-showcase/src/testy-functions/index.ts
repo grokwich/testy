@@ -13,3 +13,5 @@
 // export { expect } from './expect.js';     // Test framework assertions
 
 console.log('📦 Testy Functions module - Phase 2 implementation needed');
+
+export {};

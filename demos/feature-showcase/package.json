@@ -1,0 +1,46 @@
+{
+    "name": "testy-feature-showcase",
+    "version": "0.1.0",
+    "description": "Feature showcase demonstrating Testy capabilities, patterns, and Design By Contract principles",
+    "type": "module",
+    "main": "./dist/index.js",
+    "scripts": {
+        "build": "npm run build:ts && npm run build:babel",
+        "build:ts": "tsc",
+        "build:babel": "babel dist --out-dir dist --plugins=@cmdr-dev/testy-babel-plugin",
+        "clean": "rm -rf dist",
+        "demo": "node dist/index.js",
+        "dev": "npm run build && npm run demo",
+        "watch": "tsc --watch"
+    },
+    "dependencies": {
+        "@cmdr-dev/testy": "file:../packages/testy"
+    },
+    "devDependencies": {
+        "@cmdr-dev/testy-babel-plugin": "file:../packages/babel-plugin",
+        "@babel/cli": "^7.23.4",
+        "@babel/core": "^7.23.5",
+        "@babel/preset-env": "^7.23.5",
+        "@babel/preset-typescript": "^7.23.3",
+        "typescript": "^5.3.2"
+    },
+    "keywords": [
+        "testy",
+        "power-assert",
+        "defensive-programming",
+        "design-by-contract",
+        "assertions",
+        "feature-showcase",
+        "demo"
+    ],
+    "author": "CMDR Team",
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/cmdr-dev/testy.git",
+        "directory": "demos/feature-showcase"
+    },
+    "engines": {
+        "node": ">=18.0.0"
+    }
+}

@@ -23,6 +23,9 @@ export {
 // Export shared utilities
 export * from '@cmdr-dev/testy-shared';
 
+// Re-export runtime functions (for convenience and compatibility)
+export * from '@cmdr-dev/testy-runtime';
+
 // Export conventional default instances
 export { assert, testy } from './defaults.js';
 

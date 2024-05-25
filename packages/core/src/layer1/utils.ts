@@ -108,14 +108,19 @@ export function extractTemplateVars(template: string): string[] {
 }
 
 /**
- * Get a value from context, falling back to global scope if not found.
- * This reduces the size of generated code by replacing the common pattern:
- * ctx.varName !== undefined ? ctx.varName : varName
+ * Get a value from context, throwing an error if not found.
+ * For context arrow functions, all variables should be available in the context.
+ * For regular expressions, we should generate direct property access instead of using this function.
  *
- * @param context The context object to check first
+ * @param context The context object to check
  * @param varName The variable name to look up
- * @returns The value from context if defined, otherwise from global scope
+ * @returns The value from context
+ * @throws Error if the variable is not found in context
  */
 export function resolve(context: Record<string, any>, varName: string): any {
-    return context[varName] !== undefined ? context[varName] : eval(varName);
+    if (context[varName] !== undefined) {
+        return context[varName];
+    }
+
+    throw new Error(`Variable '${varName}' not found in context. This may indicate a problem with the Testy transformation.`);
 }

@@ -88,7 +88,7 @@ function createTestyProperty(validation: any): t.ObjectProperty {
             ),
             t.objectProperty(
                 t.identifier('nodes'),
-                createExprNodesObject(validation.nodes)
+                createExprNodesObject(validation.nodes, validation.isContextArrow || false)
             )
         ])
     );
@@ -188,7 +188,7 @@ function createWithItemObject(withItem: any): t.ObjectExpression {
         ),
         t.objectProperty(
             t.identifier('nodes'),
-            createExprNodesObject(withItem.nodes)
+            createExprNodesObject(withItem.nodes, withItem.isContextArrow || false)
         )
     ]);
 }
@@ -210,9 +210,10 @@ function createLocationArray(loc: [number, number]): t.ArrayExpression {
  * Create expression nodes object in TestyScript using tuple representation.
  *
  * @param nodes set of Expression Nodes
+ * @param isContextArrow Whether this is a context arrow function
  * @returns Babel-AST (javascript) representation of TestyScriptNodes.
  */
-function createExprNodesObject(nodes: Record<number, any>): t.ObjectExpression {
+function createExprNodesObject(nodes: Record<number, any>, isContextArrow: boolean = false): t.ObjectExpression {
     const properties: t.ObjectProperty[] = [];
 
     // First pass: collect all nodes and their relationships
@@ -239,7 +240,8 @@ function createExprNodesObject(nodes: Record<number, any>): t.ObjectExpression {
                 t.numericLiteral(nodeId),
                 createExprNodeTuple({
                     ...node,
-                    _childIds: childIds // Add child IDs for the evaluator generator
+                    _childIds: childIds, // Add child IDs for the evaluator generator
+                    _isContextArrow: isContextArrow // Add context arrow flag
                 })
             )
         );
@@ -315,20 +317,33 @@ function createArrowFunction(
 function generateEvaluatorFunction(node: any): t.ArrowFunctionExpression {
     const ctxParam = t.identifier('ctx');
     const resParam = t.identifier('res');
-    const { nodeType, meta, code } = node;
+    const { nodeType, meta, code, _isContextArrow } = node;
 
-    // For simple identifiers, use resolve() utility
+    // For simple identifiers
     if (nodeType === 'Identifier') {
-        return createArrowFunction(
-            [ctxParam, resParam],
-            t.callExpression(
-                t.identifier('resolve'),
-                [
+        if (_isContextArrow) {
+            // For context arrow functions, generate direct property access: ctx.varName
+            return createArrowFunction(
+                [ctxParam, resParam],
+                t.memberExpression(
                     ctxParam,
-                    t.stringLiteral(code)
-                ]
-            )
-        );
+                    t.identifier(code),
+                    false
+                )
+            );
+        } else {
+            // For regular expressions, use resolve() utility which throws if not found
+            return createArrowFunction(
+                [ctxParam, resParam],
+                t.callExpression(
+                    t.identifier('resolve'),
+                    [
+                        ctxParam,
+                        t.stringLiteral(code)
+                    ]
+                )
+            );
+        }
     }
 
     // For literals, just return the value
@@ -440,13 +455,23 @@ function generateEvaluatorFunction(node: any): t.ArrowFunctionExpression {
         }
     }
 
-    // For all other cases, use the node code directly with eval
-    // This is a fallback for complex expressions
+    // For all other cases, fall back to throwing an error instead of using eval
+    // This should rarely happen with proper expression parsing
     return createArrowFunction(
         [ctxParam, resParam],
         t.callExpression(
-            t.identifier('eval'),
-            [t.stringLiteral(code)]
+            t.arrowFunctionExpression(
+                [],
+                t.blockStatement([
+                    t.throwStatement(
+                        t.newExpression(
+                            t.identifier('Error'),
+                            [t.stringLiteral(`Unsupported expression: ${code}`)]
+                        )
+                    )
+                ])
+            ),
+            []
         )
     );
 }
