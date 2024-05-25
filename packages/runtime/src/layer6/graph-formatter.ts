@@ -4,6 +4,7 @@
 
 import chalk from 'chalk';
 import type { Formatter, ValidationError } from '@cmdr-dev/testy-core';
+import { extractTestyCallLocation } from './stack-trace-utils.js';
 
 interface ExpressionNode {
     expression: string;
@@ -31,8 +32,8 @@ export const GraphFormatter: Formatter = {
         const header = formatMessageWithVariables(`FAILED: ${error.message}`, error.context);
         lines.push(header);
 
-        // Stack trace (mock for now - would need actual implementation)
-        const stackTrace = `at /src/validation/testy.ts:42:8`;
+        // Stack trace - extract actual caller location from stack
+        const stackTrace = extractTestyCallLocation(error);
         lines.push(stackTrace);
         lines.push('');
 

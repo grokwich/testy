@@ -11,6 +11,7 @@ import {
     ExprNode,
     ExprNodes,
     TestyTarget,
+    TestyScript,
     TestyConfig,
     TestyDSL
 } from '../layer1/types.js';
@@ -255,19 +256,14 @@ describe('L1: Core Types and Structures', () => {
 
     describe('ValidationError', () => {
         it('should create a proper validation error', () => {
-            const testyTarget: TestyTarget = {
-                validation: {
+            const testyScript: TestyScript = {
+                testy: {
                     code: 'x > 5',
                     loc: [1, 10],
                     nodes: {
-                        1: {
-                            code: 'x > 5',
-                            parent: null,
-                            nodeType: 'BinaryExpression',
-                            meta: {
-                                operator: '>'
-                            }
-                        }
+                        1: [null, null, (ctx, res) => res[2] > res[3]],
+                        2: [1, [0, 1], (ctx, res) => ctx.x],
+                        3: [1, [4, 1], (ctx, res) => 5]
                     }
                 },
                 with: []
@@ -275,30 +271,25 @@ describe('L1: Core Types and Structures', () => {
 
             const error = new ValidationError(
                 'Test validation failed',
-                testyTarget,
+                testyScript,
                 { x: 3 }
             );
 
             expect(error).toBeInstanceOf(Error);
             expect(error.message).toBe('Test validation failed');
-            expect(error.failedTarget).toBe(testyTarget);
+            expect(error.failedTarget).toBe(testyScript);
             expect(error.details?.context).toEqual({ x: 3 });
         });
 
         it('should preserve original error if provided', () => {
-            const testyTarget: TestyTarget = {
-                validation: {
+            const testyScript: TestyScript = {
+                testy: {
                     code: 'x > 5',
                     loc: [1, 10],
                     nodes: {
-                        1: {
-                            code: 'x > 5',
-                            parent: null,
-                            nodeType: 'BinaryExpression',
-                            meta: {
-                                operator: '>'
-                            }
-                        }
+                        1: [null, null, (ctx, res) => res[2] > res[3]],
+                        2: [1, [0, 1], (ctx, res) => ctx.x],
+                        3: [1, [4, 1], (ctx, res) => 5]
                     }
                 },
                 with: []
@@ -307,7 +298,7 @@ describe('L1: Core Types and Structures', () => {
             const originalError = new Error('Original error');
             const error = new ValidationError(
                 'Test failed',
-                testyTarget,
+                testyScript,
                 {}, // Empty context
                 {}, // Empty results
                 {
