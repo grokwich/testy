@@ -5,25 +5,29 @@
  * all previously scattered configuration mechanisms across Testy packages.
  *
  * Configuration Priority (highest to lowest):
- * 4. createTesty(config) - Instance-level overrides
- * 3. overrideTestyConfig() - Runtime programmatic overrides
- * 2. .testy.json - Project-level file config
- * 1. packages/testy/.testy.json - Testy default template
+ * 3. createTesty(config) - Instance-level overrides
+ * 2. overrideTestyConfig() - Runtime programmatic overrides
+ * 1. packages/shared/src/default-config.ts - Default configuration template
  */
 
-import * as fs from 'node:fs';
-import * as path from 'node:path';
 import { getLogger } from './logger.js';
+import { defaultTestyConfig } from './default-config.js';
 
 const logger = getLogger('shared:config');
 
 // Runtime-configurable settings (can be overridden at any level)
 export interface TestyRuntimeConfig {
-    instances: Record<string, { enabled: boolean }>;
-    format: {
-        colors: boolean;
-        formatter?: string;
+    mode?: 'erased' | 'disabled' | 'fail-fast' | 'report-fast';
+    format?: {
+        colors?: boolean;
+        formatter?: 'default' | 'graph';
     };
+}
+
+// Instance-specific configuration
+export interface TestyInstanceConfig {
+    mode?: 'erased' | 'disabled' | 'fail-fast' | 'report-fast';
+    enabled?: boolean;
 }
 
 // Build-time settings (locked at transform/compile time)
@@ -50,7 +54,7 @@ export interface TestyBuildConfig {
 // Complete configuration file structure
 export interface UnifiedTestyConfig extends TestyBuildConfig {
     runtime: TestyRuntimeConfig;
-    environments?: Record<string, Partial<TestyRuntimeConfig>>;
+    environments?: Record<string, Record<string, TestyInstanceConfig> & Partial<TestyRuntimeConfig>>;
 }
 
 // Global configuration state
@@ -77,17 +81,22 @@ export function getRegisteredInstances(): string[] {
 /**
  * Get configuration for a specific instance with fallback
  */
-export function getInstanceConfig(instanceName: string): { enabled: boolean } {
+export function getInstanceConfig(instanceName: string): TestyInstanceConfig {
     const config = getRuntimeConfig();
+    const environment = getCurrentEnvironment();
 
-    // Return specific config if it exists
-    if (config.instances[instanceName]) {
-        return config.instances[instanceName];
+    // Check if we have environment-specific config for this instance
+    if (environment && resolvedConfig?.environments?.[environment]?.[instanceName]) {
+        const instanceConfig = resolvedConfig.environments[environment][instanceName] as TestyInstanceConfig;
+        return instanceConfig;
     }
 
-    // Fallback to default behavior for unregistered instances
-    logger.debug(`No configuration found for instance '${instanceName}', using default enabled: true`);
-    return { enabled: true };
+    // Fallback to default runtime mode
+    logger.debug(`No specific configuration found for instance '${instanceName}', using default mode: ${config.mode || 'fail-fast'}`);
+    return {
+        mode: config.mode || 'fail-fast',
+        enabled: config.mode !== 'disabled' && config.mode !== 'erased'
+    };
 }
 
 /**
@@ -115,55 +124,12 @@ export function overrideTestyConfig(overrides: Partial<TestyRuntimeConfig>): voi
 }
 
 /**
- * Load Testy default configuration template
- */
-function loadTestyDefaults(): UnifiedTestyConfig {
-    try {
-        // Look for the template in the testy package
-        const testyPackagePath = path.resolve(__dirname, '../../testy/.testy.json');
-
-        if (fs.existsSync(testyPackagePath)) {
-            const content = fs.readFileSync(testyPackagePath, 'utf8');
-            return JSON.parse(content);
-        }
-
-        // Fallback to built-in defaults if template not found
-        logger.warn('Testy template .testy.json not found, using built-in defaults');
-        return getBuiltInDefaults();
-    } catch (error) {
-        logger.warn('Failed to load Testy defaults, using built-in fallback', { error });
-        return getBuiltInDefaults();
-    }
-}
-
-/**
- * Load project-level configuration
- */
-function loadProjectConfig(): Partial<UnifiedTestyConfig> | null {
-    try {
-        const projectConfigPath = path.resolve(process.cwd(), '.testy.json');
-
-        if (fs.existsSync(projectConfigPath)) {
-            const content = fs.readFileSync(projectConfigPath, 'utf8');
-            const config = JSON.parse(content);
-            logger.debug('Loaded project configuration', { path: projectConfigPath });
-            return config;
-        }
-
-        return null;
-    } catch (error) {
-        logger.warn('Failed to load project configuration', { error });
-        return null;
-    }
-}
-
-/**
  * Validate that requested environment exists in config
  */
 function validateEnvironment(environment: string, config: UnifiedTestyConfig): void {
     if (!config.environments) {
         throw new Error(
-            `Environment '${environment}' requested but no environments defined in .testy.json. ` +
+            `Environment '${environment}' requested but no environments defined in configuration. ` +
             `Add an "environments" section or remove TESTY_ENV.`
         );
     }
@@ -171,7 +137,7 @@ function validateEnvironment(environment: string, config: UnifiedTestyConfig): v
     const availableEnvs = Object.keys(config.environments);
     if (!availableEnvs.includes(environment)) {
         throw new Error(
-            `Environment '${environment}' not found in .testy.json. ` +
+            `Environment '${environment}' not found in configuration. ` +
             `Available environments: ${availableEnvs.join(', ')}`
         );
     }
@@ -185,34 +151,26 @@ export function getResolvedConfig(): UnifiedTestyConfig {
         return resolvedConfig;
     }
 
-    // Level 1: Load Testy defaults
-    const testyDefaults = loadTestyDefaults();
-
-    // Level 2: Merge project config
-    const projectConfig = loadProjectConfig();
-    let fileConfig = testyDefaults;
-
-    if (projectConfig) {
-        fileConfig = deepMerge(testyDefaults, projectConfig);
-    }
+    // Level 1: Start with Testy defaults from ESM import
+    let config = structuredClone(defaultTestyConfig) as UnifiedTestyConfig;
 
     // Apply environment-specific overrides
     const environment = getCurrentEnvironment();
     if (environment) {
-        validateEnvironment(environment, fileConfig);
+        validateEnvironment(environment, config);
 
-        const envOverrides = fileConfig.environments![environment];
-        fileConfig.runtime = deepMerge(fileConfig.runtime, envOverrides);
+        const envOverrides = config.environments![environment];
+        config.runtime = deepMerge(config.runtime, envOverrides);
 
         logger.debug(`Applied environment overrides for '${environment}'`, { envOverrides });
     }
 
-    // Level 3: Apply runtime overrides
+    // Apply runtime overrides
     if (Object.keys(runtimeOverrides).length > 0) {
-        fileConfig.runtime = deepMerge(fileConfig.runtime, runtimeOverrides);
+        config.runtime = deepMerge(config.runtime, runtimeOverrides);
     }
 
-    resolvedConfig = fileConfig;
+    resolvedConfig = config;
     logger.debug('Configuration resolved', {
         environment,
         hasRuntimeOverrides: Object.keys(runtimeOverrides).length > 0
@@ -271,50 +229,6 @@ export function resetConfig(): void {
     currentEnvironment = null;
     runtimeOverrides = {};
     registeredInstances = new Set(['assert', 'testy']);
-}
-
-/**
- * Built-in default configuration fallback
- */
-function getBuiltInDefaults(): UnifiedTestyConfig {
-    return {
-        runtime: {
-            instances: {
-                assert: { enabled: true },
-                testy: { enabled: true }
-            },
-            format: {
-                colors: true
-            }
-        },
-        babel: {
-            clientFactories: {
-                modulePatterns: ['testy', 'testies'],
-                functionNames: ['getTesty']
-            },
-            directImports: {
-                modulePatterns: ['testy', 'testies'],
-                functionNames: ['assert', 'testy']
-            },
-            debug: {
-                logBindingResolution: false
-            }
-        },
-        cli: {
-            defaultExtensions: ['.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs'],
-            defaultModuleFormat: 'auto'
-        },
-        environments: {
-            production: {
-                instances: {
-                    testy: { enabled: false }
-                }
-            },
-            staging: {},
-            development: {},
-            local: {}
-        }
-    };
 }
 
 /**

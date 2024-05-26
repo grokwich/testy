@@ -10,15 +10,11 @@ export { __testy_validate } from './layer6/validation.js';
 
 // Export formatters and reporters
 export { GraphFormatter } from './layer6/graph-formatter.js';
+export { DefaultFormatter } from './layer6/default-formatter.js';
 
 // Re-export core types for convenience
 export type { Formatter, Reporter } from '@cmdr-dev/testy-core';
 export { ValidationError } from '@cmdr-dev/testy-core';
-
-/**
- * Default formatter for validation errors
- */
-export { GraphFormatter as DefaultFormatter } from './layer6/graph-formatter.js';
 
 /**
  * Fail-fast reporter for development - reports and throws error.

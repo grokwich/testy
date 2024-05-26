@@ -394,10 +394,10 @@ console.log(config.enabled); // true (default for unregistered instances)
 Apply temporary configuration changes:
 
 ```javascript
-import { applyRuntimeOverrides, getRuntimeConfig } from '@cmdr-dev/testy-shared';
+import { overrideTestyConfig, getRuntimeConfig } from '@cmdr-dev/testy-shared';
 
 // Apply runtime overrides
-applyRuntimeOverrides({
+overrideTestyConfig({
   instances: {
     testy: { enabled: false }
   },
@@ -424,6 +424,110 @@ initTesty({
     format: { colors: true }
   }
 });
+```
+
+## ESM-Compatible Configuration
+
+### Modern JavaScript Environments
+
+The Testy configuration system is designed to be compatible with all JavaScript environments, including:
+
+- Node.js applications
+- Bundled web applications
+- Edge functions
+- Serverless environments
+
+The system uses ESM imports for configuration files, avoiding any filesystem operations that might not be available in certain environments.
+
+### Default Configuration
+
+Testy loads its default configuration from a TypeScript file:
+
+```typescript
+// Inside Testy's configuration system
+import { defaultTestyConfig } from './default-config.js';
+```
+
+The default configuration is defined in `packages/shared/src/default-config.ts`, which serves as the single source of truth for all default configuration values in the Testy system.
+
+### Generating Project Configuration
+
+The easiest way to create a project configuration file is to use the CLI:
+
+```bash
+# Generate a TypeScript configuration file (default)
+npx testy-cli config init
+
+# Generate a JavaScript configuration file
+npx testy-cli config init --format js
+
+# Generate a JSON configuration file
+npx testy-cli config init --format json
+
+# Specify a custom output path
+npx testy-cli config init --output ./config/testy.config.ts
+
+# Generate a minimal configuration (runtime section only)
+npx testy-cli config init --minimal
+
+# Overwrite an existing configuration file
+npx testy-cli config init --force
+```
+
+This will generate a configuration file with all available options and helpful comments.
+
+### Application Configuration
+
+For applications using Testy, the recommended approach is to:
+
+1. Generate a configuration file using the CLI
+2. Customize it for your application's needs
+3. Import it in your application
+4. Apply it using `overrideTestyConfig()`
+
+Example:
+
+```typescript
+// In your application entry point
+import config from './testy.config.js';
+import { overrideTestyConfig } from '@cmdr-dev/testy-shared';
+
+overrideTestyConfig(config);
+```
+
+### Configuration Modes
+
+The configuration system supports different runtime modes:
+
+- `erased` - Remove DSL at build-time (zero runtime overhead)
+- `disabled` - Keep DSL but disable at runtime  
+- `fail-fast` - Enabled, throw ValidationError on failure
+- `report-fast` - Enabled, log/report but continue execution
+
+Example configuration with different modes:
+
+```typescript
+const config = {
+  // Default runtime behavior (applies to all instances unless overridden)
+  runtime: {
+    mode: 'fail-fast',
+    format: {
+      colors: true,
+      formatter: 'default', // 'default' | 'graph'
+    },
+  },
+  
+  // Environment-specific instance overrides
+  environments: {
+    production: {
+      testy: { mode: 'erased' },      // Zero-overhead removal
+      assert: { mode: 'report-fast' }  // Report but don't throw
+    },
+    development: {
+      // Full validation enabled (inherits defaults)
+    }
+  }
+};
 ```
 
 ## Debugging & Troubleshooting

@@ -4,7 +4,17 @@
 
 import type { Formatter, ValidationError } from '@cmdr-dev/testy-core';
 import { colors } from '@cmdr-dev/testy-shared';
-import { extractTestyCallLocation } from './stack-trace-utils.js';
+import {
+    formatMessageWithVariablesColored,
+    formatStackTraceLocation,
+    formatValue,
+    formatDumpValue,
+    formatContextExpression,
+    formatContextValueColored,
+    extractExpressionFromLocation,
+    isFalsy,
+    type ValueInfo
+} from './format-utils.js';
 
 interface ExpressionNode {
     expression: string;
@@ -12,12 +22,6 @@ interface ExpressionNode {
     children: ExpressionNode[];
     isFailure: boolean;
     nodeId: number;
-}
-
-interface ValueInfo {
-    formatted: string;
-    shouldDump: boolean;
-    original: any;
 }
 
 /**
@@ -29,11 +33,11 @@ export const GraphFormatter: Formatter = {
         const dumpSection: string[] = [];
 
         // Header with FAILED message - resolve and highlight template variables
-        const header = formatMessageWithVariables(`FAILED: ${error.message}`, error.context);
+        const header = formatMessageWithVariablesColored(`FAILED: ${error.message}`, error.context, colors);
         lines.push(header);
 
         // Stack trace - extract actual caller location from stack
-        const stackTrace = extractTestyCallLocation(error);
+        const stackTrace = formatStackTraceLocation(error);
         lines.push(stackTrace);
         lines.push('');
 
@@ -75,7 +79,7 @@ export const GraphFormatter: Formatter = {
             for (const [key, value] of Object.entries(error.context)) {
                 lines.push('');
                 lines.push(`with("${key}", ${formatContextExpression(value)}):`);
-                lines.push(colors.gray(' └─ ') + formatContextValue(key, value, dumpSection));
+                lines.push(colors.gray(' └─ ') + formatContextValueColored(key, value, dumpSection, colors));
             }
         }
 
@@ -89,38 +93,6 @@ export const GraphFormatter: Formatter = {
         return lines.join('\n');
     }
 };
-
-/**
- * Format message with template variable highlighting and resolution
- */
-function formatMessageWithVariables(message: string, context: Record<string, any>): string {
-    // Split on "FAILED: " to handle prefix separately
-    const failedMatch = message.match(/^(FAILED: )(.*)$/);
-    if (!failedMatch) {
-        return message; // Fallback if format is unexpected
-    }
-
-    const [, prefix, messageBody] = failedMatch;
-
-    // Format the prefix in red
-    const formattedPrefix = colors.red(prefix);
-
-    // Process #{variable} placeholders in the message body
-    const formattedBody = messageBody.replace(/#\{([^}]+)\}/g, (match, varName) => {
-        // Check if variable exists in context
-        if (context.hasOwnProperty(varName)) {
-            // Resolve with actual value and highlight in yellow
-            const value = context[varName];
-            const formattedValue = typeof value === 'string' ? value : String(value);
-            return colors.yellow(formattedValue);
-        } else {
-            // Highlight unresolved variables in yellow
-            return colors.yellow(match);
-        }
-    });
-
-    return formattedPrefix + formattedBody;
-}
 
 /**
  * Build tree from real TestyScript node structures
@@ -179,22 +151,6 @@ function buildTreeFromTestyScript(testyScript: any, results: Record<number, any>
 }
 
 /**
- * Extract expression text from source location
- */
-function extractExpressionFromLocation(sourceCode: string, loc: [number, number] | null, nodeId: number): string {
-    if (!loc) {
-        return `node_${nodeId}`; // Fallback for nodes without location info
-    }
-
-    const [start, length] = loc;
-    if (start < 0 || start + length > sourceCode.length) {
-        return `node_${nodeId}`; // Fallback for invalid locations
-    }
-
-    return sourceCode.substring(start, start + length);
-}
-
-/**
  * Render the expression tree with proper hierarchical structure
  */
 function renderExpressionTree(node: ExpressionNode, dumpSection: string[], depth: number): string[] {
@@ -228,144 +184,4 @@ function renderExpressionTree(node: ExpressionNode, dumpSection: string[], depth
     }
 
     return lines;
-}
-
-/**
- * Format a value for display in the tree
- */
-function formatValue(value: any): ValueInfo {
-    if (value === null) {
-        return { formatted: 'null', shouldDump: false, original: value };
-    }
-
-    if (value === undefined) {
-        return { formatted: 'undefined', shouldDump: false, original: value };
-    }
-
-    if (typeof value === 'string') {
-        const truncated = value.length > 50 ? value.substring(0, 47) + '...' : value;
-        return {
-            formatted: `"${truncated}"`,
-            shouldDump: value.length > 50,
-            original: value
-        };
-    }
-
-    if (typeof value === 'number' || typeof value === 'boolean') {
-        return { formatted: String(value), shouldDump: false, original: value };
-    }
-
-    if (typeof value === 'function') {
-        return { formatted: '[Function]', shouldDump: false, original: value };
-    }
-
-    if (Array.isArray(value)) {
-        const truncated = value.length > 5 ? value.slice(0, 5) : value;
-        const formatted = '[' + truncated.map(v => formatValue(v).formatted).join(', ') +
-                         (value.length > 5 ? ', ...' : '') + ']';
-        return {
-            formatted,
-            shouldDump: value.length > 5 || hasComplexElements(value),
-            original: value
-        };
-    }
-
-    if (typeof value === 'object') {
-        const keys = Object.keys(value);
-        const truncatedKeys = keys.slice(0, 3);
-        const formatted = '{' + truncatedKeys.map(k => {
-            const v = formatValue(value[k]).formatted;
-            return `${k}: ${v}`;
-        }).join(', ') + (keys.length > 3 ? ', ...' : '') + '}';
-
-        return {
-            formatted,
-            shouldDump: keys.length > 3 || getObjectDepth(value) > 2,
-            original: value
-        };
-    }
-
-    return { formatted: String(value), shouldDump: false, original: value };
-}
-
-/**
- * Format a value for the DUMP section
- */
-function formatDumpValue(name: string, value: any): string {
-    const lines: string[] = [];
-
-    if (Array.isArray(value)) {
-        lines.push(`${name} = [`);
-        for (const item of value) {
-            const itemStr = typeof item === 'string' ? `"${item}"` : String(item);
-            lines.push(`  ${itemStr},`);
-        }
-        lines.push(']');
-    } else if (typeof value === 'object' && value !== null) {
-        lines.push(`${name} = {`);
-        for (const [key, val] of Object.entries(value)) {
-            const valStr = typeof val === 'string' ? `"${val}"` :
-                          typeof val === 'object' ? JSON.stringify(val) : String(val);
-            lines.push(`  ${key}: ${valStr},`);
-        }
-        lines.push('}');
-    } else {
-        const valStr = typeof value === 'string' ? `"${value}"` : String(value);
-        lines.push(`${name} = ${valStr}`);
-    }
-
-    return lines.join('\n');
-}
-
-/**
- * Format context expression (mock - would be more sophisticated)
- */
-function formatContextExpression(value: any): string {
-    if (typeof value === 'object' && value.constructor && value.constructor.name !== 'Object') {
-        return `${value.constructor.name}()`;
-    }
-    return 'expression';
-}
-
-/**
- * Format context value line
- */
-function formatContextValue(key: string, value: any, dumpSection: string[]): string {
-    const valueInfo = formatValue(value);
-    if (valueInfo.shouldDump) {
-        dumpSection.push(formatDumpValue(key, value));
-    }
-    return `${key} = ${colors.yellow(valueInfo.formatted)}`;
-}
-
-/**
- * Check if a value is considered falsy for failure detection
- */
-function isFalsy(value: any): boolean {
-    return value === false || value === null || value === undefined || value === 0 || value === '';
-}
-
-/**
- * Check if array has complex elements that should trigger dump
- */
-function hasComplexElements(arr: any[]): boolean {
-    return arr.some(item =>
-        typeof item === 'object' ||
-        (typeof item === 'string' && item.length > 20)
-    );
-}
-
-/**
- * Calculate object nesting depth
- */
-function getObjectDepth(obj: any): number {
-    if (typeof obj !== 'object' || obj === null) return 0;
-
-    let maxDepth = 1;
-    for (const value of Object.values(obj)) {
-        if (typeof value === 'object' && value !== null) {
-            maxDepth = Math.max(maxDepth, 1 + getObjectDepth(value));
-        }
-    }
-    return maxDepth;
 }

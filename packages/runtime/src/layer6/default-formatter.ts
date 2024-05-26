@@ -1,0 +1,166 @@
+/**
+ * Default formatter for Testy validation errors - simple, step-by-step format without colors
+ */
+
+import type { Formatter, ValidationError } from '@cmdr-dev/testy-core';
+import {
+    formatMessageWithVariables,
+    formatStackTraceLocation,
+    formatValue,
+    formatDumpValue,
+    formatContextExpression,
+    extractExpressionFromLocation,
+    isFalsy
+} from './format-utils.js';
+
+interface ExpressionNode {
+    expression: string;
+    value: any;
+    nodeId: number;
+    isFailure: boolean;
+}
+
+/**
+ * Default formatter that provides step-by-step representation of validation failures.
+ * Uses plain text without colors for maximum compatibility.
+ */
+export const DefaultFormatter: Formatter = {
+    format(error: ValidationError): string {
+        const lines: string[] = [];
+        const dumpSection: string[] = [];
+
+        // Header with FAILED message - resolve template variables
+        const header = formatMessageWithVariables(`FAILED: ${error.message}`, error.context);
+        lines.push(header);
+
+        // Stack trace - extract actual caller location from stack
+        const stackTrace = formatStackTraceLocation(error);
+        lines.push(stackTrace);
+        lines.push('');
+
+        // Main expression steps
+        if (error.failedTarget?.testy?.code) {
+            const functionName = 'testy';
+            const expression = error.failedTarget.testy.code;
+
+            lines.push(`${functionName}(${expression}):`);
+
+            // Build sequential steps from the node structure
+            if (Object.keys(error.results).length > 0) {
+                const steps = buildStepsFromTestyScript(error.failedTarget, error.results);
+
+                for (let i = 0; i < steps.length; i++) {
+                    const step = steps[i];
+                    const stepLine = formatStep(i + 1, step, dumpSection);
+                    lines.push(stepLine);
+                }
+            } else {
+                // Simple fallback when no results available
+                lines.push('1. result → false ✗');
+            }
+        }
+
+        // Context/with() sections - only show the declared with() clauses
+        if (error.failedTarget?.with && error.failedTarget.with.length > 0) {
+            for (const withClause of error.failedTarget.with) {
+                lines.push('');
+                lines.push(`with("${withClause.name}", ${withClause.code}):`);
+
+                // Show steps for this with clause if it has nodes
+                if (withClause.nodes && Object.keys(withClause.nodes).length > 0) {
+                    const contextSteps = buildStepsFromNodes(withClause.code, withClause.nodes, error.context);
+                    for (let i = 0; i < contextSteps.length; i++) {
+                        const step = contextSteps[i];
+                        const stepLine = formatStep(i + 1, step, dumpSection);
+                        lines.push(stepLine);
+                    }
+                } else {
+                    // Fallback for simple context values
+                    const value = error.context[withClause.name];
+                    const stepLine = formatSimpleContextStep(1, value, dumpSection);
+                    lines.push(stepLine);
+                }
+            }
+        }
+
+        // DUMP section if needed
+        if (dumpSection.length > 0) {
+            lines.push('');
+            lines.push('DUMP:');
+            lines.push(...dumpSection);
+        }
+
+        return lines.join('\n');
+    }
+};
+
+/**
+ * Build sequential steps from TestyScript node structures
+ */
+function buildStepsFromTestyScript(testyScript: any, results: Record<number, any>): ExpressionNode[] {
+    return buildStepsFromNodes(testyScript.testy.code, testyScript.testy.nodes, results);
+}
+
+/**
+ * Build sequential steps from node structures
+ */
+function buildStepsFromNodes(sourceCode: string, nodes: Record<string, any>, results: Record<number, any>): ExpressionNode[] {
+    const steps: ExpressionNode[] = [];
+
+    // Sort nodes by ID to process in order
+    const sortedNodeIds = Object.keys(nodes)
+        .map(id => parseInt(id, 10))
+        .sort((a, b) => a - b);
+
+    for (const nodeId of sortedNodeIds) {
+        const nodeData = nodes[nodeId];
+        const [parentId, loc, evaluator] = nodeData as [number | null, [number, number] | null, Function];
+
+        const value = results[nodeId];
+        const expression = extractExpressionFromLocation(sourceCode, loc, nodeId);
+
+        // Skip the root node (it's redundant with the function call)
+        if (parentId === null && nodeId === 1) {
+            continue;
+        }
+
+        const step: ExpressionNode = {
+            expression,
+            value,
+            nodeId,
+            isFailure: isFalsy(value)
+        };
+
+        steps.push(step);
+    }
+
+    return steps;
+}
+
+/**
+ * Format a single step
+ */
+function formatStep(stepNumber: number, step: ExpressionNode, dumpSection: string[]): string {
+    const valueInfo = formatValue(step.value);
+
+    if (valueInfo.shouldDump) {
+        const varName = step.expression.split('.').pop() || 'value';
+        dumpSection.push(formatDumpValue(varName, step.value));
+    }
+
+    const failureIndicator = step.isFailure ? ' ✗' : '';
+    return `${stepNumber}. ${step.expression} → ${valueInfo.formatted}${failureIndicator}`;
+}
+
+/**
+ * Format a simple context step (fallback when no node structure available)
+ */
+function formatSimpleContextStep(stepNumber: number, value: any, dumpSection: string[]): string {
+    const valueInfo = formatValue(value);
+
+    if (valueInfo.shouldDump) {
+        dumpSection.push(formatDumpValue('value', value));
+    }
+
+    return `${stepNumber}. ${valueInfo.formatted}`;
+}

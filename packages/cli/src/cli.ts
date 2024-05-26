@@ -6,7 +6,8 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
 import { transformFiles, printSummary, TransformConfig } from './transform.js';
-import { getLogger } from '@cmdr-dev/testy-shared';
+import { generateConfig, ConfigGeneratorOptions } from './config-generator.js';
+import { getLogger, resetConfig } from '@cmdr-dev/testy-shared';
 
 const logger = getLogger('testy-cli');
 
@@ -95,6 +96,54 @@ export function createProgram(): Command {
             process.exit(1);
         });
 
+    // Config command group
+    const configCommand = program
+        .command('config')
+        .description('Configuration management commands');
+
+    // Config init command
+    configCommand
+        .command('init')
+        .description('Generate a Testy configuration file')
+        .option('-f, --format <format>', 'Output format: ts, js, json', 'ts')
+        .option('-o, --output <file>', 'Output file path (defaults to ./testy.config.<format>)')
+        .option('--force', 'Overwrite existing config file')
+        .option('--minimal', 'Generate minimal config (only runtime section)')
+        .action(async (options: any) => {
+            try {
+                console.log(chalk.blue.bold('🧪 Testy CLI - Config Generator\n'));
+
+                // Reset config to avoid JSON import issues
+                resetConfig();
+
+                const config: ConfigGeneratorOptions = {
+                    format: options.format,
+                    output: options.output,
+                    force: options.force,
+                    minimal: options.minimal
+                };
+
+                if (!['ts', 'js', 'json'].includes(config.format)) {
+                    throw new Error(`Unsupported format: ${config.format}. Use ts, js, or json.`);
+                }
+
+                console.log(`Generating ${config.minimal ? 'minimal ' : ''}Testy configuration file...`);
+                const outputPath = await generateConfig(config);
+
+                console.log(chalk.green(`\n✅ Configuration file generated successfully!`));
+                console.log(`\nFile: ${chalk.cyan(outputPath)}`);
+                console.log(`\nTo use this configuration in your application:`);
+                console.log(`\n  ${chalk.yellow(`import config from '${outputPath.replace(/\\/g, '/')}';`)}`);
+                console.log(`  ${chalk.yellow(`import { overrideTestyConfig } from '@cmdr-dev/testy-shared';`)}`);
+                console.log(`  ${chalk.yellow(`overrideTestyConfig(config);`)}`);
+
+            } catch (error: any) {
+                logger.error(`Config generation failed: ${error.message}`);
+                console.error(chalk.red(`\n❌ Error: ${error.message}`));
+                process.exit(1);
+            }
+        });
+
     // Info command
     program
         .command('info')
@@ -112,11 +161,14 @@ export function createProgram(): Command {
             console.log('  • Batch processing with glob patterns');
             console.log('  • Dry-run mode for safe testing');
             console.log('  • Preserve or flatten directory structures');
+            console.log('  • Generate project configuration files');
             console.log('');
             console.log(chalk.bold('Examples:'));
             console.log('  testy-cli transform src/**/*.js --output dist/');
             console.log('  testy-cli transform "src/*.ts" --format esm --verbose');
             console.log('  testy-cli transform . --dry-run --no-imports');
+            console.log('  testy-cli config init --format ts');
+            console.log('  testy-cli config init --output ./config/testy.config.js --force');
             console.log('');
             console.log('For more help: testy-cli --help');
         });
