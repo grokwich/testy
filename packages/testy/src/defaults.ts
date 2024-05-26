@@ -25,7 +25,9 @@ import { getInstanceConfig } from '@cmdr-dev/testy-shared';
 export const assert = createTesty({
     name: 'assert',
     get enabled() {
-        return getInstanceConfig('assert').enabled;
+        const config = getInstanceConfig('assert');
+        // Convert mode to enabled boolean, defaulting to true if undefined
+        return config.enabled ?? (config.mode !== 'disabled' && config.mode !== 'erased');
     }
 });
 
@@ -46,6 +48,8 @@ export const assert = createTesty({
 export const testy = createTesty({
     name: 'testy',
     get enabled() {
-        return getInstanceConfig('testy').enabled;
+        const config = getInstanceConfig('testy');
+        // Convert mode to enabled boolean, defaulting to true if undefined
+        return config.enabled ?? (config.mode !== 'disabled' && config.mode !== 'erased');
     }
 });

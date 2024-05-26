@@ -6,7 +6,8 @@ import chalk from 'chalk';
 import { getRuntimeConfig } from './config.js';
 
 function conditionalChalk(colorFn: Function, text: string): string {
-    return getRuntimeConfig().format.colors ? colorFn(text) : text;
+    const config = getRuntimeConfig();
+    return config.format?.colors ? colorFn(text) : text;
 }
 
 export const colors = {
