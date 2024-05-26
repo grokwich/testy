@@ -391,6 +391,12 @@ describe('GraphFormatter', () => {
 
             const result = GraphFormatter.format(error);
 
+            // Log the formatted result for inspection
+            console.log('\n🔍 GraphFormatter Output with Template Variables:');
+            console.log('─'.repeat(60));
+            console.log(result);
+            console.log('─'.repeat(60));
+
             // Verify colors are present
             expect(hasAnsiColors(result)).toBe(true);
 

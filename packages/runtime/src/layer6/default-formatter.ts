@@ -4,12 +4,11 @@
 
 import type { Formatter, ValidationError } from '@cmdr-dev/testy-core';
 import {
+    extractExpressionFromLocation,
+    formatDumpValue,
     formatMessageWithVariables,
     formatStackTraceLocation,
     formatValue,
-    formatDumpValue,
-    formatContextExpression,
-    extractExpressionFromLocation,
     isFalsy
 } from './format-utils.js';
 
@@ -22,14 +21,15 @@ interface ExpressionNode {
 
 /**
  * Default formatter that provides step-by-step representation of validation failures.
- * Uses plain text without colors for maximum compatibility.
+ * Uses a simple, numbered format that's easy to read and understand.
+ * This formatter does not use colors, making it suitable for CI environments and logs.
  */
 export const DefaultFormatter: Formatter = {
     format(error: ValidationError): string {
         const lines: string[] = [];
         const dumpSection: string[] = [];
 
-        // Header with FAILED message - resolve template variables
+        // Header with FAILED message - resolve template variables without colors
         const header = formatMessageWithVariables(`FAILED: ${error.message}`, error.context);
         lines.push(header);
 
@@ -46,8 +46,9 @@ export const DefaultFormatter: Formatter = {
             lines.push(`${functionName}(${expression}):`);
 
             // Build sequential steps from the node structure
+            let steps: ExpressionNode[] = [];
             if (Object.keys(error.results).length > 0) {
-                const steps = buildStepsFromTestyScript(error.failedTarget, error.results);
+                steps = buildStepsFromTestyScript(error.failedTarget, error.results);
 
                 for (let i = 0; i < steps.length; i++) {
                     const step = steps[i];
@@ -58,9 +59,14 @@ export const DefaultFormatter: Formatter = {
                 // Simple fallback when no results available
                 lines.push('1. result → false ✗');
             }
+
+            // For simple cases with no steps, add a failure indicator
+            if (steps.length === 0 && error.results[1] === false) {
+                lines.push('1. result → false ✗');
+            }
         }
 
-        // Context/with() sections - only show the declared with() clauses
+        // Context/with() sections - show both declared with() clauses and context variables
         if (error.failedTarget?.with && error.failedTarget.with.length > 0) {
             for (const withClause of error.failedTarget.with) {
                 lines.push('');
@@ -81,6 +87,24 @@ export const DefaultFormatter: Formatter = {
                     lines.push(stepLine);
                 }
             }
+        }
+
+        // Also show context variables that weren't explicitly declared in with() clauses
+        for (const [key, value] of Object.entries(error.context)) {
+            // Skip if this context variable was already shown in a with() clause
+            if (error.failedTarget?.with?.some(w => w.name === key)) {
+                continue;
+            }
+
+            lines.push('');
+            lines.push(`with("${key}", ${key}):`);
+
+            const valueInfo = formatValue(value);
+            if (valueInfo.shouldDump) {
+                dumpSection.push(formatDumpValue(key, value));
+            }
+
+            lines.push(`1. ${valueInfo.formatted}`);
         }
 
         // DUMP section if needed

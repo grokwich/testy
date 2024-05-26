@@ -38,14 +38,11 @@ export function __testy_validate(testyScript: TestyScript | undefined, context: 
             'transformation. Please report this issue with a reproducible example.'
         );
     }
-    // Debug log the input
     logger.debug('Validating TestyScript:', {
-        testyScript: JSON.stringify(testyScript, (key, value) => {
-            // Skip functions in the output to avoid circular references
-            return typeof value === 'function' ? '[Function]' : value;
-        }, 2),
+        testyScript,
         context
     });
+
 
     // Skip if disabled
     if (testyScript.enabled === false) {
