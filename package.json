@@ -11,6 +11,9 @@
         "test": "turbo run test",
         "test:coverage": "turbo run test:coverage",
         "clean": "turbo run clean && rm -f packages/*/tsconfig.tsbuildinfo",
+        "clean:node": "rm -rf node_modules && find packages -name 'node_modules' -type d -prune -exec rm -rf '{}' +",
+        "clean:turbo": "find . -name '.turbo' -type d -prune -exec rm -rf '{}' +",
+        "clean:mess": "node scripts/clean-generated.cjs",
         "lint": "turbo run lint",
         "cloc": "npx cloc . --exclude-list-file=.gitignore --exclude-dir=node_modules,.git"
     },

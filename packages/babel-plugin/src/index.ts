@@ -6,3 +6,6 @@
  */
 
 export { default } from './layer5/plugin.js';
+
+// Export utils for testing purposes
+export * as utils from './utils/index.js';

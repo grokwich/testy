@@ -20,6 +20,7 @@
         "@babel/parser": "^7.27.2",
         "@babel/traverse": "^7.27.1",
         "@babel/types": "^7.27.1",
-        "@cmdr-dev/testy-shared": "workspace:*"
+        "@cmdr-dev/testy-shared": "workspace:*",
+        "@cmdr-dev/testy-core": "workspace:*"
     }
 }

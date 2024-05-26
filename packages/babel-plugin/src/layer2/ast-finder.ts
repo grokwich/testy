@@ -162,7 +162,6 @@ export function isTestyCall(path: NodePath): boolean {
             });
         }
     }
-
     return isOfficialFactory || isClientFactory || isDirectImport;
 }
 

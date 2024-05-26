@@ -10,3 +10,8 @@ export {
     findNodes,
     getLocation
 } from './babel-helpers.js';
+
+export {
+    createTestyScriptFromDSL,
+    createValidationErrorFromDSL
+} from './testy-script-utils.js';

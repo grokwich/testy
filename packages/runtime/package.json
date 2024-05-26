@@ -24,6 +24,7 @@
     },
     "devDependencies": {
         "@types/chalk": "^2.2.4",
-        "@cmdr-dev/testy-test-utils": "workspace:*"
+        "@cmdr-dev/testy-test-utils": "workspace:*",
+        "@cmdr-dev/testy-babel-plugin": "workspace:*"
     }
 }

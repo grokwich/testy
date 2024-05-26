@@ -41,8 +41,9 @@ describe('L4: TestyScript Generator', () => {
 
             // Verify it's a call expression
             expect(result.type).toBe('CallExpression');
-            expect((result.callee as t.Identifier).name).toBe('__testy_validate');
-            expect(result.arguments.length).toBe(1);
+            expect((result as t.CallExpression).callee.type).toBe('Identifier');
+            expect(((result as t.CallExpression).callee as t.Identifier).name).toBe('__testy_validate');
+            expect((result as t.CallExpression).arguments.length).toBe(1);
         });
 
         it('should use the provided identifier if given', () => {
@@ -72,7 +73,8 @@ describe('L4: TestyScript Generator', () => {
             const result = generateTestyScript(testyTarget, customId);
 
             // Verify it uses the custom identifier
-            expect((result.callee as t.Identifier).name).toBe('customValidate');
+            expect(result.type).toBe('CallExpression');
+            expect(((result as t.CallExpression).callee as t.Identifier).name).toBe('customValidate');
         });
     });
 
@@ -112,8 +114,11 @@ describe('L4: TestyScript Generator', () => {
             // Generate the script
             const result = generateTestyScript(testyTarget, null);
 
+            // Ensure we have a CallExpression
+            expect(result.type).toBe('CallExpression');
+
             // Get the object expression (first argument)
-            const objExpr = result.arguments[0] as t.ObjectExpression;
+            const objExpr = (result as t.CallExpression).arguments[0] as t.ObjectExpression;
 
             // Find the validation property
             const testyProp = objExpr.properties.find(
@@ -186,8 +191,11 @@ describe('L4: TestyScript Generator', () => {
             // Generate the script
             const result = generateTestyScript(testyTarget, null);
 
+            // Ensure we have a CallExpression
+            expect(result.type).toBe('CallExpression');
+
             // Get the object expression (first argument)
-            const objExpr = result.arguments[0] as t.ObjectExpression;
+            const objExpr = (result as t.CallExpression).arguments[0] as t.ObjectExpression;
 
             // Find the with property
             const withProp = objExpr.properties.find(
@@ -246,8 +254,11 @@ describe('L4: TestyScript Generator', () => {
             // Generate the script
             const result = generateTestyScript(testyTarget, null);
 
+            // Ensure we have a CallExpression
+            expect(result.type).toBe('CallExpression');
+
             // Get the object expression (first argument)
-            const objExpr = result.arguments[0] as t.ObjectExpression;
+            const objExpr = (result as t.CallExpression).arguments[0] as t.ObjectExpression;
 
             // Check for msg property
             const msgProp = objExpr.properties.find(
@@ -303,8 +314,11 @@ describe('L4: TestyScript Generator', () => {
             // Generate the script
             const result = generateTestyScript(testyTarget, null);
 
+            // Ensure we have a CallExpression
+            expect(result.type).toBe('CallExpression');
+
             // Get the object expression (first argument)
-            const objExpr = result.arguments[0] as t.ObjectExpression;
+            const objExpr = (result as t.CallExpression).arguments[0] as t.ObjectExpression;
 
             // Find the testy property
             const testyProp = objExpr.properties.find(

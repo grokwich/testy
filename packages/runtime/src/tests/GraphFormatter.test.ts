@@ -10,6 +10,8 @@ import { ValidationError } from '@cmdr-dev/testy-core';
 import type { TestyScript } from '@cmdr-dev/testy-core';
 import { overrideTestyConfig, resetConfig } from '@cmdr-dev/testy-shared';
 import { stripAnsi, hasAnsiColors, extractAnsiCodes } from '@cmdr-dev/testy-test-utils';
+import { utils } from '@cmdr-dev/testy-babel-plugin';
+const { createValidationErrorFromDSL } = utils;
 import { GraphFormatter } from '../layer6/graph-formatter.js';
 
 describe('GraphFormatter', () => {
@@ -35,10 +37,9 @@ describe('GraphFormatter', () => {
         });
 
         it('should format simple validation error with message', () => {
-            const target = createMockTarget('x > 5');
-            const error = new ValidationError(
+            const error = createValidationErrorFromDSL(
+                'testy(x > 5).msg("Value must be greater than 5")',
                 'Test validation failed',
-                target,
                 {},
                 { 1: false }
             );

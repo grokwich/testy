@@ -49,6 +49,21 @@ interface PluginOptions {
      * Useful for testing environments like vm.Script where dependencies are injected manually.
      */
     includeImports?: boolean;
+
+    /**
+     * Output format for the transformed code.
+     * - 'wrapper': Generate __testy_validate() call with TestyScript object (default)
+     * - 'object': Generate only the TestyScript object without the wrapper call
+     * Useful for testing and analysis where you need direct access to the TestyScript object.
+     */
+    outputFormat?: 'wrapper' | 'object';
+
+    /**
+     * When true, processes any call that looks like testy() regardless of import context.
+     * Useful for testing utilities that transform raw DSL code without proper imports.
+     * Should only be used in controlled testing environments.
+     */
+    forceProcessTestyCalls?: boolean;
 }
 
 /**
@@ -58,8 +73,34 @@ const DEFAULT_OPTIONS: PluginOptions = {
     enabled: true,
     importPath: '@cmdr-dev/testy-runtime',
     moduleFormat: 'auto',
-    includeImports: true
+    includeImports: true,
+    outputFormat: 'wrapper'
 };
+
+/**
+ * Check if a call expression looks like a testy call based on function name only.
+ * This is a more permissive check used when forceProcessTestyCalls is enabled.
+ */
+function looksLikeTestyCall(path: any): boolean {
+    if (!path.node.callee) {
+        return false;
+    }
+
+    // Check for direct identifier calls like testy() or assert()
+    if (path.node.callee.type === 'Identifier') {
+        const name = path.node.callee.name;
+        return name === 'testy' || name === 'assert';
+    }
+
+    // Check for member expression calls like obj.testy()
+    if (path.node.callee.type === 'MemberExpression' &&
+        path.node.callee.property &&
+        path.node.callee.property.type === 'Identifier') {
+        return path.node.callee.property.name === 'testy';
+    }
+
+    return false;
+}
 
 /**
  * Debug utility to log AST path information
@@ -296,8 +337,32 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                         return;
                     }
 
-                    // First check if this is a Testy call using our identification rules
-                    if (!isTestyCall(path)) {
+                    // Check if this is a Testy call using our identification rules
+                    // or if we should force process calls that look like testy calls
+                    let shouldProcess = false;
+
+                    if (options.forceProcessTestyCalls) {
+                        // In force mode, use the more permissive check
+                        shouldProcess = looksLikeTestyCall(path);
+                        if (shouldProcess) {
+                            logger.debug(`Force processing testy-like call at ${path.node.loc?.start.line}:${path.node.loc?.start.column}`);
+                        }
+                    } else {
+                        // Normal mode: use strict validation
+                        shouldProcess = isTestyCall(path);
+                    }
+
+                    if (!shouldProcess) {
+                        // Check if this looks like a testy or assert call but wasn't recognized
+                        if (path.node.callee &&
+                            ((path.node.callee.type === 'Identifier' &&
+                              (path.node.callee.name === 'testy' || path.node.callee.name === 'assert')) ||
+                             (path.node.callee.type === 'MemberExpression' &&
+                              path.node.callee.property &&
+                              path.node.callee.property.name === 'testy'))) {
+                            const location = path.node.loc ? `${path.node.loc.start.line}:${path.node.loc.start.column}` : 'unknown';
+                            logger.info(`Found function call '${path.node.callee.name || 'testy'}()' at ${location} but it was not recognized as a Testy call. This may be a regular function with the same name.`);
+                        }
                         return;
                     }
 
@@ -317,8 +382,13 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                         true // suppress errors in production
                     );
 
-                    // Transform to __testy_validate call
-                    const testyCall = generateTestyScript(testyTarget, testyEvaluatorIdentifier);
+                    // Transform to __testy_validate call or just the TestyScript object
+                    const outputFormat = options.outputFormat || DEFAULT_OPTIONS.outputFormat;
+                    const testyCall = generateTestyScript(
+                        testyTarget,
+                        testyEvaluatorIdentifier,
+                        { outputFormat }
+                    );
 
                     // Mark as processed to avoid re-processing
                     (testyCall as any).skipProcessing = true;

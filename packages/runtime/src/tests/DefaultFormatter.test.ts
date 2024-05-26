@@ -10,6 +10,8 @@ import { ValidationError } from '@cmdr-dev/testy-core';
 import type { TestyScript } from '@cmdr-dev/testy-core';
 import { overrideTestyConfig, resetConfig } from '@cmdr-dev/testy-shared';
 import { stripAnsi, hasAnsiColors, extractAnsiCodes } from '@cmdr-dev/testy-test-utils';
+import { utils } from '@cmdr-dev/testy-babel-plugin';
+const { createTestyScriptFromDSL, createValidationErrorFromDSL } = utils;
 import { DefaultFormatter } from '../layer6/default-formatter.js';
 
 describe('DefaultFormatter', () => {
@@ -35,10 +37,9 @@ describe('DefaultFormatter', () => {
         });
 
         it('should format simple validation error with message', () => {
-            const target = createMockTarget('x > 5');
-            const error = new ValidationError(
+            const error = createValidationErrorFromDSL(
+                'testy(x > 5).msg("Value must be greater than 5")',
                 'Test validation failed',
-                target,
                 {},
                 { 1: false }
             );
@@ -86,13 +87,11 @@ describe('DefaultFormatter', () => {
         });
 
         it('should format single node result', () => {
-            const target = createMockTarget('x > 5');
-            const results = { 1: false };
-            const error = new ValidationError(
+            const error = createValidationErrorFromDSL(
+                'testy(x > 5)',
                 'Validation failed',
-                target,
                 {},
-                results
+                { 1: false }
             );
 
             const result = DefaultFormatter.format(error);
@@ -474,6 +473,136 @@ describe('DefaultFormatter', () => {
 
             // Check for testy() call
             expect(lines[3]).toMatch(/^testy\(/);
+        });
+    });
+
+    describe('Real DSL transformation tests', () => {
+        beforeEach(() => {
+            resetConfig();
+            overrideTestyConfig({ format: { colors: false } });
+        });
+
+        it('should format validation error from real DSL transformation', () => {
+            // Create a TestyScript from DSL code
+            const dslCode = `
+                testy(user.age >= minAge)
+                    .msg("User #{userName} (age #{userAge}) must be at least #{minAge}")
+                    .with("minAge", CONFIG.MIN_USER_AGE)
+                    .with("userAge", user.age)
+                    .with("userName", user.name)
+            `;
+
+            // Context values
+            const context = {
+                user: {
+                    name: "Alice",
+                    age: 16,
+                    id: "123",
+                    status: "pending"
+                },
+                CONFIG: {
+                    MIN_USER_AGE: 18,
+                    MAX_USER_AGE: 65
+                },
+                minAge: 18,
+                userAge: 16,
+                userName: "Alice"
+            };
+
+            // Create TestyScript from DSL
+            const testyScript = createTestyScriptFromDSL(dslCode);
+
+            // Create a ValidationError with the TestyScript and context
+            const error = new ValidationError(
+                'User Alice (age 16) must be at least 18',
+                testyScript,
+                context,
+                {
+                    1: false,                                // Root expression result (user.age >= minAge)
+                    2: 16,                                   // user.age
+                    3: 18,                                   // minAge
+                    4: { name: "Alice", age: 16, id: "123", status: "pending" }, // user
+                    5: 18,                                   // CONFIG.MIN_USER_AGE
+                    6: { MIN_USER_AGE: 18, MAX_USER_AGE: 65 } // CONFIG
+                }
+            );
+
+            const result = DefaultFormatter.format(error);
+
+            // Log the formatted result for inspection
+            console.log('\n🔍 DefaultFormatter Output with Real DSL Transformation:');
+            console.log('─'.repeat(60));
+            console.log(result);
+            console.log('─'.repeat(60));
+
+            // Verify the DefaultFormatter's step-by-step structure
+            expect(result).toContain('FAILED: User Alice (age 16) must be at least 18');
+            expect(result).toContain('testy(user.age >= minAge):');
+            expect(result).toContain('user.age → 16');
+            expect(result).toContain('minAge → 18');
+            expect(result).toContain('with("minAge", CONFIG.MIN_USER_AGE):');
+            expect(result).toContain('with("userAge", user.age):');
+            expect(result).toContain('with("userName", user.name):');
+        });
+
+        it('should format complex boolean logic with real DSL transformation', () => {
+            // Create a TestyScript from DSL code with complex boolean logic
+            const dslCode = `
+                testy(user.age >= minAge && user.status === "active")
+                    .msg("User #{userName} must be at least #{minAge} and have active status (current: #{status})")
+                    .with("minAge", CONFIG.MIN_USER_AGE)
+                    .with("userName", user.name)
+                    .with("status", user.status)
+            `;
+
+            // Context values
+            const context = {
+                user: {
+                    name: "Bob",
+                    age: 20,
+                    status: "pending"
+                },
+                CONFIG: {
+                    MIN_USER_AGE: 18
+                },
+                minAge: 18,
+                userName: "Bob",
+                status: "pending"
+            };
+
+            // Create TestyScript from DSL
+            const testyScript = createTestyScriptFromDSL(dslCode);
+
+            // Create a ValidationError with the TestyScript and context
+            const error = new ValidationError(
+                'User Bob must be at least 18 and have active status (current: pending)',
+                testyScript,
+                context,
+                {
+                    1: false,                // Root expression result (user.age >= minAge && user.status === "active")
+                    2: true,                 // user.age >= minAge
+                    3: 20,                   // user.age
+                    4: 18,                   // minAge
+                    5: false,                // user.status === "active"
+                    6: "pending",            // user.status
+                    7: "active",             // "active" literal
+                    8: { name: "Bob", age: 20, status: "pending" }, // user
+                    9: 18,                   // CONFIG.MIN_USER_AGE
+                    10: { MIN_USER_AGE: 18 } // CONFIG
+                }
+            );
+
+            const result = DefaultFormatter.format(error);
+
+            // Verify the DefaultFormatter's step-by-step structure
+            expect(result).toContain('FAILED: User Bob must be at least 18 and have active status (current: pending)');
+            expect(result).toContain('testy(user.age >= minAge && user.status === "active"):');
+            expect(result).toContain('user.age → 20');
+            expect(result).toContain('minAge → 18');
+            expect(result).toContain('user.status → "pending"');
+            expect(result).toContain('with("minAge", CONFIG.MIN_USER_AGE):');
+            expect(result).toContain('with("userName", user.name):');
+            expect(result).toContain('with("status", user.status):');
         });
     });
 

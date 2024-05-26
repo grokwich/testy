@@ -13,16 +13,25 @@ import { TestyTarget, TestyScript, resolve, PARENT, LOC, EVAL } from '@cmdr-dev/
  *
  * @param testyTarget Testy Target to convert to TestyScript and then to BabelAST.
  * @param testyTestyId Identifier for the __testy_validate function
+ * @param options Plugin options
  * @returns Babel-AST node for the complete Javascript representation.
  */
 export function generateTestyScript(
     testyTarget: TestyTarget,
-    testyTestyId: t.Identifier | null
-): t.CallExpression {
+    testyTestyId: t.Identifier | null,
+    options?: { outputFormat?: 'wrapper' | 'object' }
+): t.CallExpression | t.ObjectExpression {
     // Create a object expression representing the TestyScript
     const scriptArg = targetToScriptAST(testyTarget);
 
-    // Create the function call
+    // If outputFormat is 'object', return just the TestyScript object
+    if (options?.outputFormat === 'object') {
+        // Mark as processed to prevent chain methods from being added
+        (scriptArg as any).skipProcessing = true;
+        return scriptArg;
+    }
+
+    // Otherwise, create the function call (default behavior)
     const callExpr = t.callExpression(
         testyTestyId || t.identifier('__testy_validate'),
         [scriptArg]
