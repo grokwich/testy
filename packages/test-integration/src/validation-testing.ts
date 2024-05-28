@@ -5,9 +5,15 @@
  * and validation scenarios, particularly for testing ValidationError cases.
  */
 
-import { PluginOptions, utils } from '@cmdr-dev/testy-babel-plugin';
 import { ValidationError } from '@cmdr-dev/testy-core';
+import { utils } from '@cmdr-dev/testy-babel-plugin';
 import { evalTransformedJSCode } from './eval-transformed-code.js';
+
+// Define interface locally to avoid circular dependencies
+interface PluginOptions {
+    moduleFormat?: 'esm' | 'cjs';
+    includeImports?: boolean;
+}
 
 /**
  * Transform DSL code and execute it, expecting successful execution.

@@ -11,6 +11,7 @@ import {
     formatValue,
     isFalsy
 } from './format-utils.js';
+import { getLogger } from '@cmdr-dev/testy-shared';
 
 interface ExpressionNode {
     expression: string;
@@ -18,6 +19,9 @@ interface ExpressionNode {
     nodeId: number;
     isFailure: boolean;
 }
+
+const logger = getLogger("runtime:default-formatter")
+
 
 /**
  * Default formatter that provides step-by-step representation of validation failures.
@@ -114,7 +118,10 @@ export const DefaultFormatter: Formatter = {
             lines.push(...dumpSection);
         }
 
-        return lines.join('\n');
+        const finalReport = lines.join('\n');
+        logger.debug("*** Error Report (Default):\n" + finalReport)
+
+        return finalReport;
     }
 };
 
@@ -143,6 +150,7 @@ function buildStepsFromNodes(sourceCode: string, nodes: Record<string, any>, res
         const value = results[nodeId];
         const expression = extractExpressionFromLocation(sourceCode, loc, nodeId);
 
+        // Skip root nodes (they will be handled separately)
         if (parentId === null) {
             continue;
         }
@@ -155,6 +163,21 @@ function buildStepsFromNodes(sourceCode: string, nodes: Record<string, any>, res
         };
 
         steps.push(step);
+    }
+
+    // Also add the root node result if it's a failure
+    const rootNodeId = sortedNodeIds.find(id => nodes[id][0] === null);
+    if (rootNodeId && isFalsy(results[rootNodeId])) {
+        const rootNodeData = nodes[rootNodeId];
+        const [, loc] = rootNodeData as [number | null, [number, number] | null, Function];
+        const rootExpression = extractExpressionFromLocation(sourceCode, loc, rootNodeId);
+
+        steps.unshift({
+            expression: rootExpression || sourceCode,
+            value: results[rootNodeId],
+            nodeId: rootNodeId,
+            isFailure: true
+        });
     }
 
     return steps;

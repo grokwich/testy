@@ -75,37 +75,15 @@ importers:
       '@babel/generator':
         specifier: ^7.27.1
         version: 7.27.1
+      '@cmdr-dev/testy-runtime':
+        specifier: workspace:*
+        version: link:../runtime
       '@cmdr-dev/testy-test-utils':
         specifier: workspace:*
         version: link:../test-utils
       '@types/babel__generator':
         specifier: ^7.27.0
         version: 7.27.0
-
-  packages/babel-plugin-test:
-    dependencies:
-      '@babel/core':
-        specifier: ^7.27.1
-        version: 7.27.1
-      '@babel/parser':
-        specifier: ^7.27.2
-        version: 7.27.2
-      '@babel/traverse':
-        specifier: ^7.27.1
-        version: 7.27.1
-      '@babel/types':
-        specifier: ^7.27.1
-        version: 7.27.1
-      '@cmdr-dev/testy-babel-plugin':
-        specifier: workspace:*
-        version: link:../babel-plugin
-      '@cmdr-dev/testy-core':
-        specifier: workspace:*
-        version: link:../core
-    devDependencies:
-      '@types/babel__core':
-        specifier: ^7.20.5
-        version: 7.20.5
 
   packages/cli:
     dependencies:
@@ -165,9 +143,6 @@ importers:
         specifier: ^5.4.1
         version: 5.4.1
     devDependencies:
-      '@cmdr-dev/testy-test-utils':
-        specifier: workspace:*
-        version: link:../test-utils
       '@types/chalk':
         specifier: ^2.2.4
         version: 2.2.4
@@ -184,8 +159,11 @@ importers:
         specifier: workspace:*
         version: link:../core
 
-  packages/test-utils:
-    dependencies:
+  packages/test-integration:
+    devDependencies:
+      '@babel/core':
+        specifier: ^7.27.1
+        version: 7.27.1
       '@babel/parser':
         specifier: ^7.27.2
         version: 7.27.2
@@ -204,6 +182,30 @@ importers:
       '@cmdr-dev/testy-runtime':
         specifier: workspace:*
         version: link:../runtime
+      '@cmdr-dev/testy-shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@cmdr-dev/testy-test-utils':
+        specifier: workspace:*
+        version: link:../test-utils
+      '@types/babel__core':
+        specifier: ^7.20.5
+        version: 7.20.5
+
+  packages/test-utils:
+    dependencies:
+      '@babel/parser':
+        specifier: ^7.27.2
+        version: 7.27.2
+      '@babel/traverse':
+        specifier: ^7.27.1
+        version: 7.27.1
+      '@babel/types':
+        specifier: ^7.27.1
+        version: 7.27.1
+      '@cmdr-dev/testy-core':
+        specifier: workspace:*
+        version: link:../core
       '@cmdr-dev/testy-shared':
         specifier: workspace:*
         version: link:../shared

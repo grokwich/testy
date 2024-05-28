@@ -23,7 +23,6 @@
         "chalk": "^5.4.1"
     },
     "devDependencies": {
-        "@types/chalk": "^2.2.4",
-        "@cmdr-dev/testy-test-utils": "workspace:*"
+        "@types/chalk": "^2.2.4"
     }
 }

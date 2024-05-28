@@ -60,7 +60,7 @@ The transformation pipeline is implemented across several packages, each respons
    - Implements the `__testy_validate` function
    - Depends on testy-core for types
 
-4. **@cmdr-dev/testy-babel-plugin-test**:
+4. **@cmdr-dev/testy-test-integration**:
    - Contains tests for all layers
    - Integration tests for the full pipeline
    - Depends on all other packages

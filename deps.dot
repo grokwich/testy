@@ -3,8 +3,8 @@ digraph G {
   "babel-plugin" -> "core";
   "babel-plugin" -> "shared";
   "core" -> "shared";
-  "babel-plugin-test" -> "core";
-  "babel-plugin-test" -> "babel-plugin";
+  "test-integration" -> "core";
+  "test-integration" -> "babel-plugin";
   "testy" -> "core";
   "testy" -> "babel-plugin";
   "testy" -> "shared";

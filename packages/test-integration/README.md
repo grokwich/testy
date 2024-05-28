@@ -19,7 +19,7 @@ The tests in this package focus exclusively on:
 ## Test Organization
 
 ```
-packages/babel-plugin-test/
+packages/test-integration/
 ├── src/
 │   ├── integration.test.ts    # Integration tests for the complete pipeline
 │   ├── runtime.test.ts        # Layer 5: Runtime validation tests

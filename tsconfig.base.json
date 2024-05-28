@@ -14,9 +14,10 @@
         "paths": {
             "@cmdr-dev/testy-core": ["packages/core/src"],
             "@cmdr-dev/testy-babel-plugin": ["packages/babel-plugin/src"],
+            "@cmdr-dev/testy-runtime": ["packages/runtime/src"],
             "@cmdr-dev/testy-test-utils": ["packages/test-utils/src"],
             "@cmdr-dev/testy-shared": ["packages/shared/src"],
-            "@cmdr-dev/testy-babel-plugin-test": ["packages/babel-plugin-test/src"],
+            "@cmdr-dev/testy-test-integration": ["packages/test-integration/src"],
             "@cmdr-dev/testy-test-fixtures": ["packages/test-fixtures/src"],
             "@cmdr-dev/testy": ["packages/testy/src"]
         },

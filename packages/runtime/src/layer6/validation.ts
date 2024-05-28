@@ -333,7 +333,7 @@ function evaluateScriptNodesWithResults(
  */
 function formatErrorMessage(testyScript: TestyScript, context: Record<string, any>): string {
     if (!testyScript.msg) {
-        return "Validation failed";
+        return "Test validation failed";
     }
 
     // Process #{variable} placeholders and resolve to actual values

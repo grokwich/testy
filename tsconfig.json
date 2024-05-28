@@ -5,7 +5,7 @@
         { "path": "packages/core" },
         { "path": "packages/test-utils" },
         { "path": "packages/babel-plugin" },
-        { "path": "packages/babel-plugin-test" },
+        { "path": "packages/test-integration" },
         { "path": "packages/testy" }
     ]
 }

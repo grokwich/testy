@@ -3,7 +3,7 @@
  */
 
 import type { Formatter, ValidationError } from '@cmdr-dev/testy-core';
-import { colors } from '@cmdr-dev/testy-shared';
+import { colors, getLogger } from '@cmdr-dev/testy-shared';
 import {
     formatMessageWithVariablesColored,
     formatStackTraceLocation,
@@ -23,6 +23,8 @@ interface ExpressionNode {
     isFailure: boolean;
     nodeId: number;
 }
+
+const logger = getLogger("runtime:graph-formatter")
 
 /**
  * Graph-style formatter that provides visual tree representation of validation failures.
@@ -90,7 +92,10 @@ export const GraphFormatter: Formatter = {
             lines.push(...dumpSection);
         }
 
-        return lines.join('\n');
+        const finalReport = lines.join('\n');
+        logger.debug("*** Error Report (Graph):\n" + finalReport)
+
+        return finalReport;
     }
 };
 

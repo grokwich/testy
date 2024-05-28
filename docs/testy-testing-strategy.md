@@ -28,10 +28,10 @@ packages/babel-plugin/
 │       └── target-validator.ts
 ```
 
-Integration and runtime tests remain in the babel-plugin-test package:
+Integration and runtime tests remain in the test-integration package:
 
 ```
-packages/babel-plugin-test/
+packages/test-integration/
 ├── src/
 │   ├── integration.test.ts    # Integration tests
 │   ├── L5-runtime.test.ts     # Phase 4: Runtime validation tests

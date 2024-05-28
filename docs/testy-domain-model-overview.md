@@ -179,7 +179,7 @@ The Testy system is organized into several packages, each responsible for specif
    - Contains Layer 6 (Runtime Validation)
    - Provides runtime validation functionality
 
-4. **@cmdr-dev/testy-babel-plugin-test**:
+4. **@cmdr-dev/testy-test-integration**:
    - Contains tests for all layers
    - Integration tests for the full pipeline
 

@@ -129,7 +129,7 @@ A set of Expression Nodes are built for the testy() expression and each of the w
 - [Transformation Model](./testy-domain-transformation-model.md)
 
 **Test Coverage**:
-- `babel-plugin-test/src/L5-script-generator.test.ts`: Script generation
+- `test-integration/src/L5-script-generator.test.ts`: Script generation
 
 ### Layer 6: Runtime Validation
 
@@ -152,7 +152,7 @@ A set of Expression Nodes are built for the testy() expression and each of the w
 - [Runtime Validation](./testy-target-validation.md)
 
 **Test Coverage**:
-- `babel-plugin-test/src/L6-runtime.test.ts`: Runtime validation
+- `test-integration/src/L6-runtime.test.ts`: Runtime validation
 
 ## Package Structure
 
@@ -168,7 +168,7 @@ graph TD
     A --> D[shared]
     C[runtime] --> B
     C --> D
-    E[babel-plugin-test] --> A
+    E[test-integration] --> A
     E --> C
     E --> F[test-utils]
     F --> B
@@ -191,7 +191,7 @@ graph TD
    - Provides runtime validation functionality
    - Depends on testy-core for types
 
-4. **@cmdr-dev/testy-babel-plugin-test**:
+4. **@cmdr-dev/testy-test-integration**:
    - Contains tests for all layers
    - Integration tests for the full pipeline
    - Depends on all other packages

@@ -9,7 +9,7 @@ each with a specific responsibility in the validation system:
 packages/
 ├── core/               # Core validation types and runtime
 ├── babel-plugin/      # Babel transformation plugin
-├── babel-plugin-test/ # Plugin test suite
+├── test-integration/ # Plugin test suite
 ├── shared/            # Shared utilities
 └── test-utils/        # Testing utilities
 ```
@@ -26,7 +26,7 @@ Testy is published to npm under the `@cmdr-dev` organization namespace:
    - `@cmdr-dev/testy-babel-plugin`
    - `@cmdr-dev/testy-test-utils`
    - `@cmdr-dev/testy-shared`
-   - `@cmdr-dev/testy-babel-plugin-test`
+   - `@cmdr-dev/testy-test-integration`
 
 This approach provides:
 - Simple installation experience for users: `npm install @cmdr-dev/testy`
@@ -95,7 +95,7 @@ packages/babel-plugin/
 The test packages provide comprehensive testing:
 
 ```
-packages/babel-plugin-test/
+packages/test-integration/
 ├── src/
 │   ├── dsl-parser/        # Phase 1: TestyAST parsing tests
 │   ├── expr-generator/      # Phase 2: Expression node generation tests
@@ -156,7 +156,7 @@ graph TD
     Testy --> E
     A[babel-plugin] --> B[core]
     A --> C[shared]
-    D[babel-plugin-test] --> A
+    D[test-integration] --> A
     D --> E[test-utils]
     E --> B
 ```
