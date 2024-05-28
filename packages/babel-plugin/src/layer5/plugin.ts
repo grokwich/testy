@@ -7,11 +7,11 @@ import * as t from '@babel/types';
 import { getLogger } from '@cmdr-dev/testy-shared';
 
 // Import from our layered architecture
+import { initConfig, isTestyCall } from '../layer2/ast-finder.js';
 import { babelToTestyAST } from '../layer2/index.js';
 import { compileTestyAST } from '../layer4/index.js';
-import { initConfig, isTestyCall } from '../layer2/ast-finder.js';
 // Import locally from layer5
-import { generateTestyScript, targetToScriptAST } from './testy-script-generator.js';
+import { generateValidateCall } from './testy-script-generator.js';
 
 // Module logger
 const logger = getLogger('babel-plugin:transform');
@@ -24,21 +24,16 @@ interface BabelAPI {
 /**
  * Plugin configuration options.
  */
-interface PluginOptions {
+export interface PluginOptions {
     /**
      * Whether to enable the plugin.
      */
     enabled?: boolean;
 
     /**
-     * Import path for the runtime functions.
-     */
-    importPath?: string;
-
-    /**
      * Module format to use for imports.
      * - 'esm': Use ES module imports (import { x } from 'y')
-     * - 'cjs': Use CommonJS imports (const { x } = require('y'))
+     * - 'cjs': Use CommonJS imports (const { x } = await import('y'))
      * - 'auto': Detect based on context (default)
      */
     moduleFormat?: 'esm' | 'cjs' | 'auto';
@@ -49,21 +44,6 @@ interface PluginOptions {
      * Useful for testing environments like vm.Script where dependencies are injected manually.
      */
     includeImports?: boolean;
-
-    /**
-     * Output format for the transformed code.
-     * - 'wrapper': Generate __testy_validate() call with TestyScript object (default)
-     * - 'object': Generate only the TestyScript object without the wrapper call
-     * Useful for testing and analysis where you need direct access to the TestyScript object.
-     */
-    outputFormat?: 'wrapper' | 'object';
-
-    /**
-     * When true, processes any call that looks like testy() regardless of import context.
-     * Useful for testing utilities that transform raw DSL code without proper imports.
-     * Should only be used in controlled testing environments.
-     */
-    forceProcessTestyCalls?: boolean;
 }
 
 /**
@@ -71,15 +51,13 @@ interface PluginOptions {
  */
 const DEFAULT_OPTIONS: PluginOptions = {
     enabled: true,
-    importPath: '@cmdr-dev/testy-runtime',
     moduleFormat: 'auto',
-    includeImports: true,
-    outputFormat: 'wrapper'
+    includeImports: true
 };
 
 /**
  * Check if a call expression looks like a testy call based on function name only.
- * This is a more permissive check used when forceProcessTestyCalls is enabled.
+ * This is a more permissive check used when 'includeImports' is false.
  */
 function looksLikeTestyCall(path: any): boolean {
     if (!path.node.callee) {
@@ -252,11 +230,7 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                     }
 
                     // Create import for __testy_validate if it doesn't exist
-                    const importPath = options.importPath || DEFAULT_OPTIONS.importPath;
-
-                    if (!importPath) {
-                        throw new Error('Import path is required for testy-babel-plugin');
-                    }
+                    const runtimeImport = '@cmdr-dev/testy-runtime'
 
                     // Determine module format to use
                     let moduleFormat = options.moduleFormat || DEFAULT_OPTIONS.moduleFormat;
@@ -301,7 +275,7 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                                 t.identifier('__testy_validate'),
                                 t.identifier('__testy_validate')
                             )],
-                            t.stringLiteral(importPath)
+                            t.stringLiteral(runtimeImport)
                         );
                     } else {
                         // CommonJS require
@@ -316,7 +290,7 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                                 ]),
                                 t.callExpression(
                                     t.identifier('require'),
-                                    [t.stringLiteral(importPath)]
+                                    [t.stringLiteral(runtimeImport)]
                                 )
                             )
                         ]);
@@ -325,7 +299,7 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                     // Add import to the top of the file
                     path.unshiftContainer('body', importNode);
 
-                    logger.debug(`Added ${moduleFormat} import for __testy_validate from ${importPath}`);
+                    logger.debug(`Added ${moduleFormat} import for __testy_validate from ${runtimeImport}`);
                 }
             },
 
@@ -341,15 +315,15 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                     // or if we should force process calls that look like testy calls
                     let shouldProcess = false;
 
-                    if (options.forceProcessTestyCalls) {
+                    if (options?.includeImports) {
+                        // Normal mode: use strict validation
+                        shouldProcess = isTestyCall(path);
+                    } else {
                         // In force mode, use the more permissive check
                         shouldProcess = looksLikeTestyCall(path);
                         if (shouldProcess) {
                             logger.debug(`Force processing testy-like call at ${path.node.loc?.start.line}:${path.node.loc?.start.column}`);
                         }
-                    } else {
-                        // Normal mode: use strict validation
-                        shouldProcess = isTestyCall(path);
                     }
 
                     if (!shouldProcess) {
@@ -382,12 +356,10 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                         true // suppress errors in production
                     );
 
-                    // Transform to __testy_validate call or just the TestyScript object
-                    const outputFormat = options.outputFormat || DEFAULT_OPTIONS.outputFormat;
-                    const testyCall = generateTestyScript(
+                    // Transform to __testy_validate call
+                    const testyCall = generateValidateCall(
                         testyTarget,
-                        testyEvaluatorIdentifier,
-                        { outputFormat }
+                        testyEvaluatorIdentifier
                     );
 
                     // Mark as processed to avoid re-processing

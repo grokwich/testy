@@ -7,10 +7,10 @@
  * 3. Handle various TestyTarget configurations
  */
 
-import { describe, it, expect } from 'vitest';
 import * as t from '@babel/types';
 import { TestyTarget } from '@cmdr-dev/testy-core';
-import { generateTestyScript } from './testy-script-generator.js';
+import { describe, expect, it } from 'vitest';
+import { generateValidateCall } from './testy-script-generator.js';
 
 describe('L4: TestyScript Generator', () => {
     describe('Basic Functionality', () => {
@@ -35,9 +35,7 @@ describe('L4: TestyScript Generator', () => {
             };
 
             // Generate the script
-            const result = generateTestyScript(testyTarget, null);
-            // console.log("Basic Functionality:")
-            // console.dir(result, {depth:null})
+            const result = generateValidateCall(testyTarget, null);
 
             // Verify it's a call expression
             expect(result.type).toBe('CallExpression');
@@ -70,7 +68,7 @@ describe('L4: TestyScript Generator', () => {
             const customId = t.identifier('customValidate');
 
             // Generate the script with custom identifier
-            const result = generateTestyScript(testyTarget, customId);
+            const result = generateValidateCall(testyTarget, customId);
 
             // Verify it uses the custom identifier
             expect(result.type).toBe('CallExpression');
@@ -112,7 +110,7 @@ describe('L4: TestyScript Generator', () => {
             };
 
             // Generate the script
-            const result = generateTestyScript(testyTarget, null);
+            const result = generateValidateCall(testyTarget, null);
 
             // Ensure we have a CallExpression
             expect(result.type).toBe('CallExpression');
@@ -189,7 +187,7 @@ describe('L4: TestyScript Generator', () => {
             };
 
             // Generate the script
-            const result = generateTestyScript(testyTarget, null);
+            const result = generateValidateCall(testyTarget, null);
 
             // Ensure we have a CallExpression
             expect(result.type).toBe('CallExpression');
@@ -252,7 +250,7 @@ describe('L4: TestyScript Generator', () => {
             };
 
             // Generate the script
-            const result = generateTestyScript(testyTarget, null);
+            const result = generateValidateCall(testyTarget, null);
 
             // Ensure we have a CallExpression
             expect(result.type).toBe('CallExpression');
@@ -312,7 +310,7 @@ describe('L4: TestyScript Generator', () => {
             };
 
             // Generate the script
-            const result = generateTestyScript(testyTarget, null);
+            const result = generateValidateCall(testyTarget, null);
 
             // Ensure we have a CallExpression
             expect(result.type).toBe('CallExpression');

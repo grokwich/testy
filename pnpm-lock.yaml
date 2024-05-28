@@ -165,9 +165,6 @@ importers:
         specifier: ^5.4.1
         version: 5.4.1
     devDependencies:
-      '@cmdr-dev/testy-babel-plugin':
-        specifier: workspace:*
-        version: link:../babel-plugin
       '@cmdr-dev/testy-test-utils':
         specifier: workspace:*
         version: link:../test-utils
@@ -198,9 +195,15 @@ importers:
       '@babel/types':
         specifier: ^7.27.1
         version: 7.27.1
+      '@cmdr-dev/testy-babel-plugin':
+        specifier: workspace:*
+        version: link:../babel-plugin
       '@cmdr-dev/testy-core':
         specifier: workspace:*
         version: link:../core
+      '@cmdr-dev/testy-runtime':
+        specifier: workspace:*
+        version: link:../runtime
       '@cmdr-dev/testy-shared':
         specifier: workspace:*
         version: link:../shared

@@ -1,0 +1,58 @@
+/**
+ * Validation testing utilities for Testy DSL code.
+ *
+ * These utilities provide convenient functions for testing DSL transformation
+ * and validation scenarios, particularly for testing ValidationError cases.
+ */
+
+import { PluginOptions, utils } from '@cmdr-dev/testy-babel-plugin';
+import { ValidationError } from '@cmdr-dev/testy-core';
+import { evalTransformedJSCode } from './eval-transformed-code.js';
+
+/**
+ * Transform DSL code and execute it, expecting successful execution.
+ *
+ * @param dslCode The DSL code to transform and execute
+ * @param context Additional context variables for execution
+ * @returns The execution context after running the code
+ */
+export function expectTransformEvalToSucceed(
+    dslCode: string,
+    context: Record<string, any> = {}
+): any {
+    // Transform the DSL code to JavaScript
+    const pluginOptions: PluginOptions = {
+        moduleFormat: 'cjs',
+        includeImports: false  // Let evalTransformedJSCode handle dependencies
+    };
+    const transformedJS = utils.transformJsCode(dslCode, pluginOptions);
+
+    // Execute using the unified utility
+    return evalTransformedJSCode(transformedJS, {
+        context,
+        stripModuleSyntax: true
+    });
+}
+
+/**
+ * Transform DSL code and execute it, expecting a ValidationError to be thrown.
+ *
+ * @param dslCode The DSL code to transform and execute
+ * @param context Additional context variables for execution
+ * @returns The ValidationError that was thrown
+ * @throws Error if no ValidationError is thrown or a different error occurs
+ */
+export function expectTransformEvalToThrowValidationError(
+    dslCode: string,
+    context: Record<string, any> = {}
+): ValidationError {
+    try {
+        expectTransformEvalToSucceed(dslCode, context);
+    } catch (error) {
+        if (error instanceof ValidationError) {
+            return error;
+        }
+        throw error;
+    }
+    throw new Error('Expected ValidationError to be thrown, but code succeeded');
+}

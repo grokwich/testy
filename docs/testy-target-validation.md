@@ -237,21 +237,6 @@ function buildWithContext(testyScript: TestyScript, outerContext: Record<string,
 
 ## Helper Utilities
 
-### Variable Resolution
-
-```typescript
-/**
- * Resolve a variable from context or global scope.
- * 
- * @param ctx Context object
- * @param name Variable name
- * @returns Resolved value
- */
-export function resolve(ctx: any, name: string): any {
-    return ctx[name] !== undefined ? ctx[name] : eval(name);
-}
-```
-
 ### Tuple Access Constants
 
 ```typescript

@@ -74,7 +74,7 @@ export const DefaultFormatter: Formatter = {
 
                 // Show steps for this with clause if it has nodes
                 if (withClause.nodes && Object.keys(withClause.nodes).length > 0) {
-                    const contextSteps = buildStepsFromNodes(withClause.code, withClause.nodes, error.context);
+                    const contextSteps = buildStepsFromNodes(withClause.code, withClause.nodes, error.results);
                     for (let i = 0; i < contextSteps.length; i++) {
                         const step = contextSteps[i];
                         const stepLine = formatStep(i + 1, step, dumpSection);
@@ -143,8 +143,7 @@ function buildStepsFromNodes(sourceCode: string, nodes: Record<string, any>, res
         const value = results[nodeId];
         const expression = extractExpressionFromLocation(sourceCode, loc, nodeId);
 
-        // Skip the root node (it's redundant with the function call)
-        if (parentId === null && nodeId === 1) {
+        if (parentId === null) {
             continue;
         }
 

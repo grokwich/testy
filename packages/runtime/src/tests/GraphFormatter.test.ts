@@ -5,14 +5,14 @@
  * validating tree visualization and context reporting.
  */
 
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
-import { ValidationError } from '@cmdr-dev/testy-core';
 import type { TestyScript } from '@cmdr-dev/testy-core';
+import { ValidationError } from '@cmdr-dev/testy-core';
 import { overrideTestyConfig, resetConfig } from '@cmdr-dev/testy-shared';
-import { stripAnsi, hasAnsiColors, extractAnsiCodes } from '@cmdr-dev/testy-test-utils';
-import { utils } from '@cmdr-dev/testy-babel-plugin';
-const { createValidationErrorFromDSL } = utils;
+import { expectTransformEvalToThrowValidationError, extractAnsiCodes, hasAnsiColors, stripAnsi } from '@cmdr-dev/testy-test-utils';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { GraphFormatter } from '../layer6/graph-formatter.js';
+
+
 
 describe('GraphFormatter', () => {
     // Helper function to create mock TestyScript
@@ -37,13 +37,11 @@ describe('GraphFormatter', () => {
         });
 
         it('should format simple validation error with message', () => {
-            const error = createValidationErrorFromDSL(
-                'testy(x > 5).msg("Value must be greater than 5")',
-                'Test validation failed',
-                {},
-                { 1: false }
-            );
-
+            const dslCode = `
+                const x = 0;
+                testy(x > 5).msg("Value must be greater than 5");
+            `
+            const error = expectTransformEvalToThrowValidationError(dslCode);
             const result = GraphFormatter.format(error);
 
             expect(result).toContain('FAILED: Test validation failed');

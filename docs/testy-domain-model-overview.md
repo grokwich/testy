@@ -216,7 +216,7 @@ The Testy system is organized into several packages, each responsible for specif
 - **buildExpressionNodes(js_source: string): ExprNodes**: Builds expression nodes from a JavaScript source string.
 - **buildTestyTarget(TestyAST, testyExprNodes: ExprNodes, withExprNodes: ExprNodes[]): TestyTarget**: Builds a TestyTarget from a TestyAST and expression nodes.
 - **targetToScriptAST(testyTarget: TestyTarget): TestyScript**: Transforms a TestyTarget into the optimized TestyScript format.
-- **generateTestyScript(testyScript: TestyScript, testyTestyId: Identifier | null): CallExpression**: Generates a Babel-AST call expression for the `__testy_validate` function.
+- **generateValidateCall(testyScript: TestyScript, testyTestyId: Identifier | null): CallExpression**: Generates a Babel-AST call expression for the `__testy_validate` function.
 
 ### Error Types
 

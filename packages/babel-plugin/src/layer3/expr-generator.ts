@@ -7,25 +7,24 @@
  * Builds evaluator expressions with res[id] references directly.
  */
 
+import { parseExpression as babelParseExpression } from '@babel/parser';
 import * as t from '@babel/types';
-import { parse, parseExpression as babelParseExpression } from '@babel/parser';
-import { getLogger } from '@cmdr-dev/testy-shared';
 import {
-    TestyError,
-    UserError,
-    InternalError,
     ExpressionSyntaxError as CoreExpressionSyntaxError,
     NodeEvaluationError as CoreNodeEvaluationError,
     ErrorCodes,
     ExprNode,
-    ExprNodes
+    ExprNodes,
+    InternalError,
+    TestyError,
+    UserError
 } from '@cmdr-dev/testy-core';
+import { getLogger } from '@cmdr-dev/testy-shared';
 
-// Module logger
 const logger = getLogger('babel-plugin:expr-generator');
 
 // Re-export core types and error types for external use
-export { TestyError, UserError, InternalError, ExprNode, ExprNodes };
+export { ExprNode, ExprNodes, InternalError, TestyError, UserError };
 export const ExpressionSyntaxError = CoreExpressionSyntaxError;
 export const NodeEvaluationError = CoreNodeEvaluationError;
 
@@ -262,6 +261,11 @@ export class ExprNodeGenerator {
                     const callNode = node as t.CallExpression;
                     const args = callNode.arguments.map(arg => this.nodeToString(arg)).join(', ');
                     return `${this.nodeToString(callNode.callee)}(${args})`;
+                }
+
+                case 'UnaryExpression': {
+                    const unaryNode = node as t.UnaryExpression;
+                    return `${unaryNode.operator}${this.nodeToString(unaryNode.argument)}`;
                 }
 
                 case 'ConditionalExpression': {

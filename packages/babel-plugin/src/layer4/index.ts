@@ -23,12 +23,6 @@ export {
     TestyBuilderError
 } from './error-handling.js';
 
-// Re-export script generator functions from layer5 for backward compatibility
-export {
-    generateTestyScript,
-    targetToScriptAST
-} from '../layer5/testy-script-generator.js';
-
 // Re-export types that might be needed by other layers
 import { TestyTarget, TestyAST } from '@cmdr-dev/testy-core';
 export type { TestyTarget, TestyAST };

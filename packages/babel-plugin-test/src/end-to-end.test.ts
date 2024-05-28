@@ -47,9 +47,6 @@ describe('Testy End-to-End Tests', () => {
                 moduleFormat: 'cjs',
                 includeImports: false  // Don't generate require() statements - we'll provide __testy_validate via execution context
             }]],
-            parserOpts: {
-                plugins: ['jsx'] // No need for typescript plugin since we're using JS
-            },
             filename: 'validation-tests-cjs.cjs',
             configFile: false,
             babelrc: false

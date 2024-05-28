@@ -12,6 +12,5 @@ export {
 } from './babel-helpers.js';
 
 export {
-    createTestyScriptFromDSL,
-    createValidationErrorFromDSL
-} from './testy-script-utils.js';
+    transformJsCode
+} from './transform-js-code.js';

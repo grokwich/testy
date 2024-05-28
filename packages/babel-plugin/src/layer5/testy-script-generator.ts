@@ -6,30 +6,21 @@
  */
 
 import * as t from '@babel/types';
-import { TestyTarget, TestyScript, resolve, PARENT, LOC, EVAL } from '@cmdr-dev/testy-core';
+import { TestyTarget, TestyScript, PARENT, LOC, EVAL } from '@cmdr-dev/testy-core';
 
 /**
  * Create the final __testy_validate() call with the given testy target.
  *
  * @param testyTarget Testy Target to convert to TestyScript and then to BabelAST.
  * @param testyTestyId Identifier for the __testy_validate function
- * @param options Plugin options
  * @returns Babel-AST node for the complete Javascript representation.
  */
-export function generateTestyScript(
+export function generateValidateCall(
     testyTarget: TestyTarget,
-    testyTestyId: t.Identifier | null,
-    options?: { outputFormat?: 'wrapper' | 'object' }
+    testyTestyId: t.Identifier | null
 ): t.CallExpression | t.ObjectExpression {
     // Create a object expression representing the TestyScript
     const scriptArg = targetToScriptAST(testyTarget);
-
-    // If outputFormat is 'object', return just the TestyScript object
-    if (options?.outputFormat === 'object') {
-        // Mark as processed to prevent chain methods from being added
-        (scriptArg as any).skipProcessing = true;
-        return scriptArg;
-    }
 
     // Otherwise, create the function call (default behavior)
     const callExpr = t.callExpression(
@@ -341,16 +332,10 @@ function generateEvaluatorFunction(node: any): t.ArrowFunctionExpression {
                 )
             );
         } else {
-            // For regular expressions, use resolve() utility which throws if not found
+            // For regular identifiers, generate direct reference to capture closure
             return createArrowFunction(
                 [ctxParam, resParam],
-                t.callExpression(
-                    t.identifier('resolve'),
-                    [
-                        ctxParam,
-                        t.stringLiteral(code)
-                    ]
-                )
+                t.identifier(code)
             );
         }
     }
@@ -418,21 +403,46 @@ function generateEvaluatorFunction(node: any): t.ArrowFunctionExpression {
 
         if (childIds.length > 0) {
             const objectId = childIds[0];
-            const property = meta.property || extractProperty(code);
 
-            if (property) {
-                return createArrowFunction(
-                    [ctxParam, resParam],
-                    t.memberExpression(
+            // Check if it's computed (array access) or not
+            if (meta.computed) {
+                // For computed member expressions like obj[key]
+                if (childIds.length === 2) {
+                    const propertyId = childIds[1];
+                    return createArrowFunction(
+                        [ctxParam, resParam],
                         t.memberExpression(
-                            resParam,
-                            t.numericLiteral(objectId),
-                            true
-                        ),
-                        t.identifier(property),
-                        false
-                    )
-                );
+                            t.memberExpression(
+                                resParam,
+                                t.numericLiteral(objectId),
+                                true
+                            ),
+                            t.memberExpression(
+                                resParam,
+                                t.numericLiteral(propertyId),
+                                true
+                            ),
+                            true // computed = true
+                        )
+                    );
+                }
+            } else {
+                // For non-computed member expressions like obj.prop
+                const property = meta.property || extractProperty(code);
+                if (property) {
+                    return createArrowFunction(
+                        [ctxParam, resParam],
+                        t.memberExpression(
+                            t.memberExpression(
+                                resParam,
+                                t.numericLiteral(objectId),
+                                true
+                            ),
+                            t.identifier(property),
+                            false
+                        )
+                    );
+                }
             }
         }
     }
@@ -457,6 +467,28 @@ function generateEvaluatorFunction(node: any): t.ArrowFunctionExpression {
                     t.memberExpression(
                         resParam,
                         t.numericLiteral(rightId),
+                        true
+                    )
+                )
+            );
+        }
+    }
+
+    // For unary expressions (!, -, +, etc.)
+    if (nodeType === 'UnaryExpression') {
+        const childIds = findChildNodeIds(node);
+
+        if (childIds.length === 1) {
+            const argumentId = childIds[0];
+            const operator = meta.operator || extractUnaryOperator(code);
+
+            return createArrowFunction(
+                [ctxParam, resParam],
+                t.unaryExpression(
+                    operator,
+                    t.memberExpression(
+                        resParam,
+                        t.numericLiteral(argumentId),
                         true
                     )
                 )
@@ -529,6 +561,26 @@ function extractOperator(code: string): t.BinaryExpression['operator'] {
         case 'in': return 'in';
         case 'instanceof': return 'instanceof';
         default: return '+'; // Default to + for unknown operators
+    }
+}
+
+/**
+ * Extract the unary operator from a unary expression.
+ */
+function extractUnaryOperator(code: string): t.UnaryExpression['operator'] {
+    const match = code.match(/^([!\-+~])/);
+    const operator = match ? match[1] : '!';
+
+    // Map the operator to a valid Babel unary operator
+    switch (operator) {
+        case '!': return '!';
+        case '-': return '-';
+        case '+': return '+';
+        case '~': return '~';
+        case 'typeof': return 'typeof';
+        case 'void': return 'void';
+        case 'delete': return 'delete';
+        default: return '!'; // Default to ! for unknown operators
     }
 }
 

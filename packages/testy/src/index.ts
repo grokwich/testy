@@ -37,9 +37,4 @@ export interface PluginOptions {
      * Whether to enable the plugin.
      */
     enabled?: boolean;
-
-    /**
-     * Import path for the runtime functions.
-     */
-    importPath?: string;
 }

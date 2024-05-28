@@ -5,7 +5,7 @@
  * It re-exports the plugin implementation from layer5.
  */
 
-export { default } from './layer5/plugin.js';
+export { default, PluginOptions } from './layer5/plugin.js';
 
 // Export utils for testing purposes
 export * as utils from './utils/index.js';

@@ -120,7 +120,7 @@ function validateUser(user) {
             nodes: {
                 1: [null, null, (ctx, res) => res[2] >= res[4]],
                 2: [1, [0, 8], (ctx, res) => res[3].age],
-                3: [2, [0, 4], (ctx, res) => resolve(ctx, "user")],
+                3: [2, [0, 4], (ctx, res) => ctx.user],
                 4: [1, [12, 2], (ctx, res) => 18]
             }
         },
@@ -130,7 +130,7 @@ function validateUser(user) {
             loc: [5, 21],
             nodes: {
                 1: [null, null, (ctx, res) => res[2].age],
-                2: [1, [0, 4], (ctx, res) => resolve(ctx, "user")]
+                2: [1, [0, 4], (ctx, res) => rctx.user]
             }
         }],
         msg: {

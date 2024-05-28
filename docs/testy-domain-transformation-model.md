@@ -556,7 +556,7 @@ const testyScript = targetToScriptAST(testyTarget);
 ### generateTestyScript
 
 ```typescript
-function generateTestyScript(
+function generateValidateCall(
   testyScript: TestyScript,
   testyTestyId: t.Identifier | null
 ): t.CallExpression
@@ -576,7 +576,7 @@ Generates a Babel-AST call expression for the `__testy_validate` function with t
 #### Example
 
 ```typescript
-const callExpr = generateTestyScript(testyScript, null);
+const callExpr = generateValidateCall(testyScript, null);
 ```
 
 ## Transformation Process Details
@@ -638,7 +638,7 @@ const testyScript = targetToScriptAST(testyTarget);
 The TestyScript is then compiled into a JavaScript Babel-AST representing a call to the `__testy_validate` function with the TestyScript as its argument.
 
 ```typescript
-const callExpr = generateTestyScript(testyScript, null);
+const callExpr = generateValidateCall(testyScript, null);
 ```
 
 ### 7. Runtime Execution

@@ -7,8 +7,9 @@
  */
 
 import plugin from './plugin.js';
-export { generateTestyScript, targetToScriptAST } from './testy-script-generator.js';
-export { plugin };
+import { PluginOptions } from './plugin.js';
+export { generateValidateCall, targetToScriptAST } from './testy-script-generator.js';
+export { plugin, PluginOptions };
 
 // Re-export plugin as default for backward compatibility
 export default plugin;

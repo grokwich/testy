@@ -15,12 +15,14 @@ const logger = getLogger('babel-plugin:ast-finder');
 // Fixed, non-configurable official package rules
 const OFFICIAL_PACKAGES = ['@cmdr-dev/testy'];
 const OFFICIAL_FACTORY_NAME = 'createTesty';
+const CONVENTIONAL_INSTANCES = ['assert', 'testy'];
 
 // File-scoped cache of Testy bindings
 interface TestyBindings {
-    officialFactories: Set<string>; // Names created via createTesty()
-    clientFactories: Set<string>;   // Names created via custom factories
-    directImports: Set<string>;     // Names directly imported from testies
+    officialFactories: Set<string>;      // Variables created via createTesty()
+    conventionalInstances: Set<string>;  // Pre-created instances (assert, testy)
+    clientFactories: Set<string>;        // Variables created via custom factories
+    directImports: Set<string>;          // Names directly imported from testies
 }
 
 // Cache for the current file
@@ -85,12 +87,17 @@ export function findTestyCalls(ast: t.File): NodePath<t.CallExpression>[] {
  *    - Call it to create a validation function
  *    - Example: `import {createTesty} from '@cmdr-dev/testy'; const assert = createTesty(); assert(x > 5);`
  *
- * 2. Custom Factory Function:
+ * 2. Official Package Conventional Instances:
+ *    - Import conventional instances (assert, testy) directly from @cmdr-dev/testy
+ *    - These are pre-created instances using createTesty with sensible defaults
+ *    - Example: `import {assert, testy} from '@cmdr-dev/testy'; assert(x > 5); testy(x > 5);`
+ *
+ * 3. Custom Factory Function:
  *    - Import a factory from a module matching configurable patterns (default: `/testy`)
  *    - Factory name matches configurable patterns (default: `getTesty`)
  *    - Example: `import {getTesty} from './utils/testy'; const verify = getTesty(); verify(x > 5);`
  *
- * 3. Direct Import from Testies:
+ * 4. Direct Import from Testies:
  *    - Import directly from a module matching configurable patterns (default: includes `testies`)
  *    - Example: `import {verify} from './my-testies'; verify(x > 5);`
  *
@@ -135,6 +142,7 @@ export function isTestyCall(path: NodePath): boolean {
 
     // Check if the name is in any of our identified sets
     const isOfficialFactory = testyBindings.officialFactories.has(name);
+    const isConventionalInstance = testyBindings.conventionalInstances.has(name);
     const isClientFactory = testyBindings.clientFactories.has(name);
     const isDirectImport = testyBindings.directImports.has(name);
 
@@ -142,6 +150,7 @@ export function isTestyCall(path: NodePath): boolean {
     console.log(`Checking if ${name}() is a Testy call:`, {
         name,
         isOfficialFactory,
+        isConventionalInstance,
         isClientFactory,
         isDirectImport,
         directImports: Array.from(testyBindings.directImports),
@@ -150,19 +159,20 @@ export function isTestyCall(path: NodePath): boolean {
 
     // Log the result if debugging is enabled
     const config = getBabelConfig();
-    if (isOfficialFactory || isClientFactory || isDirectImport) {
+    if (isOfficialFactory || isConventionalInstance || isClientFactory || isDirectImport) {
         if (config.debug?.logBindingResolution) {
             logger.debug(`Identified Testy call: ${name}()`, {
                 location: path.node.loc,
                 source: {
                     isOfficialFactory,
+                    isConventionalInstance,
                     isClientFactory,
                     isDirectImport
                 }
             });
         }
     }
-    return isOfficialFactory || isClientFactory || isDirectImport;
+    return isOfficialFactory || isConventionalInstance || isClientFactory || isDirectImport;
 }
 
 /**
@@ -170,11 +180,14 @@ export function isTestyCall(path: NodePath): boolean {
  */
 function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
     const officialFactories = new Set<string>();
+    const conventionalInstances = new Set<string>();
     const clientFactories = new Set<string>();
     const directImports = new Set<string>();
 
     // Get configuration from unified system
     const config = getBabelConfig();
+
+    logger.debug("babel config: ", config)
 
     program.traverse({
         // Handle ES Module imports
@@ -183,17 +196,22 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
 
             // OFFICIAL PACKAGE HANDLING (non-configurable)
             if (OFFICIAL_PACKAGES.some(pkg => source.startsWith(pkg))) {
-                // Find createTesty imports
                 path.node.specifiers.forEach(specifier => {
                     const importedName = t.isImportSpecifier(specifier) && t.isIdentifier(specifier.imported)
                         ? specifier.imported.name
                         : 'default';
+                    const localName = specifier.local.name;
 
+                    // Handle createTesty factory imports
                     if (importedName === OFFICIAL_FACTORY_NAME || importedName === 'default') {
-                        const localName = specifier.local.name;
-
                         // Track factory usage
                         trackFactoryCalls(path, localName, officialFactories);
+                    }
+                    // Handle conventional instance imports (assert, testy)
+                    else if (CONVENTIONAL_INSTANCES.includes(importedName)) {
+                        // Add directly to conventionalInstances since these are pre-created instances
+                        conventionalInstances.add(localName);
+                        console.log(`Added conventional Testy instance: ${localName} (imported as ${importedName})`);
                     }
                 });
             }
@@ -268,19 +286,26 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
 
             // OFFICIAL PACKAGE HANDLING (non-configurable)
             if (OFFICIAL_PACKAGES.some(pkg => source.startsWith(pkg))) {
-                // For object destructuring: const { createTesty } = require('@cmdr-dev/testy')
+                // For object destructuring: const { createTesty, assert, testy } = require('@cmdr-dev/testy')
                 if (t.isObjectPattern(path.node.id)) {
                     path.node.id.properties.forEach(prop => {
-                        if (t.isObjectProperty(prop) &&
-                            t.isIdentifier(prop.key) &&
-                            prop.key.name === OFFICIAL_FACTORY_NAME) {
-
+                        if (t.isObjectProperty(prop) && t.isIdentifier(prop.key)) {
+                            const importedName = prop.key.name;
                             const localName = t.isIdentifier(prop.value) ? prop.value.name :
                                              (t.isIdentifier(prop.key) ? prop.key.name : '');
 
                             if (localName) {
-                                // Track factory usage
-                                trackFactoryCalls(path, localName, officialFactories);
+                                // Handle createTesty factory imports
+                                if (importedName === OFFICIAL_FACTORY_NAME) {
+                                    // Track factory usage
+                                    trackFactoryCalls(path, localName, officialFactories);
+                                }
+                                // Handle conventional instance imports (assert, testy)
+                                else if (CONVENTIONAL_INSTANCES.includes(importedName)) {
+                                    // Add directly to conventionalInstances since these are pre-created instances
+                                    conventionalInstances.add(localName);
+                                    console.log(`Added conventional Testy instance: ${localName} (imported as ${importedName})`);
+                                }
                             }
                         }
                     });
@@ -398,12 +423,13 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
     if (config.debug?.logBindingResolution) {
         logger.debug('Testy binding analysis results:', {
             officialFactories: Array.from(officialFactories),
+            conventionalInstances: Array.from(conventionalInstances),
             clientFactories: Array.from(clientFactories),
             directImports: Array.from(directImports)
         });
     }
 
-    return { officialFactories, clientFactories, directImports };
+    return { officialFactories, conventionalInstances, clientFactories, directImports };
 }
 
 /**
