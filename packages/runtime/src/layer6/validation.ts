@@ -52,10 +52,13 @@ export function __testy_validate(testyScript: TestyScript | undefined, context: 
 
     try {
         // First evaluate with expressions to build context
-        const withContext = buildWithContext(testyScript, context);
+        const { context: withContext, results: withResults } = buildWithContextAndResults(testyScript, context);
 
         // Then evaluate main expression with results tracking
-        const { result, results } = evaluateScriptNodesWithResults(testyScript.testy.nodes, withContext);
+        const { result, results: mainResults } = evaluateScriptNodesWithResults(testyScript.testy.nodes, withContext);
+
+        // Combine all results for error reporting
+        const allResults = { ...withResults, ...mainResults };
 
         // Check result
         if (!result) {
@@ -63,7 +66,7 @@ export function __testy_validate(testyScript: TestyScript | undefined, context: 
                 formatErrorMessage(testyScript, withContext),
                 testyScript,
                 withContext,
-                results);
+                allResults);
         }
         return true;
 
@@ -139,6 +142,47 @@ function buildWithContext(testyScript: TestyScript, outerContext: Record<string,
     }
 
     return context;
+}
+
+/**
+ * Build context from with expressions and return both context and all evaluation results.
+ *
+ * @param testyScript The TestyScript
+ * @param outerContext Outer context object
+ * @returns Object with context and results
+ */
+function buildWithContextAndResults(testyScript: TestyScript, outerContext: Record<string, any>): { context: Record<string, any>; results: Record<number, any> } {
+    const context = { ...outerContext };
+    const allResults: Record<number, any> = {};
+
+    // Evaluate each with expression
+    for (const withExpr of testyScript.with) {
+        try {
+            const { result, results } = evaluateScriptNodesWithResults(withExpr.nodes, context);
+            context[withExpr.name] = result;
+            // Merge results from this with expression
+            Object.assign(allResults, results);
+        } catch (err: unknown) {
+            // Wrap non-TestyError exceptions
+            if (!(err instanceof TestyError)) {
+                const error = err instanceof Error ? err : new Error(String(err));
+                throw new ContextEvaluationError(`Failed to evaluate with expression: ${withExpr.name}`,
+                    {
+                        cause: err,
+                        details: {
+                            withExpression: withExpr.name,
+                            code: withExpr.code,
+                            originalError: error
+                        }
+                    });
+            }
+
+            // Re-throw TestyError
+            throw err;
+        }
+    }
+
+    return { context, results: allResults };
 }
 
 

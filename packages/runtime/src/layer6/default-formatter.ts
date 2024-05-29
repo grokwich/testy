@@ -143,15 +143,41 @@ function buildStepsFromNodes(sourceCode: string, nodes: Record<string, any>, res
         .map(id => parseInt(id, 10))
         .sort((a, b) => a - b);
 
+    // Find root node and always add it as step 1
+    const rootNodeId = sortedNodeIds.find(id => nodes[id][0] === null);
+    if (rootNodeId !== undefined) {
+        const rootValue = results[rootNodeId];
+        // For root nodes, use the full source code as the expression since they often have null locations
+        const rootExpression = sourceCode;
+
+        steps.push({
+            expression: rootExpression,
+            value: rootValue,
+            nodeId: rootNodeId,
+            isFailure: isFalsy(rootValue)
+        });
+    }
+
+    // Add child nodes, filtering out literals and ctx objects
     for (const nodeId of sortedNodeIds) {
         const nodeData = nodes[nodeId];
         const [parentId, loc, evaluator] = nodeData as [number | null, [number, number] | null, Function];
 
+        // Skip root nodes (already handled above)
+        if (parentId === null) {
+            continue;
+        }
+
         const value = results[nodeId];
         const expression = extractExpressionFromLocation(sourceCode, loc, nodeId);
 
-        // Skip root nodes (they will be handled separately)
-        if (parentId === null) {
+        // Filter out literal steps (where expression matches value)
+        if (isLiteralStep(expression, value)) {
+            continue;
+        }
+
+        // Filter out ctx object steps
+        if (expression === 'ctx' && typeof value === 'object') {
             continue;
         }
 
@@ -165,22 +191,22 @@ function buildStepsFromNodes(sourceCode: string, nodes: Record<string, any>, res
         steps.push(step);
     }
 
-    // Also add the root node result if it's a failure
-    const rootNodeId = sortedNodeIds.find(id => nodes[id][0] === null);
-    if (rootNodeId && isFalsy(results[rootNodeId])) {
-        const rootNodeData = nodes[rootNodeId];
-        const [, loc] = rootNodeData as [number | null, [number, number] | null, Function];
-        const rootExpression = extractExpressionFromLocation(sourceCode, loc, rootNodeId);
+    return steps;
+}
 
-        steps.unshift({
-            expression: rootExpression || sourceCode,
-            value: results[rootNodeId],
-            nodeId: rootNodeId,
-            isFailure: true
-        });
+/**
+ * Check if a step is a literal (expression matches the value)
+ */
+function isLiteralStep(expression: string, value: any): boolean {
+    if (!expression) return false;
+
+    // Handle string literals with quotes
+    if (typeof value === 'string') {
+        return expression === `"${value}"` || expression === `'${value}'`;
     }
 
-    return steps;
+    // Handle other literals
+    return expression === String(value);
 }
 
 /**
