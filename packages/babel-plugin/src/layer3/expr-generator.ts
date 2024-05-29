@@ -79,6 +79,11 @@ export class ExprNodeGenerator {
             this.rootId = this.processNode(ast, null, options.isContextArrow || false);
             logger.debug(`Nodes created, root ID: ${this.rootId}, next available ID: ${this.nextId}`);
 
+            // Second pass: link method call object references
+            logger.debug(`About to call linkMethodCallReferences`);
+            this.linkMethodCallReferences();
+            logger.debug(`Finished calling linkMethodCallReferences`);
+
             return {
                 nodes: this.nodes,
                 rootId: this.rootId
@@ -319,6 +324,18 @@ export class ExprNodeGenerator {
             }
 
             case 'CallExpression': {
+                const callNode = node as t.CallExpression;
+
+                // Check if this is a method call (callee is a member expression)
+                if (t.isMemberExpression(callNode.callee)) {
+                    meta.isMethodCall = true;
+
+                    // Extract method name for non-computed member expressions
+                    if (!callNode.callee.computed && t.isIdentifier(callNode.callee.property)) {
+                        meta.methodName = callNode.callee.property.name;
+                    }
+                }
+
                 // We'll store argument IDs later
                 meta.arguments = [];
                 break;
@@ -331,6 +348,124 @@ export class ExprNodeGenerator {
         }
 
         return meta;
+    }
+
+    /**
+     * Second pass: link method call object references.
+     * For method calls, find the object node ID and store it in the metadata.
+     */
+    private linkMethodCallReferences(): void {
+        logger.debug(`Starting linkMethodCallReferences with ${Object.keys(this.nodes).length} nodes`);
+
+        for (const [nodeId, node] of Object.entries(this.nodes)) {
+            logger.debug(`Checking node ${nodeId}: type=${node.nodeType}, isMethodCall=${node.meta.isMethodCall}, code=${node.code}`);
+
+            if (node.nodeType === 'CallExpression' && node.meta.isMethodCall) {
+                logger.debug(`Processing method call node ${nodeId}: ${node.code}`);
+                // Find the object node for this method call
+                const objectNodeId = this.findObjectNodeForMethodCall(parseInt(nodeId, 10));
+                if (objectNodeId !== null) {
+                    node.meta.objectNodeId = objectNodeId;
+                    logger.debug(`Linked method call node ${nodeId} to object node ${objectNodeId}`);
+                } else {
+                    logger.debug(`Could not find object node for method call ${nodeId}: ${node.code}`);
+                }
+            }
+        }
+
+        logger.debug(`Finished linkMethodCallReferences`);
+    }
+
+    /**
+     * Find the object node ID for a method call.
+     * For method calls like obj.method(args), we need to find the object node.
+     *
+     * @param callNodeId The ID of the call expression node
+     * @returns The object node ID or null if not found
+     */
+    private findObjectNodeForMethodCall(callNodeId: number): number | null {
+        const callNode = this.nodes[callNodeId];
+        if (!callNode || !callNode.meta.isMethodCall) {
+            return null;
+        }
+
+        // For method calls, we need to find the object that owns the method
+        // The structure is: CallExpression -> MemberExpression -> Object
+        // We need to find all children of the call node and identify the object
+
+        // Find all child nodes of the call expression
+        const childNodes: { id: number; node: ExprNode }[] = [];
+        for (const [nodeId, node] of Object.entries(this.nodes)) {
+            if (node.parent === callNodeId) {
+                childNodes.push({ id: parseInt(nodeId, 10), node });
+            }
+        }
+
+        // Sort by ID to get them in processing order
+        childNodes.sort((a, b) => a.id - b.id);
+
+        // The first child should be the callee (MemberExpression)
+        // The remaining children are arguments
+        if (childNodes.length >= 1) {
+            const calleeNodeInfo = childNodes[0];
+
+            // Now find the object node - it should be a child of the callee
+            const objectCandidates: { id: number; node: ExprNode }[] = [];
+            for (const [nodeId, node] of Object.entries(this.nodes)) {
+                if (node.parent === calleeNodeInfo.id) {
+                    objectCandidates.push({ id: parseInt(nodeId, 10), node });
+                }
+            }
+
+            // Sort by ID and take the first one (the object comes before the property)
+            objectCandidates.sort((a, b) => a.id - b.id);
+
+            if (objectCandidates.length > 0) {
+                logger.debug(`Found object node ${objectCandidates[0].id} for method call ${callNodeId}`);
+                return objectCandidates[0].id;
+            }
+        }
+
+        logger.debug(`Could not find object node for method call ${callNodeId}`);
+        return null;
+    }
+
+    /**
+     * Find a child node of a specific type.
+     *
+     * @param parentId The parent node ID
+     * @param nodeType The node type to find
+     * @returns The found node with its ID, or null if not found
+     */
+    private findChildNodeByType(parentId: number, nodeType: string): { id: number; node: ExprNode } | null {
+        for (const [nodeId, node] of Object.entries(this.nodes)) {
+            if (node.parent === parentId && node.nodeType === nodeType) {
+                return { id: parseInt(nodeId, 10), node };
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Find the first child node of a parent.
+     *
+     * @param parentId The parent node ID
+     * @returns The found node with its ID, or null if not found
+     */
+    private findChildNodeByParent(parentId: number): { id: number; node: ExprNode } | null {
+        // Find all children and return the first one (typically the object in a member expression)
+        const children: { id: number; node: ExprNode }[] = [];
+
+        for (const [nodeId, node] of Object.entries(this.nodes)) {
+            if (node.parent === parentId) {
+                children.push({ id: parseInt(nodeId, 10), node });
+            }
+        }
+
+        // Sort by ID to get the first child (object comes before property in processing order)
+        children.sort((a, b) => a.id - b.id);
+
+        return children.length > 0 ? children[0] : null;
     }
 
     /**

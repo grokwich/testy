@@ -65,7 +65,9 @@ describe('DefaultFormatter V2', () => {
             const error = expectTransformEvalToThrowValidationError(`
                 const userName = "Alice";
                 const age = 16;
-                testy(age >= 18).msg("User #{userName} must be at least 18");
+                testy(age >= 18)
+                    .msg("User #{userName} must be at least 18")
+                    .with("userName", userName);
             `);
 
             const result = DefaultFormatter.format(error);
@@ -79,7 +81,11 @@ describe('DefaultFormatter V2', () => {
                 const userName = "Bob";
                 const userAge = 16;
                 const minAge = 18;
-                testy(userAge >= minAge).msg("User #{userName} (age #{userAge}) must be at least #{minAge}");
+                testy(userAge >= minAge)
+                    .msg("User #{userName} (age #{userAge}) must be at least #{minAge}")
+                    .with("userName", userName)
+                    .with("userAge", userAge)
+                    .with("minAge", minAge);
             `);
 
             const result = DefaultFormatter.format(error);
@@ -103,7 +109,7 @@ describe('DefaultFormatter V2', () => {
             const result = DefaultFormatter.format(error);
 
             expect(result).toContain('FAILED: User Charlie (age 17) must be at least 18');
-            expect(result).toContain('testy(ctx => ctx.userAge >= ctx.minAge):');
+            expect(result).toContain('testy(ctx.userAge >= ctx.minAge):');
             expect(result).toContain('with("userName", user.name):');
             expect(result).toContain('with("userAge", user.age):');
             expect(result).toContain('with("minAge", config.minAge):');
@@ -165,8 +171,8 @@ describe('DefaultFormatter V2', () => {
     describe('Context and with clauses (conventional patterns)', () => {
         it('should format ctx arrow function with multiple with clauses', () => {
             const error = expectTransformEvalToThrowValidationError(`
-                const user = { name: "David", age: 25, scores: [85, 92, 78] };
-                const config = { minAge: 18, enabled: true };
+                const user = { name: "David", age: 16, scores: [85, 92, 78] };
+                const config = { minAge: 18, enabled: false };
                 const message = "Welcome";
 
                 testy(ctx => ctx.userAge >= ctx.minAge && ctx.configEnabled)
@@ -181,8 +187,8 @@ describe('DefaultFormatter V2', () => {
 
             const result = DefaultFormatter.format(error);
 
-            expect(result).toContain('FAILED: Validation failed for David (age 25, enabled: true)');
-            expect(result).toContain('testy(ctx => ctx.userAge >= ctx.minAge && ctx.configEnabled):');
+            expect(result).toContain('FAILED: Validation failed for David (age 16, enabled: false)');
+            expect(result).toContain('testy(ctx.userAge >= ctx.minAge && ctx.configEnabled):');
             expect(result).toContain('with("userName", user.name):');
             expect(result).toContain('with("userAge", user.age):');
             expect(result).toContain('with("minAge", config.minAge):');
@@ -191,7 +197,7 @@ describe('DefaultFormatter V2', () => {
 
         it('should format chained with clauses (with references to previous ctx vars)', () => {
             const error = expectTransformEvalToThrowValidationError(`
-                const user = { profile: { settings: { theme: "dark", notifications: true } } };
+                const user = { profile: { settings: { theme: "dark", notifications: false } } };
                 const config = { allowedThemes: ["light", "dark"], requireNotifications: true };
 
                 testy(ctx => ctx.themeAllowed && ctx.notificationsMatch)
@@ -205,8 +211,8 @@ describe('DefaultFormatter V2', () => {
 
             const result = DefaultFormatter.format(error);
 
-            expect(result).toContain('FAILED: User theme dark must be allowed and notifications true must match requirement true');
-            expect(result).toContain('testy(ctx => ctx.themeAllowed && ctx.notificationsMatch):');
+            expect(result).toContain('FAILED: User theme dark must be allowed and notifications false must match requirement true');
+            expect(result).toContain('testy(ctx.themeAllowed && ctx.notificationsMatch):');
             expect(result).toContain('with("userTheme", user.profile.settings.theme):');
             expect(result).toContain('with("themeAllowed", config.allowedThemes.includes(ctx.userTheme)):');
             expect(result).toContain('with("notificationsMatch", ctx.userNotifications === ctx.requiredNotifications):');
@@ -240,7 +246,7 @@ describe('DefaultFormatter V2', () => {
 
             expect(result).toContain('FAILED: User must have admin permission');
             expect(result).toContain('DUMP:');
-            expect(result).toContain('user = {');
+            expect(result).toContain('largeUser = {');
         });
 
         it('should handle empty context gracefully', () => {
@@ -261,15 +267,16 @@ describe('DefaultFormatter V2', () => {
         it('should handle very long expressions', () => {
             const error = expectTransformEvalToThrowValidationError(`
                 const data = { a: 1, b: 2, c: 3, d: 4, e: 5 };
+                const limit = 10;
 
-                testy(data.a > 0 && data.b > 0 && data.c > 0 && data.d > 0 && data.e > 10)
+                testy(data.a > 0 && data.b > 0 && data.c > 0 && data.d > 0 && data.e > limit)
                     .msg("All values must be positive and e must be greater than 10");
             `);
 
             const result = DefaultFormatter.format(error);
 
             expect(result).toContain('FAILED: All values must be positive and e must be greater than 10');
-            expect(result).toContain('testy(data.a > 0 && data.b > 0 && data.c > 0 && data.d > 0 && data.e > 10):');
+            expect(result).toContain('testy(data.a > 0 && data.b > 0 && data.c > 0 && data.d > 0 && data.e > limit):');
         });
 
         it('should handle special characters in values', () => {

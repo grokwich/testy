@@ -67,7 +67,9 @@ describe('GraphFormatter V2', () => {
             const error = expectTransformEvalToThrowValidationError(`
                 const userName = "Alice";
                 const age = 16;
-                testy(age >= 18).msg("User #{userName} must be at least 18");
+                testy(age >= 18)
+                    .msg("User #{userName} must be at least 18")
+                    .with("userName", userName);
             `);
 
             const result = GraphFormatter.format(error);
@@ -81,7 +83,11 @@ describe('GraphFormatter V2', () => {
                 const userName = "Bob";
                 const userAge = 16;
                 const minAge = 18;
-                testy(userAge >= minAge).msg("User #{userName} (age #{userAge}) must be at least #{minAge}");
+                testy(userAge >= minAge)
+                    .msg("User #{userName} (age #{userAge}) must be at least #{minAge}")
+                    .with("userName", userName)
+                    .with("userAge", userAge)
+                    .with("minAge", minAge);
             `);
 
             const result = GraphFormatter.format(error);
@@ -105,7 +111,7 @@ describe('GraphFormatter V2', () => {
             const result = GraphFormatter.format(error);
 
             expect(result).toContain('FAILED: User Charlie (age 17) must be at least 18');
-            expect(result).toContain('testy(ctx => ctx.userAge >= ctx.minAge)');
+            expect(result).toContain('testy(ctx.userAge >= ctx.minAge)');
             expect(result).toContain('with("userName", expression):');
             expect(result).toContain('with("userAge", expression):');
             expect(result).toContain('with("minAge", expression):');
@@ -171,8 +177,8 @@ describe('GraphFormatter V2', () => {
     describe('Context and with clauses (conventional patterns)', () => {
         it('should format ctx arrow function with multiple with clauses in tree format', () => {
             const error = expectTransformEvalToThrowValidationError(`
-                const user = { name: "David", age: 25, scores: [85, 92, 78] };
-                const config = { minAge: 18, enabled: true };
+                const user = { name: "David", age: 16, scores: [85, 92, 78] };
+                const config = { minAge: 18, enabled: false };
                 const message = "Welcome";
 
                 testy(ctx => ctx.userAge >= ctx.minAge && ctx.configEnabled)
@@ -187,8 +193,8 @@ describe('GraphFormatter V2', () => {
 
             const result = GraphFormatter.format(error);
 
-            expect(result).toContain('FAILED: Validation failed for David (age 25, enabled: true)');
-            expect(result).toContain('testy(ctx => ctx.userAge >= ctx.minAge && ctx.configEnabled)');
+            expect(result).toContain('FAILED: Validation failed for David (age 16, enabled: false)');
+            expect(result).toContain('testy(ctx.userAge >= ctx.minAge && ctx.configEnabled)');
             expect(result).toContain('with("userName", expression):');
             expect(result).toContain('with("userAge", expression):');
             expect(result).toContain('with("minAge", expression):');
@@ -197,7 +203,7 @@ describe('GraphFormatter V2', () => {
 
         it('should format chained with clauses with tree visualization', () => {
             const error = expectTransformEvalToThrowValidationError(`
-                const user = { profile: { settings: { theme: "dark", notifications: true } } };
+                const user = { profile: { settings: { theme: "dark", notifications: false } } };
                 const config = { allowedThemes: ["light", "dark"], requireNotifications: true };
 
                 testy(ctx => ctx.themeAllowed && ctx.notificationsMatch)
@@ -211,8 +217,8 @@ describe('GraphFormatter V2', () => {
 
             const result = GraphFormatter.format(error);
 
-            expect(result).toContain('FAILED: User theme dark must be allowed and notifications true must match requirement true');
-            expect(result).toContain('testy(ctx => ctx.themeAllowed && ctx.notificationsMatch)');
+            expect(result).toContain('FAILED: User theme dark must be allowed and notifications false must match requirement true');
+            expect(result).toContain('testy(ctx.themeAllowed && ctx.notificationsMatch)');
             expect(result).toContain('with("userTheme", expression):');
             expect(result).toContain('with("themeAllowed", expression):');
             expect(result).toContain('with("notificationsMatch", expression):');
@@ -246,7 +252,7 @@ describe('GraphFormatter V2', () => {
 
             expect(result).toContain('FAILED: User must have admin permission');
             expect(result).toContain('DUMP:');
-            expect(result).toContain('user = {');
+            expect(result).toContain('largeUser = {');
         });
 
         it('should handle empty context gracefully', () => {
@@ -285,7 +291,7 @@ describe('GraphFormatter V2', () => {
             console.log('─'.repeat(60));
 
             expect(result).toContain('FAILED: User Grace must meet all requirements');
-            expect(result).toContain('testy(ctx => ctx.ageValid && ctx.statusValid && ctx.verified)');
+            expect(result).toContain('testy(ctx.ageValid && ctx.statusValid && ctx.verified)');
 
             // Should show tree structure
             expect(result).toContain('└─');
@@ -363,16 +369,31 @@ describe('GraphFormatter V2', () => {
             // Test specific color patterns
             expect(result).toMatch(/\u001b\[31mFAILED:/); // Red FAILED prefix
             expect(result).toMatch(/\u001b\[34mtesty/); // Blue function name
-            expect(result).toMatch(/\u001b\[33m.*Henry/); // Yellow for template variable values
-            expect(result).toMatch(/\u001b\[33m.*16/); // Yellow for numbers
-            expect(result).toMatch(/\u001b\[33m.*18/); // Yellow for numbers
             expect(result).toMatch(/\u001b\[90m.*└─/); // Gray for tree connectors
             expect(result).toMatch(/\u001b\[31m.*❌/); // Red for failure indicators
+
+            // Extract the FAILED message line specifically to test template variable coloring
+            const lines = result.split('\n');
+            const failedLine = lines[0]; // First line should be "FAILED: <message>"
+
+            console.log('\n🔍 FAILED Line Analysis:');
+            console.log('Raw FAILED line:', JSON.stringify(failedLine));
+            console.log('Has ANSI in FAILED line:', hasAnsiColors(failedLine));
+
+            // Test template variable coloring specifically in the FAILED message line
+            expect(failedLine).toMatch(/\u001b\[33mHenry/); // Yellow "Henry" in message
+            expect(failedLine).toMatch(/\u001b\[33m16/); // Yellow "16" in message
+            expect(failedLine).toMatch(/\u001b\[33m18/); // Yellow "18" in message
+
+            // Test that with() expressions also have yellow values (separate from template variables)
+            expect(result).toMatch(/userName = \u001b\[33m"Henry"/); // Yellow in with() section
+            expect(result).toMatch(/userAge = \u001b\[33m16/); // Yellow in with() section
+            expect(result).toMatch(/minAge = \u001b\[33m18/); // Yellow in with() section
 
             // Verify content is correct when colors are stripped
             const plainResult = stripAnsi(result);
             expect(plainResult).toContain('FAILED: User Henry (age 16) must be at least 18');
-            expect(plainResult).toContain('testy(ctx => ctx.userAge >= ctx.minAge)');
+            expect(plainResult).toContain('testy(ctx.userAge >= ctx.minAge)');
         });
     });
 
@@ -450,7 +471,7 @@ describe('GraphFormatter V2', () => {
             // Verify GraphFormatter's tree structure
             const plainResult = stripAnsi(result);
             expect(plainResult).toContain('FAILED: User Iris (age 17) must be 18+ and have status active');
-            expect(plainResult).toContain('testy(ctx => ctx.userAge >= ctx.minAge && ctx.statusValid)');
+            expect(plainResult).toContain('testy(ctx.userAge >= ctx.minAge && ctx.statusValid)');
 
             // Should show tree structure (not step-by-step like DefaultFormatter)
             expect(plainResult).toContain('└─');

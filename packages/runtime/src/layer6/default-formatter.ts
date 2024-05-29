@@ -181,6 +181,11 @@ function buildStepsFromNodes(sourceCode: string, nodes: Record<string, any>, res
             continue;
         }
 
+        // Filter out function value steps (similar to how we skip literals and ctx values)
+        if (typeof value === 'function') {
+            continue;
+        }
+
         const step: ExpressionNode = {
             expression,
             value,

@@ -135,6 +135,9 @@ export interface ExprNode {
 
         // For call expressions
         arguments?: number[]; // IDs of argument nodes
+        isMethodCall?: boolean; // Whether this is a method call (obj.method())
+        methodName?: string; // Method name for non-computed method calls
+        objectNodeId?: number; // Direct reference to the object node for method calls
 
         // For conditional expressions
         alternate?: number; // ID of alternate node

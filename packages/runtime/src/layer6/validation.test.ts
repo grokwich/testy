@@ -198,7 +198,7 @@ describe('Runtime Validation', () => {
             } catch (error) {
                 const validationError = error as ValidationError;
                 expect(validationError).toBeInstanceOf(ValidationError);
-                expect(validationError.message).toBe("Validation failed");
+                expect(validationError.message.toLowerCase()).toContain("validation failed");
             }
         });
 

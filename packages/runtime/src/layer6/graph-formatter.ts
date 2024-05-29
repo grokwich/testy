@@ -35,7 +35,14 @@ export const GraphFormatter: Formatter = {
         const dumpSection: string[] = [];
 
         // Header with FAILED message - resolve and highlight template variables
-        const header = formatMessageWithVariablesColored(`FAILED: ${error.message}`, error.context, colors);
+        let header: string;
+        if (error.failedTarget?.msg?.template) {
+            // Use original template with #{variable} placeholders for proper coloring
+            header = formatMessageWithVariablesColored(`FAILED: ${error.failedTarget.msg.template}`, error.context, colors);
+        } else {
+            // Fallback to resolved message when no template is available
+            header = colors.red('FAILED: ') + error.message;
+        }
         lines.push(header);
 
         // Stack trace - extract actual caller location from stack
@@ -160,6 +167,17 @@ function buildTreeFromTestyScript(testyScript: any, results: Record<number, any>
  */
 function renderExpressionTree(node: ExpressionNode, dumpSection: string[], depth: number): string[] {
     const lines: string[] = [];
+
+    // Skip nodes with function values (similar to how we skip literals and ctx values)
+    if (typeof node.value === 'function') {
+        // Don't render this node, but render its children at the current depth
+        for (let i = 0; i < node.children.length; i++) {
+            const child = node.children[i];
+            const childLines = renderExpressionTree(child, dumpSection, depth);
+            lines.push(...childLines);
+        }
+        return lines;
+    }
 
     // Calculate proper indentation based on depth
     const baseIndent = '    '; // Base indentation for first level

@@ -398,6 +398,21 @@ function generateEvaluatorFunction(node: any): t.ArrowFunctionExpression {
 
     // For member expressions
     if (nodeType === 'MemberExpression') {
+        // Special handling for context arrow expressions like ctx.propertyName
+        if (_isContextArrow && code.startsWith('ctx.')) {
+            const property = extractProperty(code);
+            if (property) {
+                return createArrowFunction(
+                    [ctxParam, resParam],
+                    t.memberExpression(
+                        ctxParam,
+                        t.identifier(property),
+                        false
+                    )
+                );
+            }
+        }
+
         // Find the object node
         const childIds = findChildNodeIds(node);
 
@@ -496,6 +511,70 @@ function generateEvaluatorFunction(node: any): t.ArrowFunctionExpression {
         }
     }
 
+    // For call expressions (method calls, function calls)
+    if (nodeType === 'CallExpression') {
+        const childIds = findChildNodeIds(node);
+
+        if (childIds.length >= 1) {
+            const calleeId = childIds[0];
+            const argumentIds = childIds.slice(1);
+
+            // Check if this is a method call using the metadata we set during AST processing
+            if (meta.isMethodCall && meta.methodName && meta.objectNodeId) {
+                // This is a method call like obj.method(args)
+                // Generate: res[objectId][methodName](res[arg1], res[arg2], ...)
+
+                const argumentExpressions = argumentIds.map(argId =>
+                    t.memberExpression(
+                        resParam,
+                        t.numericLiteral(argId),
+                        true
+                    )
+                );
+
+                // Generate clean method call: res[objectId][methodName](args)
+                return createArrowFunction(
+                    [ctxParam, resParam],
+                    t.callExpression(
+                        t.memberExpression(
+                            t.memberExpression(
+                                resParam,
+                                t.numericLiteral(meta.objectNodeId),
+                                true
+                            ),
+                            t.stringLiteral(meta.methodName),
+                            true // computed = true for string literal access
+                        ),
+                        argumentExpressions
+                    )
+                );
+            }
+
+            // For regular function calls (not method calls)
+            const calleeExpression = t.memberExpression(
+                resParam,
+                t.numericLiteral(calleeId),
+                true
+            );
+
+            const argumentExpressions = argumentIds.map(argId =>
+                t.memberExpression(
+                    resParam,
+                    t.numericLiteral(argId),
+                    true
+                )
+            );
+
+            return createArrowFunction(
+                [ctxParam, resParam],
+                t.callExpression(
+                    calleeExpression,
+                    argumentExpressions
+                )
+            );
+        }
+    }
+
     // For all other cases, fall back to throwing an error instead of using eval
     // This should rarely happen with proper expression parsing
     return createArrowFunction(
@@ -528,6 +607,8 @@ function findChildNodeIds(node: any): number[] {
     // Use the _childIds property that we added in target_expr_nodes_toBabelAST
     return node._childIds || [];
 }
+
+
 
 /**
  * Extract the operator from a binary expression.
