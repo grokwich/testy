@@ -18,11 +18,11 @@ import { TestyTarget } from '@cmdr-dev/testy-core';
 export function generateValidateCall(
     testyTarget: TestyTarget,
     testyTestyId: t.Identifier | null
-): t.CallExpression | t.ObjectExpression {
+): t.CallExpression {
     // Create a object expression representing the TestyScript
     const scriptArg = targetToScriptAST(testyTarget);
 
-    // Otherwise, create the function call (default behavior)
+    // Create the __testy_validate(<TestyScript>) call
     const callExpr = t.callExpression(
         testyTestyId || t.identifier('__testy_validate'),
         [scriptArg]
@@ -322,7 +322,7 @@ function generateEvaluatorFunction(node: any): t.ArrowFunctionExpression {
     // For simple identifiers
     if (nodeType === 'Identifier') {
         if (_isContextArrow && code === 'ctx') {
-            // The context parameter itself
+            // The context parameter itself (ctx.a, ctx[k], ctx.has(x) and a bare ctx all read it from here)
             return createArrowFunction([ctxParam, resParam], ctxParam);
         } else {
             // Any other identifier (also inside ctx arrows, e.g. `limit` in ctx => ctx.a > limit)
@@ -334,8 +334,21 @@ function generateEvaluatorFunction(node: any): t.ArrowFunctionExpression {
         }
     }
 
+    // Template literals: rebuild with each ${...} read from its (lazily evaluated) child node
+    if (nodeType === 'TemplateLiteral' && meta.quasis) {
+        const childIds = findChildNodeIds(node);
+        if (childIds.length === meta.quasis.length - 1) {
+            const quasis = meta.quasis.map((q: { raw: string; cooked?: string | null }, i: number) =>
+                t.templateElement({ raw: q.raw, cooked: q.cooked ?? undefined }, i === meta.quasis.length - 1));
+            return createArrowFunction(
+                [ctxParam, resParam],
+                t.templateLiteral(quasis, childIds.map(id => t.memberExpression(resParam, t.numericLiteral(id), true)))
+            );
+        }
+    }
+
     // For literals, just return the value
-    if (nodeType.includes('Literal')) {
+    if (nodeType !== 'TemplateLiteral' && nodeType.includes('Literal')) {
         let literalValue;
 
         if (nodeType === 'BooleanLiteral') {
@@ -350,15 +363,19 @@ function generateEvaluatorFunction(node: any): t.ArrowFunctionExpression {
             // Handle string literals
             const stringValue = code.slice(1, -1); // Remove quotes
             literalValue = t.stringLiteral(stringValue);
-        } else {
-            // Default to using the node code directly
-            literalValue = t.identifier(code);
+        } else if (nodeType === 'RegExpLiteral' && meta.pattern !== undefined) {
+            literalValue = t.regExpLiteral(meta.pattern, meta.flags || '');
+        } else if (nodeType === 'BigIntLiteral' && meta.value !== undefined) {
+            literalValue = t.bigIntLiteral(meta.value);
         }
 
-        return createArrowFunction(
-            [ctxParam, resParam],
-            literalValue
-        );
+        // Unknown literal types fall through to the "Unsupported expression" evaluator below
+        if (literalValue) {
+            return createArrowFunction(
+                [ctxParam, resParam],
+                literalValue
+            );
+        }
     }
 
     // For binary expressions
@@ -392,21 +409,6 @@ function generateEvaluatorFunction(node: any): t.ArrowFunctionExpression {
 
     // For member expressions
     if (nodeType === 'MemberExpression') {
-        // Special handling for context arrow expressions like ctx.propertyName
-        if (_isContextArrow && /^ctx\.[A-Za-z_$][\w$]*$/.test(code)) {
-            const property = extractProperty(code);
-            if (property) {
-                return createArrowFunction(
-                    [ctxParam, resParam],
-                    t.memberExpression(
-                        ctxParam,
-                        t.identifier(property),
-                        false
-                    )
-                );
-            }
-        }
-
         // Find the object node
         const childIds = findChildNodeIds(node);
 
@@ -530,9 +532,8 @@ function generateEvaluatorFunction(node: any): t.ArrowFunctionExpression {
             const argumentIds = childIds.slice(1);
 
             // Check if this is a method call using the metadata we set during AST processing
-            if (meta.isMethodCall && meta.methodName && meta.objectNodeId) {
+            if (meta.isMethodCall && meta.objectNodeId) {
                 // This is a method call like obj.method(args)
-                // Generate: res[objectId][methodName](res[arg1], res[arg2], ...)
 
                 const argumentExpressions = argumentIds.map(argId =>
                     t.memberExpression(

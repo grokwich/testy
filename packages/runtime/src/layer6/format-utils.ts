@@ -90,6 +90,10 @@ export function formatValue(value: any): ValueInfo {
         return { formatted: 'undefined', shouldDump: false, original: value };
     }
 
+    if (typeof value === 'bigint') {
+        return { formatted: `${value}n`, shouldDump: false, original: value };
+    }
+
     if (typeof value === 'string') {
         const truncated = value.length > 50 ? value.substring(0, 47) + '...' : value;
         return {
@@ -137,6 +141,27 @@ export function formatValue(value: any): ValueInfo {
 }
 
 /**
+ * Format one array item or object property value for the DUMP section.
+ */
+function formatDumpItem(val: any): string {
+    if (typeof val === 'string') {
+        return `"${val}"`;
+    }
+    if (typeof val === 'object' && val !== null) {
+        try {
+            return JSON.stringify(val, (_key, v) => typeof v === 'bigint' ? `${v}n` : v);
+        } catch {
+            // Circular structures and other unserializable values
+            return formatValue(val).formatted;
+        }
+    }
+    if (typeof val === 'bigint') {
+        return `${val}n`;
+    }
+    return String(val);
+}
+
+/**
  * Format a value for the DUMP section
  */
 export function formatDumpValue(name: string, value: any): string {
@@ -145,16 +170,13 @@ export function formatDumpValue(name: string, value: any): string {
     if (Array.isArray(value)) {
         lines.push(`${name} = [`);
         for (const item of value) {
-            const itemStr = typeof item === 'string' ? `"${item}"` : String(item);
-            lines.push(`  ${itemStr},`);
+            lines.push(`  ${formatDumpItem(item)},`);
         }
         lines.push(']');
     } else if (typeof value === 'object' && value !== null) {
         lines.push(`${name} = {`);
         for (const [key, val] of Object.entries(value)) {
-            const valStr = typeof val === 'string' ? `"${val}"` :
-                          typeof val === 'object' ? JSON.stringify(val) : String(val);
-            lines.push(`  ${key}: ${valStr},`);
+            lines.push(`  ${key}: ${formatDumpItem(val)},`);
         }
         lines.push('}');
     } else {

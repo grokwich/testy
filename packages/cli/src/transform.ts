@@ -120,11 +120,26 @@ const DEFAULT_CONFIG: Partial<TransformConfig> = {
 };
 
 /**
+ * The directory part of a glob pattern before its first wildcard segment
+ * (`lib/a/*.js` -> `lib/a`, `src/index.ts` -> `src`; a `**` segment ends the base too).
+ */
+export function getGlobBase(pattern: string): string {
+    const segments = pattern.split(/[\\/]/);
+    const firstMagic = segments.findIndex(segment => /[*?[\]{}!()]/.test(segment));
+    const staticSegments = firstMagic === -1 ? segments.slice(0, -1) : segments.slice(0, firstMagic);
+    const base = staticSegments.join('/');
+    return base === '' ? (pattern.startsWith('/') ? '/' : '.') : base;
+}
+
+/**
  * Transform a single file using the Testy Babel plugin.
+ * With an output directory and preserveStructure, the output path is relative to `basePath`
+ * (the static directory of the glob pattern that matched the file).
  */
 export async function transformFile(
     inputFile: string,
-    config: TransformConfig
+    config: TransformConfig,
+    basePath: string = getGlobBase(config.input[0] ?? '.')
 ): Promise<TransformResult> {
     const result: TransformResult = {
         inputFile,
@@ -143,10 +158,12 @@ export async function transformFile(
         // Determine output file path
         if (config.outputDir) {
             if (config.preserveStructure) {
-                // Preserve directory structure relative to the first input pattern
-                const basePath = path.dirname(config.input[0]);
-                const relativePath = path.relative(basePath, inputFile);
-                result.outputFile = path.join(config.outputDir, relativePath);
+                // Preserve directory structure relative to the static part of the matching pattern;
+                // a file outside that base (should not happen) is flattened rather than written outside outputDir
+                const relativePath = path.relative(path.resolve(basePath), path.resolve(inputFile));
+                result.outputFile = relativePath.startsWith('..') || path.isAbsolute(relativePath)
+                    ? path.join(config.outputDir, path.basename(inputFile))
+                    : path.join(config.outputDir, relativePath);
             } else {
                 // Flatten to output directory
                 result.outputFile = path.join(config.outputDir, path.basename(inputFile));
@@ -246,8 +263,8 @@ export async function transformFiles(config: TransformConfig): Promise<Transform
     const mergedConfig = { ...DEFAULT_CONFIG, ...config };
     const results: TransformResult[] = [];
 
-    // Expand glob patterns to get file list
-    const allFiles = new Set<string>();
+    // Expand glob patterns to get file list (file -> base directory of the pattern that matched it)
+    const allFiles = new Map<string, string>();
 
     for (const pattern of mergedConfig.input) {
         try {
@@ -259,8 +276,8 @@ export async function transformFiles(config: TransformConfig): Promise<Transform
             for (const file of files) {
                 // Check if file has a supported extension
                 const ext = path.extname(file);
-                if (mergedConfig.extensions!.includes(ext)) {
-                    allFiles.add(file);
+                if (mergedConfig.extensions!.includes(ext) && !allFiles.has(file)) {
+                    allFiles.set(file, getGlobBase(pattern));
                 }
             }
         } catch (error: any) {
@@ -268,7 +285,7 @@ export async function transformFiles(config: TransformConfig): Promise<Transform
         }
     }
 
-    const fileList = Array.from(allFiles).sort();
+    const fileList = Array.from(allFiles.keys()).sort();
 
     if (fileList.length === 0) {
         logger.warn('No files found matching the input patterns');
@@ -279,7 +296,7 @@ export async function transformFiles(config: TransformConfig): Promise<Transform
 
     // Process each file
     for (const file of fileList) {
-        const result = await transformFile(file, mergedConfig);
+        const result = await transformFile(file, mergedConfig, allFiles.get(file));
         results.push(result);
     }
 

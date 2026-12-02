@@ -29,7 +29,7 @@ interface Reporter  { report(formattedMessage: string, error: ValidationError): 
 
 `config.enabled` is read live on every check, never copied: it is `config.enabled ?? getInstanceConfig(name).enabled ?? true`, so without an explicit value the unified configuration decides per instance name, and environment changes made after import (`setTestyEnvironment()`, `initTesty()`, `TESTY_ENV`) take effect. The Babel plugin passes the calling instance to the runtime (`instance: <callee>` in the generated `TestyScript`) when the callee is bound in scope, so `__testy_validate` can apply its `enabled` flag, mode, `formatter` and `reporter` (see [Runtime Validation](./testy-target-validation.md)).
 
-For the Babel plugin to transform calls, the instance must be recognizable at build time: created by `createTesty` imported from `@cmdr-dev/testy` or a `@cmdr-dev/testy/...` subpath (in the same file), imported as `assert`/`testy` from `@cmdr-dev/testy`, or imported from a module matching the `babel.directImports` / `babel.clientFactories` patterns exactly (no substring matching) (see [Configuration Guide](./testy-developer-config.md#babel-plugin-configuration)).
+For the Babel plugin to transform calls, the instance must be recognizable at build time from the imports and declarations of the same file: a variable assigned the result of `createTesty(...)` imported (`import` or `require`) from `@cmdr-dev/testy` or `@cmdr-dev/testy-core` (or a subpath of either), `assert`/`testy` imported from one of those packages, or a name imported from a module matching the `babel.directImports` / `babel.clientFactories` patterns exactly (no substring matching) (see [Configuration Guide](./testy-developer-config.md#babel-plugin-configuration)). Only plain identifier callees are recognized (`assert(...)`, not `lib.assert(...)`).
 
 ### Basic Usage
 
@@ -45,9 +45,10 @@ assert(user.age >= 18)
   .msg('User must be at least 18 years old')
   .with('age', user.age);
 
-// Use the instance - with context arrow function
+// Use the instance - with context arrow function (ctx holds the with() values)
 assert(ctx => ctx.user.age >= 18)
   .msg('User must be at least 18 years old')
+  .with('user', user)
   .with('age', ctx => ctx.user.age);
 ```
 
@@ -61,13 +62,13 @@ assert(ctx => ctx.user.age >= 18)
 ### Configuration Options
 
 - **name**: Identifier for this testy instance; also the name whose `mode` is looked up with `getInstanceConfig(name)` at runtime
-- **enabled**: Whether validations are active (optional; defaults to the instance configuration, then `true`)
+- **enabled**: Whether validations are active (optional; defaults to the instance configuration, then `true`). An instance whose configured mode is `disabled` or `erased` is skipped even with `enabled: true`
 - **formatter** (optional): Custom error message formatter; used instead of the `format.formatter` setting when a failure is reported
 - **reporter** (optional): Custom error reporting handler; when set, a failure is formatted and passed to `reporter.report(formattedMessage, error)` and `__testy_validate` returns `false` instead of throwing (unless the reporter throws)
 
 ## Testy DSL
 
-The testy DSL provides a fluent interface for building validations. Each testy DSL builder method results it self, supporting method chaining. The chain must be a complete expression statement; the Babel plugin replaces the whole statement with a single `__testy_validate(...)` call:
+The testy DSL provides a fluent interface for building validations. Each testy DSL builder method returns the DSL itself, supporting method chaining. The Babel plugin replaces the whole chain with a single `__testy_validate(...)` call (the whole statement when the chain is a statement of its own; otherwise only the chain, whose value is then the boolean returned by `__testy_validate`). A malformed chain fails the build with a `[testy] ...` error and a code frame.
 
 ### TestyDSL Methods
 
@@ -114,7 +115,9 @@ assert(user.age >= minAge);
 
 2. Context arrow function (when context is needed):
 ```typescript
-assert(ctx => ctx.user.age >= ctx.minAge);
+assert(ctx => ctx.user.age >= ctx.minAge)
+  .with('user', user)
+  .with('minAge', minAge);
 ```
 
 The context arrow function must:
@@ -122,7 +125,7 @@ The context arrow function must:
 - Use the ctx parameter to access context values
 - Return a boolean expression
 
-At runtime, `ctx` is the validation context: the values defined by `with()` (evaluated in declaration order, so a later `with()` can use an earlier one) plus any context object passed to `__testy_validate`. The generated call passes no outer context, so in transformed code `ctx.<name>` resolves only names defined via `with()`. (Context arrows are currently covered by parsing/compilation tests in `test-integration/src/context-arrow.test.ts`, not by end-to-end execution tests.)
+At runtime, `ctx` is the validation context: the values defined by `with()` (evaluated in declaration order, so a later `with()` can use an earlier one) plus any context object passed to `__testy_validate`. The generated call passes no outer context, so in transformed code `ctx.<name>` resolves only names defined via `with()` (an undefined name is `undefined`, and reading a property of it fails evaluation, see [Error Messages](#error-messages)). `ctx` itself is an ordinary value, so `ctx[key]`, `ok && ctx` or method calls on context values (`ctx.allowed.has(role)`, with `this` bound) work as in plain JavaScript. Bare identifiers inside a context arrow are read from the lexical scope, not from `ctx`.
 
 #### msg(template)
 Sets a custom error message template with variable interpolation:
@@ -147,10 +150,12 @@ assert(user.age >= minAge)
   .with('required', config.minAge);
 ```
 
-2. Context arrow function (when context is needed):
+2. Context arrow function (when context is needed; it sees the `with()` values declared before it):
 ```typescript
 assert(ctx => ctx.user.age >= ctx.minAge)
   .msg('User age #{age} must be at least #{required}')
+  .with('user', user)
+  .with('minAge', minAge)
   .with('age', ctx => ctx.user.age)
   .with('required', ctx => ctx.minAge);
 ```
@@ -178,7 +183,8 @@ assert(divideByZero)
 
 2. **Basic Validation (Context Arrow Function)**
    ```typescript
-   assert(ctx => ctx.x > 5);
+   assert(ctx => ctx.x > 5)
+     .with('x', x);
    ```
 
 3. **Custom Message**
@@ -199,6 +205,8 @@ assert(divideByZero)
    ```typescript
    assert(ctx => ctx.value >= ctx.minimum)
      .msg('Value #{actual} must be at least #{min}')
+     .with('value', value)
+     .with('minimum', minimum)
      .with('actual', ctx => ctx.value)
      .with('min', ctx => ctx.minimum);
    ```
@@ -207,6 +215,7 @@ assert(divideByZero)
    ```typescript
    assert(ctx => ctx.user.age >= 18)
      .msg('User #{name} (age #{age}) must be at least #{required} years old')
+     .with('user', user)
      .with('name', ctx => ctx.user.name)
      .with('age', ctx => ctx.user.age)
      .with('required', 18);  // Regular value
@@ -232,6 +241,8 @@ assert(divideByZero)
    ```typescript
    assert(ctx => ctx.user.profile.age >= ctx.config.minAge)
      .msg('User #{name} (age #{age}) must be at least #{required} years old')
+     .with('user', user)
+     .with('config', config)
      .with('name', ctx => ctx.user.profile.name)
      .with('age', ctx => ctx.user.profile.age)
      .with('required', ctx => ctx.config.minAge);
@@ -258,6 +269,7 @@ testy(user.age >= minAge):
 
 with("age", user.age):
 1. user.age → 16
+2. user → {age: 16}
 
 with("required", minAge):
 1. minAge → 18
@@ -266,6 +278,8 @@ with("required", minAge):
 `GraphFormatter.format(error)` renders the same information as a (colored) tree. See [Graph Formatter](./testy-graph-formatter.md). In `fail-fast` mode you call a formatter yourself (e.g. in a `catch` block). When a failure is reported instead (an instance `reporter`, or mode `report-fast`), the runtime picks the formatter automatically: the instance `formatter`, else `GraphFormatter` if the runtime setting `format.formatter` is `'graph'`, else `DefaultFormatter`.
 
 Operands skipped by short-circuit evaluation (`&&`, `||`, `??`, `?:`) are not evaluated, are absent from `results`, and are shown as `(not evaluated)` by both formatters.
+
+If evaluating a node throws (e.g. reading a property of `undefined`, in the main expression or in a `with()` value), `__testy_validate` throws a `NodeEvaluationError` ("Failed to evaluate node <id>", the original error as `cause`; exported by `@cmdr-dev/testy-core`) instead of a `ValidationError`, whatever the mode or reporter.
 
 ## See Also
 

@@ -45,9 +45,9 @@ export function createProgram(): Command {
                     preserveStructure: options.preserveStructure,
                     moduleFormat: options.format,
                     includeImports: options.imports,
-                    overwrite: options.overwrite,
-                    dryRun: options.dryRun,
-                    verbose: options.verbose,
+                    overwrite: Boolean(options.overwrite),
+                    dryRun: Boolean(options.dryRun),
+                    verbose: Boolean(options.verbose),
                     extensions: options.extensions.split(',').map((ext: string) => ext.trim())
                 };
 

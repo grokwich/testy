@@ -66,7 +66,9 @@ The transformation pipeline is implemented across several packages, each respons
 
 5. **@cmdr-dev/testy-test-integration**:
    - Integration tests for the full pipeline and the formatters
-   - Depends on all other packages (dev dependencies)
+   - Dev-depends on testy-core, testy-shared, testy-babel-plugin, testy-runtime and testy-test-utils
+
+   (Test helpers live in **@cmdr-dev/testy-test-utils**, e.g. `parseJavascript`, and **@cmdr-dev/testy-test-fixtures**.)
 
 6. **@cmdr-dev/testy-shared**:
    - Shared utilities used by multiple packages
@@ -101,7 +103,7 @@ testy(expression)
 - **with(name, expression)**: Defines a named value for use in the invariant or message
 - **throws(errorType)**: Specifies an expected error type (for validating error cases). *Planned / not yet implemented at runtime*: the plugin records it, but `__testy_validate` does not check it
 
-Both `testy()` and `with()` also accept a **context arrow** `ctx => <expr>` (single parameter named `ctx`, expression body only). The arrow body becomes the expression and is flagged `isContextArrow`; inside it, `ctx.<name>` reads values defined with `with()`.
+Both `testy()` and `with()` also accept a **context arrow** `ctx => <expr>` (single parameter named `ctx`, expression body only). The arrow body becomes the expression and is flagged `isContextArrow`; inside it, `ctx` is the context object, so `ctx.<name>` (or `ctx[key]`) reads values defined with `with()`.
 
 #### Example
 
@@ -205,6 +207,10 @@ interface ExprNode {
     isMethodCall?: boolean;     // CallExpression with a member callee (obj.method())
     methodName?: string;
     objectNodeId?: number;      // node ID of `obj` in obj.method()
+    pattern?: string;           // RegExpLiteral
+    flags?: string;             // RegExpLiteral
+    value?: string;             // BigIntLiteral digits
+    quasis?: Array<{ raw: string; cooked?: string | null }>; // TemplateLiteral string parts
     alternate?: number;         // ConditionalExpression
     consequent?: number;
     test?: number;
@@ -361,6 +367,9 @@ interface TestyScript {
   };
   
   enabled?: boolean;
+
+  // The calling Testy instance (added by the plugin when the callee is bound in scope)
+  instance?: { config?: TestyConfig };
 }
 
 // Compact tuple representation of an expression node
@@ -382,6 +391,7 @@ type TestyScriptNodes = Record<number, TestyScriptNode>;
 - **msg**: Optional message template
 - **throws**: Optional expected error type (emitted as a string literal of the error type's source text)
 - **enabled**: Whether validation is enabled (only emitted when set on the TestyTarget)
+- **instance**: The Testy instance the call was made with (e.g. `assert`); the runtime reads its live `config` (name, enabled, formatter, reporter)
 
 The tuple indices are exported from `@cmdr-dev/testy-core` as the constants `PARENT = 0`, `LOC = 1`, `EVAL = 2`.
 
@@ -389,13 +399,13 @@ The tuple indices are exported from `@cmdr-dev/testy-core` as the constants `PAR
 
 Each node's evaluator is a generated arrow function `(ctx, res) => ...`:
 
-- **Identifiers** reference the variable directly (`(ctx, res) => user`), so the evaluator is a closure over the scope where the testy() call was written. In a context arrow, `ctx.<name>` is generated instead.
-- **Literals** return the literal value.
+- **Identifiers** reference the variable directly (`(ctx, res) => user`), so the evaluator is a closure over the scope where the testy() call was written (also inside a context arrow). In a context arrow, the `ctx` identifier is its own node with the evaluator `(ctx, res) => ctx`, and `ctx.user` is an ordinary member node over it (`(ctx, res) => res[3].user`).
+- **Literals** return the literal value (numeric, string, boolean, `null`, RegExp from `meta.pattern`/`meta.flags`, BigInt from `meta.value`). A template literal is rebuilt from `meta.quasis` with each `${...}` read from its child node: `` (ctx, res) => `hi ${res[2]}` ``.
 - **Binary, logical and unary expressions** combine child results (`res[2] >= res[4]`). Children are read through `res[id]`, which the runtime evaluates lazily on first access, so logical expressions (`res[2] && res[3]`, with the node's `meta.operator`: `&&`, `||` or `??`) short-circuit like JavaScript.
 - **Conditional expressions** evaluate only the taken branch: `(ctx, res) => res[2] ? res[3] : res[4]`.
 - **Member expressions** read the property from the object's result (`res[3].age`, or `res[a][res[b]]` when computed).
-- **Calls** call the callee's result (`res[7](res[8])`); method calls are emitted as `res[calleeId].call(res[objId], args)`, so the callee node (`obj.method`) is evaluated too and `this` is bound to the object.
-- Any other node type (e.g. array or object expressions, template literals, `await`) gets an evaluator that throws `Unsupported expression: <code>` (*not yet implemented*).
+- **Calls** call the callee's result (`res[7](res[8])`); method calls (`obj.method(...)` and computed `obj[k](...)`, including calls on context values such as `ctx.set.has(x)`) are emitted as `res[calleeId].call(res[objId], args)`, so the callee node (`obj.method`) is evaluated too and `this` is bound to the object.
+- *Planned / not yet implemented*: evaluators for other node types. Array and object expressions, `await`, etc. (and any other literal type) get an evaluator that throws `Unsupported expression: <code>`.
 
 #### Example
 
@@ -435,7 +445,7 @@ Each node's evaluator is a generated arrow function `(ctx, res) => ...`:
     template: "User age #{age} must be at least #{required}",
     loc: [2, 7]
   },
-  instance: assert   // only when the callee (here `assert`) is bound in scope
+  instance: testy    // only when the callee (here `testy`, imported from '@cmdr-dev/testy') is bound in scope
 }
 ```
 
@@ -479,7 +489,7 @@ function isTestyCall(path: NodePath): boolean
 function findTestyCalls(ast: t.File): NodePath<t.CallExpression>[]
 ```
 
-Decide whether a call expression is a Testy call by resolving its binding: instances created with `createTesty()`, the conventional `assert`/`testy` instances, client factories and direct imports configured under `babel.clientFactories` / `babel.directImports` in the unified config. Module patterns and function names match exactly, never as substrings (see [TestyDSL Parser](./testy-dsl-parser.md)). The argument count is not checked here: a recognized Testy call with the wrong number of arguments is reported by `babelToTestyAST` as a build error. `findTestyCalls` returns every such call site in a file.
+Decide whether a call expression is a Testy call by resolving its binding: instances created with `createTesty()`, the conventional `assert`/`testy` instances, client factories and direct imports configured under `babel.clientFactories` / `babel.directImports` in the unified config. Module patterns and function names match exactly, never as substrings (see [TestyDSL Parser](./testy-dsl-parser.md)). The argument count is not checked here: a recognized Testy call with the wrong number of arguments is reported by `babelToTestyAST` as a build error. A path without scope information (not from a real Babel traversal) is never a Testy call. `findTestyCalls` returns every such call site in a file.
 
 ### babelToTestyAST (Layer 2)
 
@@ -609,7 +619,7 @@ const testyScriptAST = targetToScriptAST(testyTarget);
 function generateValidateCall(
   testyTarget: TestyTarget,
   testyTestyId: t.Identifier | null
-): t.CallExpression | t.ObjectExpression   // currently always returns a CallExpression
+): t.CallExpression
 ```
 
 Generates a Babel-AST call expression for the `__testy_validate` function with the TestyScript as its only argument. It calls `targetToScriptAST` internally, so it takes the TestyTarget, not a TestyScript.
@@ -762,11 +772,11 @@ file.js: [testy] Invalid Testy call: expected exactly one argument (the validati
 
 ### Expression Errors
 
-If an expression cannot be parsed, the `ExprNodeGenerator` (used by `buildExpressionNodes` and `compileTestyAST`) throws a `NodeGenerationError` (a babel-plugin-local `InternalError` with code `TRANSFORMATION_INTERNAL_ERROR`). Unsupported node types are not rejected at build time; their generated evaluator throws `Unsupported expression: <code>` when it runs.
+If an expression string cannot be parsed, the `ExprNodeGenerator` (used by `buildExpressionNodes` and `compileTestyAST`) throws an `ExpressionSyntaxError` (`Expression parsing error: ...`, a `UserError`); any other failure during node generation is wrapped in a `NodeGenerationError` (a babel-plugin-local `InternalError` with code `TRANSFORMATION_INTERNAL_ERROR`). Unsupported node types are not rejected at build time; their generated evaluator throws `Unsupported expression: <code>` when it runs.
 
 ### Target Building Errors
 
-If the TestyTarget cannot be built, `buildTestyTarget` raises a `DslSyntaxError` (missing validation expression, a template variable that is not a valid identifier), a `ContextError` (a template variable without a matching `with()`), or a `TransformationError` / `TestyBuilderError` (missing nodes, node count mismatch, invalid structure).
+If the TestyTarget cannot be built, `buildTestyTarget` raises a `DslSyntaxError` (missing validation expression, a template variable that is not a valid identifier), a `ContextError` (a template variable without a matching `with()`, or a context-arrow `with()` that references its own or a later `with()` via `ctx.<name>`), a `TransformationError` (missing nodes, node count mismatch), a `NodeEvaluationError` (invalid node structure), a `BadValidationExpressionError` (missing root node), or a `TestyBuilderError` (wrapping any non-Testy error).
 
 The Babel plugin calls `compileTestyAST(testyAST, false)`, so these errors fail the build (with a code frame, as above). Only a direct caller passing `suppressErrors = true` gets the logged-error behavior with a placeholder TestyTarget whose expression is `true`.
 

@@ -38,7 +38,7 @@ packages/babel-plugin/
 
 packages/runtime/src/layer6/validation.test.ts       # Layer 6: runtime validation (hand-written TestyScripts)
 
-packages/shared/src/config.test.ts, logger.test.ts   # Configuration, logging
+packages/shared/src/config.test.ts, logger.test.ts, color-utils.test.ts   # Configuration, logging, colors
 packages/test-utils/src/logger-spy.test.ts
 packages/cli/src/transform.test.ts
 packages/testy/src/index.test.ts
@@ -56,6 +56,7 @@ packages/test-integration/
 │   ├── context-arrow.test.ts       # ctx => ... expressions
 │   ├── runtime-config.test.ts      # Modes, instance config, reporters, build-time erasure
 │   ├── short-circuit.test.ts       # Short-circuit evaluation and "(not evaluated)" output
+│   ├── regressions.test.ts         # Transform + runtime regression cases
 │   ├── formatter/
 │   │   ├── default-formatter-v2.test.ts  # DefaultFormatter output
 │   │   └── graph-formatter-v2.test.ts    # GraphFormatter output, colors
@@ -66,7 +67,7 @@ packages/test-integration/
 
 ### Running Tests
 
-Every package's `test` script is `vitest run` (single run); `test:watch` runs `vitest` in watch mode, and `test:coverage` runs `vitest run --coverage` (v8 provider).
+Every package's `test` script is `vitest run` (single run; `test-fixtures` has no tests and no `test` script). Where defined, `test:watch` runs `vitest` in watch mode (core, shared, testy, test-utils, cli) and `test:coverage` runs `vitest run --coverage` (all test packages except cli; v8 provider).
 
 ```bash
 pnpm test               # all packages via turbo (builds dependencies first)
@@ -75,7 +76,7 @@ pnpm --filter @cmdr-dev/testy-babel-plugin test
 pnpm --filter @cmdr-dev/testy-core test:watch
 ```
 
-The test-integration package sets `FORCE_COLOR=1` in its `vitest.config.ts`, because its color tests assert ANSI output and color detection would otherwise disable colors when output is not a TTY (turbo, CI, pipes).
+Color tests do not depend on a TTY: they set `overrideTestyConfig({ format: { colors: true } })` (always emit ANSI colors) or `colors: false`, since the default `'auto'` detection would disable colors when output is not a TTY (turbo, CI, pipes).
 
 > The examples below illustrate the intended shape of each test phase; see the test files listed above for the actual tests.
 
@@ -121,12 +122,13 @@ describe('TestyDSL Parser', () => {
   
   it('rejects calls without exactly one argument', () => {
     const callPath = findFirstCallExpression(`testy()`);
-    expect(babelToTestyAST(callPath!)).toBeNull();
+    // DslSyntaxError: "Invalid Testy call: expected exactly one argument ..."
+    expect(() => babelToTestyAST(callPath!)).toThrow(/expected exactly one argument/);
   });
 });
 ```
 
-Deciding *whether* a call is a Testy call (imports, factories, configured patterns) is the job of `isTestyCall` / `findTestyCalls` in `ast-finder.ts`, tested in `test-integration/src/ast-finder.test.ts`.
+Deciding *whether* a call is a Testy call (imports, factories, configured patterns) is the job of `isTestyCall` / `findTestyCalls` in `ast-finder.ts`, tested in `test-integration/src/ast-finder.test.ts` against real Babel traversal (`parseSync` + `traverse`, since binding analysis needs real scopes); exact (never substring) module/function name matching is tested in `babel-plugin/src/layer2/call-matching.test.ts`. Usage errors such as a wrong argument count fail the build with a code frame (`layer5/build-errors.test.ts`).
 
 ## 2. Expression Node Generator Tests
 
@@ -275,8 +277,9 @@ describe('Runtime Validation', () => {
 
   it('wraps evaluation exceptions', () => {
     // Exceptions thrown while evaluating a node (e.g. property access on null)
-    // are wrapped in NodeEvaluationError (an InternalError) and propagate;
-    // exceptions in with() expressions become ContextEvaluationError.
+    // are wrapped in NodeEvaluationError (an InternalError) and propagate,
+    // including those in with() expressions (ContextEvaluationError only wraps
+    // non-Testy errors, which node evaluation never lets through).
   });
 });
 ```
@@ -453,4 +456,4 @@ Loggers default to the `warn` level, so debug/info output is silent in normal te
 - On pull requests (all tests, plus `pnpm lint`)
 - Nightly (performance tests)
 
-Coverage reports (`pnpm test:coverage`, text + html reporters) can be generated locally; tracking them over time is planned.
+Coverage reports (`pnpm test:coverage`; text and html reporters, plus json in cli, runtime and testy) can be generated locally; tracking them over time is planned.

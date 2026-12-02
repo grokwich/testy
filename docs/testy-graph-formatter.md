@@ -23,10 +23,10 @@ DUMP:
 ```
 
 - The first line is `FAILED: ` followed by the `.msg()` template with every `#{var}` replaced by its `with()` value (placeholders without a value stay as `#{var}`). Without `.msg()`, the error message (`Test validation failed`) is used.
-- The second line is the call location, `at <file>:<line>:<column>`, taken from the current stack trace (the frame after `__testy_validate`, else the first non-internal frame). If no frame can be found it falls back to `at <unknown-file>:<line>:<column>` from `failedTarget.testy.loc`.
-- The function name is always printed as `testy`, whatever the name of the instance (`assert`, a custom `createTesty()` instance, ...). For context arrows, the expression is shown without the `ctx =>` prefix.
+- The second line is the call location, `at <file>:<line>:<column>`, taken from the error's stack trace, captured when `__testy_validate` created the `ValidationError` (the frame after `__testy_validate`, else the first non-internal frame). If no frame can be found it falls back to `at <unknown-file>:<line>:<column>` from `failedTarget.testy.loc`.
+- The function name is always printed as `testy`, whatever the name of the instance (`assert`, a custom `createTesty()` instance, ...). For context arrows, the expression is shown without the `ctx =>` prefix, and the `ctx` node itself (an object-valued node whose expression is `ctx`) is not rendered: its children move up one level, and the context values appear in the `with(...)` section instead.
 - `❌` is appended to the expression line when the root result is falsy.
-- The root expression is not repeated in the tree: the tree starts with the root's children.
+- The root expression is not repeated in the tree: the tree starts with the root's children. A root without sub-expressions (e.g. `testy(ok)`) gets a single line `    └─ result = <value>`.
 - An operand skipped by short-circuit evaluation (the right side of a decided `&&`, `||`, `??`, or the untaken branch of `?:`) has no entry in `error.results`. It is shown once as `└─ <expr> (not evaluated)` (the label in gray), without a value, without `❌` and without children.
 - A `with(...)` section is printed for every entry in `error.context`. The second argument shows `expression` (or `<Constructor>()` for class instances, e.g. `Array()`), not the with expression's source code, and only the resulting value is shown, not a sub-tree.
 - The `DUMP:` section is only printed when a value was too large to show in full on its line.
@@ -267,7 +267,7 @@ Rules marked *(planned)* are part of the target design but are not implemented y
 
 ### Value Display Rules
 - **Show computed expressions**: Every evaluated sub-expression node is shown with its value (`expr = value`); skipped operands are shown as `(not evaluated)`
-- **Failure marks**: `❌` follows every value that is falsy (`false`, `null`, `undefined`, `0`, `""`)
+- **Failure marks**: `❌` follows every tree value that is falsy (`false`, `null`, `undefined`, `0`, `""`); `with()` values are never marked
 - **Consistent decomposition**: Member expressions show their parent objects as children
 - **Truncate in tree**: Use `{...}`, `[...]` with `...` for large values
 - **DUMP for details**: Expand truncated values in the DUMP section
@@ -314,7 +314,7 @@ Current usage in `GraphFormatter`:
 - *(planned)* **Exception stack traces**: Any thrown exception details
 - *(planned)* **Complex expressions**: Function call results with large return values
 
-A dumped tree value is named after the last segment of its expression (`user.profile` → `profile`); a dumped `with()` value is named after the with name. Objects are printed one property per line (`  key: value,`), with nested objects and arrays as JSON; arrays one item per line.
+A dumped tree value is named after the last segment of its expression (`user.profile` → `profile`); a dumped `with()` value is named after the with name. Objects are printed one property per line (`  key: value,`), with nested objects and arrays as JSON; arrays one item per line. Array items and property values are formatted the same way: strings quoted, BigInts as `5n`, objects and arrays as JSON (BigInts nested inside them as the string `"5n"`; circular or otherwise unserializable objects fall back to the one-line format), anything else with `String()`.
 
 ### Value Formatting
 - **Strings**: `"value"` (quoted)

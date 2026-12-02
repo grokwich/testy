@@ -128,9 +128,13 @@ describe('ExprNodeGenerator', () => {
       expect(Object.keys(nodes).length).toBeGreaterThan(0);
       expect(rootId).toBeGreaterThan(0);
 
-      // Verify that 'ctx' identifiers are filtered out
-      const ctxNodes = Object.values(nodes).filter((n: ExprNode) => n.code === 'ctx');
-      expect(ctxNodes.length).toBe(0);
+      // 'ctx' is a leaf node (the context parameter) under each ctx.<name> member node
+      const ctxIds = Object.entries(nodes).filter(([, n]: [string, ExprNode]) => n.code === 'ctx').map(([id]) => Number(id));
+      expect(ctxIds.length).toBe((expr.match(/\bctx\b/g) || []).length);
+      for (const id of ctxIds) {
+        expect(Object.values(nodes).some((n: ExprNode) => n.parent === id)).toBe(false);
+        expect(nodes[nodes[id].parent as number].code).toMatch(/^ctx\./);
+      }
     });
   });
 

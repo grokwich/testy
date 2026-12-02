@@ -49,7 +49,7 @@ interface TestyAST {
 Layer 2 lives in `packages/babel-plugin/src/layer2/`:
 
 - `ast-finder.ts`: `isTestyCall()`, `findTestyCalls()`, `initConfig()`, `resetBindingCache()` (call-site identification)
-- `babel-to-testy-ast.ts`: `babelToTestyAST()` (TestyAST extraction)
+- `babel-to-testy-ast.ts`: `babelToTestyAST()` (TestyAST extraction), `getChainEndPath()` (outermost call of the DSL chain)
 
 ### 1. Entry Point
 
@@ -115,7 +115,7 @@ The system uses a binding analysis to identify Testy validation calls, supportin
  * @param path Babel NodePath to check
  * @returns true if this call should be transformed, false otherwise
  */
-function isTestyCall(path: NodePath): boolean {
+export function isTestyCall(path: NodePath): boolean {
   // Basic structure checks
   if (!path.isCallExpression()) return false;
   
@@ -130,6 +130,8 @@ function isTestyCall(path: NodePath): boolean {
   
   // Lazily analyze bindings the first time we need them (cached per file)
   if (!testyBindings) {
+    // Without scope information (not a real Babel NodePath) nothing can be resolved
+    if (!path.scope || !path.scope.getProgramParent) return false;
     const program = path.scope.getProgramParent().path;
     testyBindings = analyzeTestyBindings(program);
   }
@@ -194,7 +196,12 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
       if (matchesModulePattern(source, config.clientFactories.modulePatterns)) {
         path.node.specifiers.forEach(specifier => {
           const localName = specifier.local.name;
-          if (config.clientFactories.functionNames.includes(localName)) {
+          // Match on the imported name, as for require() and directImports;
+          // an alias (`import { getTesty as mk }`) is tracked under its local name
+          const importedName = t.isImportSpecifier(specifier)
+            ? (t.isIdentifier(specifier.imported) ? specifier.imported.name : specifier.imported.value)
+            : localName;
+          if (config.clientFactories.functionNames.includes(importedName)) {
             trackFactoryCalls(path, localName, clientFactories);
           }
         });
@@ -308,6 +315,7 @@ The system supports four usage patterns (each via ESM `import` or CommonJS `requ
    const verify = getTesty();
    verify(x > 5);
    ```
+   The factory is matched by its imported name, so an aliased import works (`import { getTesty as mk } from './utils/testy'; const verify = mk();`), while `import { other as getTesty }` is not a factory.
 
 4. **Direct Import** (with the default config the imported name must be exactly `assert` or `testy`, and the module must match `testy` / `testies` exactly, as above):
    ```typescript
@@ -322,7 +330,7 @@ Only calls whose callee is a plain identifier are recognized; member calls such 
 For calls that aren't properly transformed, the core package's `testy()` fallback (`packages/core/src/layer1/testy-dsl.ts`) throws a runtime error with guidance:
 
 ```typescript
-export function testy(predicateExpr: any): TestyDSL {
+export function testy(_predicateExpr: any): TestyDSL {
   // Get current module info from stack trace
   const stack = new Error().stack || '';
   const moduleMatch = stack.match(/at\s+(.+)\s+\((.+\.js):(\d+):(\d+)\)/);
@@ -350,7 +358,7 @@ export function testy(predicateExpr: any): TestyDSL {
 }
 ```
 
-Instances created with `createTesty()` (including the conventional `assert`/`testy` instances of `@cmdr-dev/testy`) do not throw this error; when untransformed they fall back to `TestyDSLImpl`, which logs a warning and evaluates the already-computed predicate value with reduced capabilities.
+Instances created with `createTesty()` (including the conventional `assert`/`testy` instances of `@cmdr-dev/testy`) do not throw this error; when untransformed they return a `TestyDSLImpl`, which records `.msg()`/`.with()`/`.throws()` but checks nothing on its own. Only when the chain is coerced to a primitive (its `Symbol.toPrimitive` method, e.g. `assert(x) == true`; a boolean test such as `if (assert(x))` does not coerce) does it log a warning and check the truthiness of the already-computed predicate value (if the instance is enabled); a bare untransformed `assert(x > 5);` statement checks nothing.
 
 ### 3. TestyAST extraction
 
@@ -373,27 +381,37 @@ function processChainMethods(rootPath: NodePath, testyAST: TestyAST): void {
   });
 }
 
-// Walk up from the testy() call: DSL method calls are visited, any other parent
-// (e.g. the MemberExpression `.msg`) is skipped, and the walk stops at the
-// enclosing ExpressionStatement.
+// Walk outward from the testy() call, one directly chained DSL call at a time
 function traverseCallChain(startPath: NodePath, visitor: (path: NodePath) => void): void {
-  let currentPath = startPath.parentPath;
-  while (currentPath) {
-    if (isDslMethod(currentPath)) {
-      visitor(currentPath);
-      currentPath = currentPath.parentPath;
-    } else if (currentPath.isExpressionStatement()) {
-      break;
-    } else {
-      currentPath = currentPath.parentPath;
-    }
+  let current: NodePath = startPath;
+  let next = getNextChainCall(current);
+  while (next) {
+    visitor(next);
+    current = next;
+    next = getNextChainCall(current);
   }
+}
+
+// Returns `<call>.msg(...)` / `.with(...)` / `.throws(...)` when the given call is the
+// object of that member call, otherwise null (end of the chain)
+function getNextChainCall(callPath: NodePath): NodePath | null {
+  const member = callPath.parentPath;
+  if (!member || !member.isMemberExpression() || member.node.object !== callPath.node) {
+    return null;
+  }
+  const call = member.parentPath;
+  if (!call || !call.isCallExpression() || call.node.callee !== member.node || !isDslMethod(call)) {
+    return null;
+  }
+  return call;
 }
 
 // A DSL method is a CallExpression whose callee is a MemberExpression with an
 // identifier property named 'msg', 'with' or 'throws'.
 function isDslMethod(path: NodePath): boolean;
 ```
+
+The walk only follows direct `call.method(...)` links, so it never leaves the chain: it stops at the first link that is not a DSL method call (e.g. `testy(x).msg("m").then(...)` stops before `.then`) and never climbs into an enclosing call or callback. The same walk is exported as `getChainEndPath(testyCallPath)`, which returns the outermost DSL call of the chain; the plugin uses it to replace (or erase) exactly the chain.
 
 Methods are visited in source order (innermost first), so `with` entries keep their chain order. There is no enforced method order; a repeated `.msg()` or `.throws()` overwrites the earlier one.
 

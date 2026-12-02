@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import { transformFile, transformFiles, TransformConfig } from './transform.js';
+import { transformFile, transformFiles, getGlobBase, TransformConfig } from './transform.js';
 
 const TEST_DIR = path.join(process.cwd(), 'test-temp');
 
@@ -161,6 +161,32 @@ testy(true).msg("Test ${fileName}");
             const results = await transformFiles(config);
 
             expect(results).toHaveLength(0);
+        });
+    });
+
+    describe('output paths', () => {
+        it('getGlobBase returns the directory before the first wildcard', () => {
+            expect(getGlobBase('src/**/*.ts')).toBe('src');
+            expect(getGlobBase('lib/a/*.js')).toBe('lib/a');
+            expect(getGlobBase('src/index.ts')).toBe('src');
+            expect(getGlobBase('*.js')).toBe('.');
+        });
+
+        it('preserves structure under the output directory for ** patterns', async () => {
+            const srcDir = path.join(TEST_DIR, 'src');
+            await fs.mkdir(path.join(srcDir, 'sub'), { recursive: true });
+            await fs.writeFile(path.join(srcDir, 'sub', 'a.js'), 'const x = 1;\n');
+
+            const outDir = path.join(TEST_DIR, 'out');
+            const results = await transformFiles({
+                input: [path.join(srcDir, '**', '*.js')],
+                outputDir: outDir,
+                preserveStructure: true
+            });
+
+            expect(results).toHaveLength(1);
+            expect(results[0].outputFile).toBe(path.join(outDir, 'sub', 'a.js'));
+            await expect(fs.access(path.join(outDir, 'sub', 'a.js'))).resolves.toBeUndefined();
         });
     });
 });

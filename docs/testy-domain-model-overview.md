@@ -15,7 +15,7 @@ Testy enables developers to:
 
 ### Core Philosophy
 
-Testy is built around the concept of runtime validation of invariants. Unlike traditional assertions that are often removed in production builds, Testy invariants are designed to remain active in all environments, providing continuous validation of system state. When an invariant fails, Testy captures detailed trace data to help precisely understand why the invariant was breached.
+Testy is built around the concept of runtime validation of invariants. Unlike traditional assertions that are often removed in production builds, Testy invariants can remain active in all environments, providing continuous validation of system state. How each instance behaves per environment is configurable: by default, in `production` the `assert` instance reports failures without throwing (`report-fast`) and `testy` calls are erased at build time. When an invariant fails, Testy captures detailed trace data to help precisely understand why the invariant was breached.
 
 Testy can be thought of as providing mini "proofs of correctness" at specific points in code execution, or as low-effort whitebox tests that developers can easily apply.
 
@@ -68,7 +68,7 @@ testy(user.id > 0).msg("User ID must be a positive number");
 3. The invariant expression is evaluated lazily from the root, so `&&`, `||`, `??` and `?:` short-circuit as in JavaScript (it can read the context through a `ctx => ...` arrow)
 4. If the expression evaluates to a truthy value, validation succeeds
 5. If the expression evaluates to a falsy value, a `ValidationError` is created: in the default `fail-fast` mode it is thrown; with an instance `reporter` or in `report-fast` mode it is formatted and reported, and `__testy_validate` returns `false`
-6. If an exception occurs during evaluation, it is wrapped (e.g. `NodeEvaluationError`, `ContextEvaluationError`) and re-thrown
+6. If an exception occurs during evaluation, it is wrapped (e.g. `NodeEvaluationError`, `ContextEvaluationError`; anything else that is not a Testy error becomes an `UnexpectedError`) and re-thrown
 
 #### Example
 
@@ -77,8 +77,8 @@ testy(user.id > 0).msg("User ID must be a positive number");
 __testy_validate({
   testy: { code: "user.id > 0", loc: [2, 6], nodes: {...} },
   with: [],
-  msg: { template: "User ID must be a positive number", loc: [2, 22] },
-  instance: assert   // the calling instance, when bound in scope
+  msg: { template: "User ID must be a positive number", loc: [2, 23] },
+  instance: testy    // the calling instance, when bound in scope
 });
 ```
 
@@ -186,7 +186,7 @@ The Testy system is organized into several packages, each responsible for specif
    - Provides `__testy_validate`, the `DefaultFormatter` and `GraphFormatter` error formatters, and the `FailFastReporter` / `LogOnlyReporter` reporters (`getDefaultReporter()`)
 
 4. **@cmdr-dev/testy-cli**:
-   - Command-line tool (`testy-cli transform` / `watch`) that runs the Babel plugin over files
+   - Command-line tool (`testy-cli transform`, `config init`, `info`; `watch` is a placeholder, *planned / not yet implemented*) that runs the Babel plugin over files
 
 5. **@cmdr-dev/testy-test-integration**:
    - Integration tests for the full pipeline and the formatters (private, not published)

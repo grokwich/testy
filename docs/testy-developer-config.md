@@ -166,7 +166,7 @@ Independently of this section, the plugin always recognizes (non-configurable) i
 Module patterns and function names match exactly, never as substrings: a module pattern matches the whole import/require source (`testy`), the imported file's base name without extension (`./lib/testy.js`), or the folder name of an index module (`./testy/index`). So `./testy-helpers` or `./my-testies` do not match `testy` / `testies`.
 
 #### `babel.clientFactories`
-Configure factory function detection (default: `modulePatterns: ["testy", "testies"]`, `functionNames: ["getTesty"]`):
+Configure factory function detection (default: `modulePatterns: ["testy", "testies"]`, `functionNames: ["getTesty"]`). Variables assigned the result of a call to a matching factory (`const verify = getTesty()`) are recognized as Testy instances. The factory is matched by its imported name (for ES imports as for `require()`), so an aliased `import { getTesty as gt }` is recognized (`const verify = gt()`), while `import { other as getTesty }` is not:
 ```
 {
   "babel": {
@@ -179,7 +179,7 @@ Configure factory function detection (default: `modulePatterns: ["testy", "testi
 ```
 
 #### `babel.directImports`
-Configure direct import detection (default: `modulePatterns: ["testy", "testies"]`, `functionNames: ["assert", "testy"]`). Module patterns match if the import source *contains* the pattern; function names match if the imported name equals or (case-sensitively) contains a listed name:
+Configure direct import detection (default: `modulePatterns: ["testy", "testies"]`, `functionNames: ["assert", "testy"]`). Module patterns match exactly as described above; the imported (not the local) name must equal a listed function name. With an empty `functionNames` list, every import from a matching module is recognized:
 ```
 {
   "babel": {
@@ -300,18 +300,23 @@ module.exports = {
 };
 ```
 
+With `includeImports: false` (CLI: `--no-imports`) call recognition is also different: instead of the import-based rules, any single-argument call to an identifier named `testy` or `assert`, or to a member `<obj>.testy`, is transformed.
+
 ### CLI Tool Usage
 
 ```bash
-# Transform files (in place unless --output is given)
-npx testy-cli transform "src/**/*.js"
+# Transform files in place (without --output; requires --overwrite, otherwise every file fails
+# with "Output file exists and overwrite is disabled")
+npx testy-cli transform "src/**/*.js" --overwrite
 
 # Write to an output directory, choosing the import format
-npx testy-cli transform "src/**/*.ts" --output dist/ --format esm
+npx testy-cli transform "src/**/*.ts" --output dist/ --no-preserve-structure --format esm
 
 # Dry run to see what would be transformed
 npx testy-cli transform src/ --dry-run
 ```
+
+Inputs are files or glob patterns (quote them); a bare directory such as `src/` matches no files. With `--output`, the directory structure is preserved relative to the base directory of the input pattern that matched each file: the path before its first wildcard segment (`src/**/*.ts` → `src`, so `src/a/b.ts` is written to `<output>/a/b.ts`; `lib/a/*.js` → `lib/a`; `src/index.ts` → `src`; `*.js` → `.`). A file that is not inside that base is written flat into `--output` (by file name) rather than outside it.
 
 `transform` options: `-o, --output <dir>`, `--no-preserve-structure`, `-f, --format <esm|cjs|auto>` (default `auto`), `--no-imports`, `--overwrite`, `--dry-run`, `-v, --verbose`, `-e, --extensions <exts>` (default `.js,.jsx,.ts,.tsx,.mjs,.cjs`). Other commands: `config init`, `info`; `watch` is not yet implemented.
 
@@ -438,7 +443,7 @@ import { overrideTestyConfig } from '@cmdr-dev/testy-shared';
 overrideTestyConfig(config.runtime);
 ```
 
-`overrideTestyConfig()` accepts runtime settings only (`mode`, `format`). Changes to the generated `babel`, `cli` and `environments` sections currently have no effect.
+`overrideTestyConfig()` accepts runtime settings only (`mode`, `format`). Changes to the generated `babel`, `cli` and `environments` sections currently have no effect. Because runtime overrides take precedence over environment overrides, applying the full generated `runtime` section also replaces an environment's own runtime settings (e.g. the `local` environment's `format.formatter: 'graph'`); per-instance environment modes (e.g. `testy: { mode: 'erased' }` in `production`) still apply.
 
 ### Configuration Modes
 

@@ -171,8 +171,9 @@ function buildTreeFromTestyScript(testyScript: any, results: Record<number, any>
 function renderExpressionTree(node: ExpressionNode, dumpSection: string[], depth: number): string[] {
     const lines: string[] = [];
 
-    // Skip nodes with function values (similar to how we skip literals and ctx values)
-    if (typeof node.value === 'function') {
+    // Skip nodes with function values and the ctx parameter itself (its values are shown under with())
+    if (typeof node.value === 'function' ||
+        (node.expression === 'ctx' && typeof node.value === 'object' && node.value !== null)) {
         // Don't render this node, but render its children at the current depth
         for (let i = 0; i < node.children.length; i++) {
             const child = node.children[i];

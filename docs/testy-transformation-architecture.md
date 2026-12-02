@@ -32,7 +32,7 @@ graph TD
 
 ### Phase 1: DSL Parsing (Layer 2)
 - Input: Babel `NodePath` of a testy() call identified by `isTestyCall()`
-- Output: TestyAST structure (or `null` if the chain could not be parsed)
+- Output: TestyAST structure (a chain that cannot be parsed throws a `DslSyntaxError`, which fails the build)
 - Responsibility: Identify Testy call sites and extract AST information from the source DSL
 - Code: `packages/babel-plugin/src/layer2/ast-finder.ts`, `packages/babel-plugin/src/layer2/babel-to-testy-ast.ts`
 - See: [TestyDSL Parser](./testy-dsl-parser.md)
@@ -121,23 +121,31 @@ CallExpression(path) {
     // Phase 4: generate __testy_validate(<TestyScript>)
     const testyCall = generateValidateCall(testyTarget, testyEvaluatorIdentifier);
 
-    // Build-time erasure: if getInstanceConfig(<instance name>).mode === 'erased'
-    // in the build environment, remove the chain (statement) or replace it with `true`
-    // (inside an expression), and stop here.
+    // Build-time erasure (after Phases 1-4, so an erased call must still be valid):
+    // if getInstanceConfig(getInstanceName(path)).mode === 'erased' in the build
+    // environment (e.g. TESTY_ENV=production), remove the chain's ExpressionStatement,
+    // or replace the chain with `true` inside a larger expression, and stop here.
+    // Erased calls do not count as transformed (no runtime import for them).
 
     // Pass the calling instance (when bound in scope) so the runtime can apply its live config
     // scriptObject.properties.push(instance: <callee>)
 
-    // Replace the DSL chain (testy().msg().with()); when the chain is a statement
-    // of its own, the whole ExpressionStatement is replaced.
+    // Replace the DSL chain (testy().msg().with()), and only the chain
     transformedCount++;
-    chainEnd.replaceWith(testyCall);
+    const chainEnd = getChainEndPath(path);
+    if (chainEnd.parentPath.isExpressionStatement()) {
+      chainEnd.parentPath.replaceWith(t.expressionStatement(testyCall));
+    } else {
+      chainEnd.replaceWith(testyCall);
+    }
   } catch (err) {
     // Fail the build with a code frame pointing at the offending Testy call
     throw path.buildCodeFrameError(`[testy] ${err.message}`);
   }
 }
 ```
+
+`getInstanceName(path)` resolves the configured instance name used for the erasure lookup: for a callee imported by name it is the *imported* name (`import { testy as check }` -> `testy`); for a variable initialized by a call whose first argument is an object literal with a string `name` property it is that name (`createTesty({ name: 'testy' })` -> `testy`); for `createTesty()` without a name it is `default`; otherwise it is the name used at the call site. The `instance` property is added only when `getInstanceReference(path)` finds the callee bound in scope (an identifier with a binding, or `obj.testy` with `obj` bound); it is the callee expression itself, e.g. `instance: assert`.
 
 Inside `compileTestyAST`, error handling is delegated to `handleBuilderError()` (`layer4/error-handling.ts`):
 
@@ -236,19 +244,19 @@ throw new TransformationError(
 2. **UserError**: Fail the build with the error message and a code frame at the call.
 3. **InternalError**: Fail the build the same way (the message carries the details).
 
-In all non-validation cases during transformation, the Babel plugin throws `path.buildCodeFrameError('[testy] <message>')`; no call is silently left untransformed or replaced by an always-passing check.
+In all non-validation cases during transformation, the Babel plugin throws `path.buildCodeFrameError('[testy] <message>')`; no call is silently left untransformed or replaced by an always-passing check (the only intended removal is build-time erasure of `'erased'` instances, which happens after the call was validated).
 
 ## Phase-Specific Error Handling
 
 ### Phase 1: DSL Parsing
 - A wrong argument count (`expected exactly one argument (the validation expression), got N`), invalid DSL method arguments (`msg()` without a string literal, `with()` without a string name and value, `throws()` without an argument) and block-bodied context arrows throw plain `Error`s inside `babelToTestyAST`, which rethrows them as `DslSyntaxError` (`Invalid Testy call: ...`). The plugin turns this into a build error with a code frame.
-- Calls that don't match a recognized binding (see [TestyDSL Parser](./testy-dsl-parser.md); module patterns and function names match exactly) are skipped; an info message is logged if the callee is named `testy`/`assert`. A call to a recognized binding is never skipped for having the wrong number of arguments.
+- Calls that don't match a recognized binding (see [TestyDSL Parser](./testy-dsl-parser.md); module patterns and function names match exactly) are skipped; an info message is logged if the callee is named `testy`/`assert`, and, when `includeImports` is true, for a member call `obj.testy(...)` (member calls are not transformed; assign the instance to a variable first). A call to a recognized binding is never skipped for having the wrong number of arguments.
 - *Planned / not yet implemented*: duplicate with() name detection, and reporting internal parser failures as `DslParserError` in Layer 2.
 
 ### Phase 2: Node Generation
 - **UserError**: `ExpressionSyntaxError` when Babel cannot parse the expression string
 - **InternalError**: `NodeGenerationError` wrapping any other failure
-- Unsupported expression types do not fail here; Layer 5 emits an evaluator that throws `Unsupported expression: <code>` at runtime.
+- Unsupported expression types do not fail here; Layer 5 emits an evaluator that throws `Unsupported expression: <code>` at runtime, where `<code>` is the node's normalized code (a type placeholder such as `[ArrayExpression]` for most unsupported types); see [Expression Node Generator](testy-expression-node-generator.md).
 
 ### Phase 3: Final Assembly
 - **UserError**: missing validation expression (`DslSyntaxError`), template variable not a valid identifier (`DslSyntaxError`), template variable without matching with() (`ContextError`), with() referencing a later with() (`ContextError`)
@@ -278,7 +286,7 @@ The transformation pipeline is designed for memory efficiency:
 
 2. **Compact Runtime Format**
    - The emitted TestyScript stores each node as a `[parent, loc, eval]` tuple
-   - Build-time-only fields (`nodeType`, `meta`, `absLoc`, `babelExpr`) are dropped
+   - Build-time-only fields (per-node `code`, `nodeType`, `meta`, `absLoc`, `babelExpr`, and `isContextArrow`) are dropped
 
 ## See Also
 

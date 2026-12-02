@@ -72,6 +72,7 @@ assert(order.total > 0)
 
 ```bash
 npm install @cmdr-dev/testy
+npm install --save-dev @cmdr-dev/testy-babel-plugin   # build-time transformation (required)
 ```
 
 ### Your First Assertion
@@ -334,7 +335,7 @@ import { assert, testy } from '../validation/testy.js';
 import { apiAssert } from '../validation/testy.js';
 ```
 
-> **Detection rules**: the Babel plugin recognizes these imports because the module's file name (without extension) is exactly `testy` (default `babel.directImports.modulePatterns`: `testy`, `testies`; a pattern matches the whole import source, the file's base name, or the folder of an `index` module, never a substring, so `./testy-helpers.js` does not match) and the imported name is exactly `assert` or `testy` (default `babel.directImports.functionNames`). With the default configuration `assert` and `testy` are recognized, but `apiAssert` is **not**; until the `babel` section becomes configurable, export domain instances under a recognized name or create them with `createTesty` in the file that uses them. Inside a file, instances created with `createTesty` imported from `@cmdr-dev/testy` (or a `@cmdr-dev/testy/...` subpath) are always recognized.
+> **Detection rules**: the Babel plugin recognizes these imports because the module's file name (without extension) is exactly `testy` (default `babel.directImports.modulePatterns`: `testy`, `testies`; a pattern matches the whole import source, the file's base name, or the folder of an `index` module, never a substring, so `./testy-helpers.js` does not match) and the imported name is exactly `assert` or `testy` (default `babel.directImports.functionNames`). With the default configuration `assert` and `testy` are recognized, but `apiAssert` is **not**; until the `babel` section becomes configurable, export domain instances under a recognized name or create them with `createTesty` in the file that uses them. Inside a file, instances created with `createTesty` imported from `@cmdr-dev/testy` or `@cmdr-dev/testy-core` (or a subpath of either) are always recognized.
 
 ### Pattern 3: Domain-Specific Instances
 
@@ -390,12 +391,13 @@ Plugin options: `enabled`, `moduleFormat` (`'esm' | 'cjs' | 'auto'`) and `includ
 ```javascript
 // babel.config.js
 module.exports = function(api) {
-    const isProduction = api.env('production');
-    
+    api.cache(true);
+
     return {
         plugins: [
             ['@cmdr-dev/testy-babel-plugin', { enabled: true, moduleFormat: 'esm' }]
-            // Testy environments are selected at runtime (TESTY_ENV), not by the plugin
+            // The Testy environment comes from TESTY_ENV (not Babel's env): set it for the
+            // build (e.g. TESTY_ENV=production) to erase `erased` instances such as testy()
         ]
     };
 };
@@ -406,11 +408,11 @@ module.exports = function(api) {
 For post-build transformation or legacy projects:
 
 ```bash
-# Transform files after build
-npx testy-cli transform dist/**/*.js --format esm --overwrite
+# Transform files after build (in place, which requires --overwrite)
+npx testy-cli transform "dist/**/*.js" --format esm --overwrite
 
-# Preview changes
-npx testy-cli transform src/ --dry-run --verbose
+# Preview changes (inputs are files or glob patterns, not directories)
+npx testy-cli transform "src/**/*.js" --dry-run --verbose
 ```
 
 ### Webpack Integration
@@ -425,6 +427,7 @@ module.exports = {
                 use: {
                     loader: 'babel-loader',
                     options: {
+                        presets: ['@babel/preset-typescript'],   // needed for .ts files
                         plugins: [
                             ['@cmdr-dev/testy-babel-plugin']
                         ]
@@ -459,7 +462,7 @@ function processUser(user: User): void {
 
 ### Business Logic Validation
 
-```javascript
+```typescript
 // Order processing with defensive assertions
 function processOrder(order: Order, customer: Customer): OrderResult {
     // Preconditions
@@ -492,7 +495,7 @@ function processOrder(order: Order, customer: Customer): OrderResult {
 
 ### API Response Validation
 
-```javascript
+```typescript
 // External API contract validation
 async function fetchUserData(userId: string): Promise<User> {
     const response = await fetch(`/api/users/${userId}`);
@@ -520,7 +523,7 @@ async function fetchUserData(userId: string): Promise<User> {
 
 ### Data Integrity Checks
 
-```javascript
+```typescript
 // Database operations with integrity checks
 class UserRepository {
     async updateUser(userId: string, updates: Partial<User>): Promise<User> {
@@ -577,7 +580,7 @@ describe('User Service', () => {
 
 ### Error Handling Patterns
 
-```javascript
+```typescript
 // Custom error handling with Testy
 function processPayment(payment: Payment): PaymentResult {
     try {

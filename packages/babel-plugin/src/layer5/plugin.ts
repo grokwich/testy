@@ -33,7 +33,7 @@ export interface PluginOptions {
     /**
      * Module format to use for imports.
      * - 'esm': Use ES module imports (import { x } from 'y')
-     * - 'cjs': Use CommonJS imports (const { x } = await import('y'))
+     * - 'cjs': Use CommonJS imports (const { x } = require('y'))
      * - 'auto': Detect based on context (default)
      */
     moduleFormat?: 'esm' | 'cjs' | 'auto';
@@ -299,15 +299,14 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                     }
 
                     if (!shouldProcess) {
-                        // Check if this looks like a testy or assert call but wasn't recognized
-                        if (path.node.callee &&
-                            ((path.node.callee.type === 'Identifier' &&
-                              (path.node.callee.name === 'testy' || path.node.callee.name === 'assert')) ||
-                             (path.node.callee.type === 'MemberExpression' &&
-                              path.node.callee.property &&
-                              path.node.callee.property.name === 'testy'))) {
-                            const location = path.node.loc ? `${path.node.loc.start.line}:${path.node.loc.start.column}` : 'unknown';
-                            logger.info(`Found function call '${path.node.callee.name || 'testy'}()' at ${location} but it was not recognized as a Testy call. This may be a regular function with the same name.`);
+                        // Explain calls that look like Testy calls but were not transformed
+                        const callee = path.node.callee;
+                        const location = path.node.loc ? `${path.node.loc.start.line}:${path.node.loc.start.column}` : 'unknown';
+                        if (t.isIdentifier(callee) && (callee.name === 'testy' || callee.name === 'assert')) {
+                            logger.info(`Found function call '${callee.name}()' at ${location} but it was not recognized as a Testy call. This may be a regular function with the same name.`);
+                        } else if (options?.includeImports && t.isMemberExpression(callee) &&
+                                   t.isIdentifier(callee.property) && callee.property.name === 'testy') {
+                            logger.info(`Found member call '.testy()' at ${location}: only calls through a plain identifier (e.g. testy(...)) are transformed; assign the instance to a variable first.`);
                         }
                         return;
                     }
@@ -346,7 +345,7 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
 
                     // Pass the calling instance so the runtime can apply its live configuration
                     const instanceRef = getInstanceReference(path);
-                    const scriptArg = t.isCallExpression(testyCall) ? testyCall.arguments[0] : testyCall;
+                    const scriptArg = testyCall.arguments[0];
                     if (instanceRef && t.isObjectExpression(scriptArg)) {
                         scriptArg.properties.push(t.objectProperty(t.identifier('instance'), instanceRef));
                     }

@@ -95,13 +95,14 @@ export function findTestyCalls(ast: t.File): NodePath<t.CallExpression>[] {
  *    - Example: `import {assert, testy} from '@cmdr-dev/testy'; assert(x > 5); testy(x > 5);`
  *
  * 3. Custom Factory Function:
- *    - Import a factory from a module matching configurable patterns (default: `/testy`)
- *    - Factory name matches configurable patterns (default: `getTesty`)
+ *    - Import a factory from a module matching configurable patterns exactly (default: `testy`, `testies`)
+ *    - Imported factory name is one of clientFactories.functionNames (default: `getTesty`)
  *    - Example: `import {getTesty} from './utils/testy'; const verify = getTesty(); verify(x > 5);`
  *
  * 4. Direct Import from Testies:
- *    - Import directly from a module matching configurable patterns (default: includes `testies`)
- *    - Example: `import {verify} from './my-testies'; verify(x > 5);`
+ *    - Import directly from a module matching configurable patterns exactly (default: `testy`, `testies`),
+ *      with an imported name from directImports.functionNames (default: `assert`, `testy`)
+ *    - Example: `import { assert } from './lib/testies'; assert(x > 5);`
  *
  * This function performs a local analysis of import statements and variable declarations
  * within the current file to identify these patterns. It does not perform cross-file analysis.
@@ -125,17 +126,10 @@ export function isTestyCall(path: NodePath): boolean {
 
     // Lazily analyze bindings the first time we need them
     if (!testyBindings) {
-        // In a real Babel environment, path.scope would be available
-        // In test environments, we might not have a proper scope
+        // Binding analysis needs a real Babel NodePath with scope information;
+        // without it nothing can be resolved, so nothing is a Testy call
         if (!path.scope || !path.scope.getProgramParent) {
-            // For testing purposes, return true for console.log and false for others
-            // This allows our tests to verify the basic functionality
-            if (t.isCallExpression(path.node) &&
-                t.isIdentifier(path.node.callee) &&
-                path.node.callee.name === 'console.log') {
-                return false;
-            }
-            return true;
+            return false;
         }
 
         const program = path.scope.getProgramParent().path as NodePath<t.Program>;
@@ -240,9 +234,14 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
             if (matchesModulePattern(source, config.clientFactories.modulePatterns)) {
                 path.node.specifiers.forEach(specifier => {
                     const localName = specifier.local.name;
+                    // Match on the exported name (as for require() and directImports);
+                    // an alias (`import { getTesty as mk }`) is tracked under its local name
+                    const importedName = t.isImportSpecifier(specifier)
+                        ? (t.isIdentifier(specifier.imported) ? specifier.imported.name : specifier.imported.value)
+                        : localName;
 
                     // Check if this import matches any of our factory function names
-                    if (config.clientFactories.functionNames.includes(localName)) {
+                    if (config.clientFactories.functionNames.includes(importedName)) {
 
                         // Track usage of this client factory
                         trackFactoryCalls(path, localName, clientFactories);

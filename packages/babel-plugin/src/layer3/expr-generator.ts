@@ -118,11 +118,6 @@ export class ExprNodeGenerator {
      * @returns The node ID
      */
     private processNode(node: t.Node, parentId: number | null, isContextArrow: boolean): number {
-        // Skip 'ctx' identifier in context arrow mode
-        if (isContextArrow && t.isIdentifier(node) && node.name === 'ctx') {
-            return -1; // Skip this node
-        }
-
         // Generate a unique ID for this node
         const nodeId = this.nextId++;
 
@@ -196,6 +191,11 @@ export class ExprNodeGenerator {
             this.processNode(node.test, parentId, isContextArrow);
             this.processNode(node.consequent, parentId, isContextArrow);
             this.processNode(node.alternate, parentId, isContextArrow);
+        } else if (t.isTemplateLiteral(node)) {
+            // Process the ${...} expressions
+            node.expressions.forEach(expr => {
+                this.processNode(expr, parentId, isContextArrow);
+            });
         } else if (t.isArrayExpression(node)) {
             // Process elements
             node.elements.forEach(element => {
@@ -243,6 +243,26 @@ export class ExprNodeGenerator {
 
                 case 'NullLiteral':
                     return 'null';
+
+                case 'RegExpLiteral': {
+                    const regexNode = node as t.RegExpLiteral;
+                    return `/${regexNode.pattern}/${regexNode.flags}`;
+                }
+
+                case 'BigIntLiteral':
+                    return `${(node as t.BigIntLiteral).value}n`;
+
+                case 'TemplateLiteral': {
+                    const templateNode = node as t.TemplateLiteral;
+                    let text = '`';
+                    templateNode.quasis.forEach((quasi, i) => {
+                        text += quasi.value.raw;
+                        if (i < templateNode.expressions.length) {
+                            text += '${' + this.nodeToString(templateNode.expressions[i]) + '}';
+                        }
+                    });
+                    return text + '`';
+                }
 
                 case 'BinaryExpression': {
                     const binaryNode = node as t.BinaryExpression;
@@ -345,6 +365,21 @@ export class ExprNodeGenerator {
                 // We'll store test, consequent, and alternate IDs later
                 break;
             }
+
+            case 'RegExpLiteral': {
+                const regexNode = node as t.RegExpLiteral;
+                meta.pattern = regexNode.pattern;
+                meta.flags = regexNode.flags;
+                break;
+            }
+
+            case 'BigIntLiteral':
+                meta.value = (node as t.BigIntLiteral).value;
+                break;
+
+            case 'TemplateLiteral':
+                meta.quasis = (node as t.TemplateLiteral).quasis.map(q => ({ raw: q.value.raw, cooked: q.value.cooked }));
+                break;
         }
 
         return meta;

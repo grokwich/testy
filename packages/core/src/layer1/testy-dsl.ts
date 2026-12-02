@@ -48,8 +48,8 @@ export function testy(_predicateExpr: any): TestyDSL {
             '2. Created from your custom factory: import { getTesty } from "./validation/testy"\n' +
             '   const verify = getTesty()\n' +
             '   verify(condition)\n\n' +
-            '3. Directly imported from your module: import { verify } from "./my-testies"\n' +
-            '   verify(condition)\n\n' +
+            '3. Directly imported from your module: import { assert } from "./lib/testies"\n' +
+            '   assert(condition)\n\n' +
             'The recognized module patterns and function names come from the Testy configuration\n' +
             '(babel.clientFactories and babel.directImports in the default config).\n\n' +
             'For detailed binding resolution logging, run the build with TESTY_LOG_LEVEL=debug.'

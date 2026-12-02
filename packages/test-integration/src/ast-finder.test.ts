@@ -1,252 +1,87 @@
 /**
- * Tests for the ast-finder module.
+ * isTestyCall against real Babel traversal (binding analysis needs real scopes).
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { parseCode, createNodePathAdapter } from '../../babel-plugin/src/utils/babel-helpers.js';
-import { isTestyCall, resetBindingCache, initConfig } from '../../babel-plugin/src/layer2/ast-finder.js';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { parseSync, traverse, type NodePath } from '@babel/core';
 import * as t from '@babel/types';
-import * as fs from 'node:fs';
-import * as path from 'node:path';
+import { isTestyCall, initConfig } from '../../babel-plugin/src/layer2/ast-finder.js';
 
-// Mock fs and path modules
-vi.mock('node:fs');
-vi.mock('node:path');
+/** Return isTestyCall() for every plain call in the code, keyed by callee name. */
+function classify(code: string): Record<string, boolean> {
+    const ast = parseSync(code, { sourceType: 'module', configFile: false, babelrc: false, filename: 'input.js' });
+    const result: Record<string, boolean> = {};
+    initConfig();
+    traverse(ast!, {
+        CallExpression(path: NodePath<t.CallExpression>) {
+            const callee = path.node.callee;
+            if (t.isIdentifier(callee) && path.node.arguments.length === 1) {
+                result[callee.name] = isTestyCall(path);
+            }
+        }
+    });
+    return result;
+}
 
-describe('ast-finder', () => {
-    // Reset mocks and binding cache before each test
-    beforeEach(() => {
-        vi.resetAllMocks();
-        resetBindingCache();
+describe('isTestyCall', () => {
+    beforeEach(() => initConfig());
 
-        // Mock fs.existsSync to return false (no config file)
-        vi.mocked(fs.existsSync).mockReturnValue(false);
-
-        // Mock path.parse to return a root
-        vi.mocked(path.parse).mockReturnValue({ root: '/root' } as any);
-
-        // Mock process.cwd
-        vi.spyOn(process, 'cwd').mockReturnValue('/test');
+    it('identifies official package factory results', () => {
+        expect(classify(`
+            import { createTesty } from '@cmdr-dev/testy';
+            const check = createTesty();
+            check(x > 5);
+        `)).toMatchObject({ check: true });
     });
 
-    afterEach(() => {
-        vi.restoreAllMocks();
+    it('identifies conventional instances, including aliases', () => {
+        expect(classify(`
+            import { assert, testy as devCheck } from '@cmdr-dev/testy';
+            assert(x > 5);
+            devCheck(x > 5);
+        `)).toMatchObject({ assert: true, devCheck: true });
     });
 
-    describe('isTestyCall', () => {
-        it('should identify official package factory calls', () => {
-            // Create a test program with an official factory pattern
-            const code = `
-                import { createTesty } from '@cmdr-dev/testy';
+    it('identifies client factory results by the imported factory name', () => {
+        expect(classify(`
+            import { getTesty } from './utils/testy';
+            import { getTesty as makeCheck } from './lib/testies';
+            const verify = getTesty();
+            const other = makeCheck();
+            verify(x > 5);
+            other(x > 5);
+        `)).toMatchObject({ verify: true, other: true });
+    });
 
-                const assert = createTesty();
+    it('does not use a local alias name to match a factory', () => {
+        expect(classify(`
+            import { somethingElse as getTesty } from './utils/testy';
+            const verify = getTesty();
+            verify(x > 5);
+        `)).toMatchObject({ verify: false });
+    });
 
-                function test() {
-                    assert(x > 5);
-                }
-            `;
+    it('identifies direct imports from modules matching exactly', () => {
+        expect(classify(`
+            import { assert } from './lib/testies';
+            assert(x > 5);
+        `)).toMatchObject({ assert: true });
+    });
 
-            const ast = parseCode(code);
+    it('rejects modules that only contain a pattern as a substring', () => {
+        expect(classify(`
+            import { assert } from './my-testies';
+            import { testy } from './testy-helpers';
+            assert(x > 5);
+            testy(x > 5);
+        `)).toMatchObject({ assert: false, testy: false });
+    });
 
-            // Find the assert() call
-            let assertCall: t.CallExpression | undefined;
-            ast.program.body.forEach((node: t.Node) => {
-                if (node.type === 'FunctionDeclaration' && t.isFunctionDeclaration(node)) {
-                    node.body.body.forEach((stmt: t.Statement) => {
-                        if (t.isExpressionStatement(stmt) &&
-                            t.isCallExpression(stmt.expression)) {
-                            assertCall = stmt.expression;
-                        }
-                    });
-                }
-            });
-
-            // Ensure we found the call
-            expect(assertCall).toBeDefined();
-
-            // Create a NodePath adapter for the assert() call
-            const path = createNodePathAdapter(assertCall as t.CallExpression);
-
-            // Initialize config
-            initConfig();
-
-            // Test if it's identified as a Testy call
-            expect(isTestyCall(path)).toBe(true);
-        });
-
-        it('should identify client factory calls', () => {
-            // Create a test program with a client factory pattern
-            const code = `
-                import { getTesty } from './utils/testy';
-
-                const verify = getTesty();
-
-                function test() {
-                    verify(x > 5);
-                }
-            `;
-
-            const ast = parseCode(code);
-
-            // Find the verify() call
-            let verifyCall: t.CallExpression | undefined;
-            ast.program.body.forEach((node: t.Node) => {
-                if (node.type === 'FunctionDeclaration' && t.isFunctionDeclaration(node)) {
-                    node.body.body.forEach((stmt: t.Statement) => {
-                        if (t.isExpressionStatement(stmt) &&
-                            t.isCallExpression(stmt.expression)) {
-                            verifyCall = stmt.expression;
-                        }
-                    });
-                }
-            });
-
-            // Ensure we found the call
-            expect(verifyCall).toBeDefined();
-
-            // Create a NodePath adapter for the verify() call
-            const path = createNodePathAdapter(verifyCall as t.CallExpression);
-
-            // Initialize config
-            initConfig();
-
-            // Test if it's identified as a Testy call
-            expect(isTestyCall(path)).toBe(true);
-        });
-
-        it('should identify direct imports', () => {
-            // Create a test program with a direct import pattern
-            const code = `
-                import { validate } from './my-testies';
-
-                function test() {
-                    validate(x > 5);
-                }
-            `;
-
-            const ast = parseCode(code);
-
-            // Find the validate() call
-            let validateCall: t.CallExpression | undefined;
-            ast.program.body.forEach((node: t.Node) => {
-                if (node.type === 'FunctionDeclaration' && t.isFunctionDeclaration(node)) {
-                    node.body.body.forEach((stmt: t.Statement) => {
-                        if (t.isExpressionStatement(stmt) &&
-                            t.isCallExpression(stmt.expression)) {
-                            validateCall = stmt.expression;
-                        }
-                    });
-                }
-            });
-
-            // Ensure we found the call
-            expect(validateCall).toBeDefined();
-
-            // Create a NodePath adapter for the validate() call
-            const path = createNodePathAdapter(validateCall as t.CallExpression);
-
-            // Initialize config
-            initConfig();
-
-            // Test if it's identified as a Testy call
-            expect(isTestyCall(path)).toBe(true);
-        });
-
-        it('should not identify unrelated function calls', () => {
-            // Create a test program with an unrelated function call
-            const code = `
-                function test() {
-                    console.log(x > 5);
-                }
-            `;
-
-            const ast = parseCode(code);
-
-            // Find the console.log() call
-            let logCall: t.CallExpression | undefined;
-            ast.program.body.forEach((node: t.Node) => {
-                if (node.type === 'FunctionDeclaration' && t.isFunctionDeclaration(node)) {
-                    node.body.body.forEach((stmt: t.Statement) => {
-                        if (t.isExpressionStatement(stmt) &&
-                            t.isCallExpression(stmt.expression)) {
-                            logCall = stmt.expression;
-                        }
-                    });
-                }
-            });
-
-            // Ensure we found the call
-            expect(logCall).toBeDefined();
-
-            // Create a NodePath adapter for the console.log() call
-            const path = createNodePathAdapter(logCall as t.CallExpression);
-
-            // Initialize config
-            initConfig();
-
-            // Test if it's identified as a Testy call (should not be)
-            expect(isTestyCall(path)).toBe(false);
-        });
-
-        it('should respect custom configuration', () => {
-            // Mock fs.existsSync to return true for config file
-            vi.mocked(fs.existsSync).mockImplementation((p) => {
-                return p === '/test/.testy.json';
-            });
-
-            // Mock fs.readFileSync to return custom config
-            vi.mocked(fs.readFileSync).mockImplementation((p, encoding) => {
-                if (p === '/test/.testy.json') {
-                    return JSON.stringify({
-                        clientFactories: {
-                            modulePatterns: ['/custom'],
-                            functionNames: ['createValidator']
-                        },
-                        directImports: {
-                            modulePatterns: ['validators']
-                        }
-                    });
-                }
-                return '';
-            });
-
-            // Create a test program with a custom factory pattern
-            const code = `
-                import { createValidator } from './utils/custom';
-
-                const check = createValidator();
-
-                function test() {
-                    check(x > 5);
-                }
-            `;
-
-            const ast = parseCode(code);
-
-            // Find the check() call
-            let checkCall: t.CallExpression | undefined;
-            ast.program.body.forEach((node: t.Node) => {
-                if (node.type === 'FunctionDeclaration' && t.isFunctionDeclaration(node)) {
-                    node.body.body.forEach((stmt: t.Statement) => {
-                        if (t.isExpressionStatement(stmt) &&
-                            t.isCallExpression(stmt.expression)) {
-                            checkCall = stmt.expression;
-                        }
-                    });
-                }
-            });
-
-            // Ensure we found the call
-            expect(checkCall).toBeDefined();
-
-            // Create a NodePath adapter for the check() call
-            const path = createNodePathAdapter(checkCall as t.CallExpression);
-
-            // Initialize config
-            initConfig();
-
-            // Test if it's identified as a Testy call
-            expect(isTestyCall(path)).toBe(true);
-        });
+    it('does not identify unrelated or unbound calls', () => {
+        expect(classify(`
+            function check(v) { return v; }
+            check(x > 5);
+            testy(x > 5);
+        `)).toMatchObject({ check: false, testy: false });
     });
 });

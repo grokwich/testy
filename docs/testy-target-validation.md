@@ -275,7 +275,7 @@ testy(user && user.name):
 
 `DefaultFormatter` prints a skipped operand as `N. <expr> → (not evaluated)` (no `✗`, its sub-expressions omitted); `GraphFormatter` prints `└─ <expr> (not evaluated)` without children.
 
-Method calls are generated as `res[calleeId].call(res[objectId], ...args)`, so the callee node (`obj.method`) is evaluated too and `this` is preserved. Expression types without an evaluator (array, object and template literals, `await`, ...) still throw `Unsupported expression: <code>` when evaluated, which surfaces as a `NodeEvaluationError`.
+Method calls (`obj.method(...)` and computed `obj[k](...)`) are generated as `res[calleeId].call(res[objectId], ...args)`, so the callee node (`obj.method`) is evaluated too and `this` is preserved. Expression types without an evaluator (*planned / not yet implemented*) fail when evaluated, which surfaces as a `NodeEvaluationError` (`Failed to evaluate node <id>`, with the original error as `cause`): array and object literals, sequence and `new` expressions throw `Unsupported expression: [ArrayExpression]` (the node's placeholder code, e.g. `[ObjectExpression]`).
 
 ## Context Building
 
@@ -362,7 +362,8 @@ function formatErrorMessage(testyScript: TestyScript, context: Record<string, an
 
     // Process #{variable} placeholders and resolve to actual values
     return testyScript.msg.template.replace(/#\{([^}]+)\}/g, (match, varName) => {
-        if (context.hasOwnProperty(varName)) {
+        // Check if variable exists in context
+        if (Object.hasOwn(context, varName)) {
             const value = context[varName];
             return typeof value === 'string' ? value : String(value);
         } else {
@@ -372,6 +373,8 @@ function formatErrorMessage(testyScript: TestyScript, context: Record<string, an
     });
 }
 ```
+
+A placeholder without a matching context entry is left as-is. In transformed code this does not happen: the Babel plugin rejects a template variable without a matching `.with()` at build time (`ContextError`, `Message template variable not found: <name>`).
 
 `@cmdr-dev/testy-core` also exports a `formatMessage(template, context)` utility (`packages/core/src/layer1/utils.ts`) that renders missing variables as `<name>`; the runtime does not use it.
 
@@ -508,6 +511,7 @@ Here's a complete example of the validation process:
 
 ```typescript
 // Original code
+import { testy } from '@cmdr-dev/testy';
 const user = { profile: { age: 16 } };
 const minAge = 18;
 const config = { minAge: 18 };
@@ -554,7 +558,8 @@ __testy_validate({
   msg: {
     template: "User age #{age} must be at least #{required}",
     loc: [6, 7]
-  }
+  },
+  instance: testy
 });
 
 // Verification process inside __testy_validate (context defaults to {})
@@ -566,7 +571,7 @@ __testy_validate({
 //    (which reads res[3], which reads res[4]) and then res[5]
 //    result = false (16 >= 18)
 //
-// 3. Throw ValidationError (default fail-fast mode; no instance in this script)
+// 3. Throw ValidationError (the `testy` instance runs in the default fail-fast mode)
 //    message:      "User age 16 must be at least 18"
 //    failedTarget: the TestyScript above
 //    context:      { age: 16, required: 18 }

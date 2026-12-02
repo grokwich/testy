@@ -139,6 +139,12 @@ export interface ExprNode {
         methodName?: string; // Method name for non-computed method calls
         objectNodeId?: number; // Direct reference to the object node for method calls
 
+        // For literals that need more than their code to rebuild (RegExp, BigInt, template)
+        pattern?: string; // RegExp pattern
+        flags?: string; // RegExp flags
+        value?: string; // BigInt digits
+        quasis?: Array<{ raw: string; cooked?: string | null }>; // Template literal string parts
+
         // For conditional expressions
         alternate?: number; // ID of alternate node
         consequent?: number; // ID of consequent node

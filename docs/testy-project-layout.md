@@ -102,7 +102,7 @@ packages/babel-plugin/
 │   ├── layer2/               # Layer 2: DSL Parsing
 │   │   ├── ast-finder.ts     # Testy call/binding detection (findTestyCalls, isTestyCall)
 │   │   ├── babel-to-testy-ast.ts # TestyAST construction
-│   │   ├── call-matching.test.ts # Exact module/function name matching
+│   │   ├── call-matching.test.ts # Exact module/function name matching (matchesModulePattern, isTestyCall)
 │   │   ├── dsl-parser.test.ts # Tests for DSL parsing
 │   │   └── index.ts          # Layer exports
 │   ├── layer3/               # Layer 3: Expression Generation
@@ -147,6 +147,7 @@ packages/cli/
 │   ├── transform.ts          # File transformation via the Babel plugin
 │   ├── transform.test.ts
 │   └── config-generator.ts   # `config init` implementation
+└── README.md
 ```
 
 ## Main Package
@@ -173,18 +174,21 @@ packages/test-integration/
 │   ├── context-arrow.test.ts       # ctx => ... context arrow functions
 │   ├── runtime-config.test.ts      # Modes, instance enabled/formatter/reporter, build-time erasure
 │   ├── short-circuit.test.ts       # &&, ||, ??, ?: short-circuit evaluation
+│   ├── regressions.test.ts         # Transform + runtime regression cases
 │   ├── formatter/
 │   │   ├── default-formatter-v2.test.ts
 │   │   └── graph-formatter-v2.test.ts
 │   ├── eval-transformed-code.ts    # Helpers: evalTransformedJSCode, expectTransformedCodeTo*
 │   ├── validation-testing.ts       # Helpers: expectTransformEvalToSucceed / ...ToThrowValidationError
-│   └── fixtures/                   # Source fixtures (minimal.ts, simple.ts, testies.ts, validation-tests.js, ...)
+│   └── fixtures/                   # Source fixtures (minimal.ts, simple.ts, testies.ts, validation-tests.js, validation-tests-cjs.cjs)
+└── README.md
 
 packages/test-utils/
 ├── src/
 │   ├── index.ts         # Re-exports
 │   ├── babel-utils.ts   # parseJavascript, findFirstCallExpression, findCallExpression, predicates
 │   ├── logger-spy.ts    # createLogSpies, withLogSpies
+│   ├── logger-spy.test.ts
 │   └── ansi-utils.ts    # stripAnsi, hasAnsiColors, extractAnsiCodes
 
 packages/test-fixtures/
@@ -205,9 +209,12 @@ packages/shared/
 ├── src/
 │   ├── index.ts           # Public API
 │   ├── logger.ts          # Logging system (getLogger, LogLevel, LogFormatter, LogWriter, getDefaultLogLevel; default level warn, TESTY_LOG_LEVEL)
+│   ├── logger.test.ts
 │   ├── config.ts          # Unified configuration system
+│   ├── config.test.ts
 │   ├── default-config.ts  # Default configuration values (exported as defaultTestyConfig)
-│   └── color-utils.ts     # `colors` helpers honoring format.colors
+│   ├── color-utils.ts     # `colors` helpers honoring format.colors
+│   └── color-utils.test.ts
 ```
 
 (Error definitions live in `packages/core/src/layer1/errors.ts`.)
@@ -287,7 +294,7 @@ Key configuration files:
 └── scripts/clean-generated.cjs  # Used by `pnpm clean:mess`
 ```
 
-Root scripts (run via turbo across all packages): `pnpm build`, `pnpm test` (each package runs `vitest run`), `pnpm test:coverage`, `pnpm lint` (each package runs `eslint src`), `pnpm clean`, plus `clean:node`, `clean:turbo`, `clean:mess` and `cloc`. Inside a package, `pnpm test:watch` runs `vitest` in watch mode.
+Root scripts: `pnpm build`, `pnpm test` (each package with tests runs `vitest run`; turbo builds first), `pnpm test:coverage`, `pnpm lint` (each package runs `eslint src`) and `pnpm clean` run via turbo across all packages; `clean:node`, `clean:turbo`, `clean:mess` and `cloc` are plain root scripts. Inside core, shared, testy, test-utils and cli, `pnpm test:watch` runs `vitest` in watch mode.
 
 ## Development Workflow
 

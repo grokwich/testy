@@ -34,7 +34,11 @@ sequenceDiagram
         else Expression evaluates to a falsy value
             Evaluator-->>Testy: Return result and all node results
             Testy->>Testy: Create ValidationError (message, script, context, results)
-            Testy->>App: Throw ValidationError (validation failed)
+            alt fail-fast (default)
+                Testy->>App: Throw ValidationError (validation failed)
+            else Reported (instance reporter, or report-fast)
+                Testy-->>App: Format, report, return false
+            end
         end
     end
 ```
@@ -71,8 +75,8 @@ type TestyScriptNodes = Record<number, TestyScriptNode>;
 #### Node Types
 
 - **Root Node**: The top-level node with no parent
-- **Identifier Node**: Represents a variable (a closure reference, or `ctx.<name>` in a context arrow)
-- **Literal Node**: Represents a literal value (number, string, boolean, null)
+- **Identifier Node**: Represents a variable (a closure reference, or the `ctx` parameter itself in a context arrow)
+- **Literal Node**: Represents a literal value (number, string, boolean, null, RegExp, BigInt), or a template literal whose `${...}` expressions are child nodes
 - **Binary Operation Node**: Represents a binary operation (e.g., `+`, `-`, `*`, `/`, `>`, `<`, `===`, etc.)
 - **Logical Operation Node**: Represents a logical operation (`&&`, `||`, `??`)
 - **Conditional Node**: Represents a conditional expression (`a ? b : c`)
@@ -80,7 +84,7 @@ type TestyScriptNodes = Record<number, TestyScriptNode>;
 - **Member Expression Node**: Represents a property access (e.g., `obj.prop`, `obj[key]`)
 - **Call Expression Node**: Represents a function or method call (e.g., `func()`, `obj.method()`)
 
-Other expression types (array, object, template literals, `await`, ...) are parsed into nodes but get an evaluator that throws `Unsupported expression: <code>` (*not yet implemented*).
+Other expression types are parsed into nodes but have no working evaluator (*planned / not yet implemented*): array and object literals, sequence, `new` and `await` expressions get an evaluator that throws `Unsupported expression: [<NodeType>]` (e.g. `[ArrayExpression]`), and `__testy_validate` throws a `NodeEvaluationError`.
 
 ### Evaluation Process
 
@@ -97,7 +101,7 @@ function evaluateScriptNodesWithResults(
   nodes: TestyScriptNodes,
   context: Record<string, any>
 ): { result: any; results: Record<number, any> } {
-  const rootId = /* node with nodes[id][PARENT] === null */;
+  const rootId = /* node with nodes[id][PARENT] === null, else the first node, else null */;
   if (rootId === null) {
     throw new BadValidationExpressionError('No root node found in expression', { details: { nodes } });
   }
@@ -184,14 +188,14 @@ Each node is evaluated at most once; its result is memoized in the `results` map
 
 Different types of expressions have specialized evaluator functions, generated as code by the Babel plugin (Layer 5) and optimized for their specific semantics:
 
-- **Identifier Evaluator**: Returns the variable from the enclosing scope (`(ctx, res) => user`), or `ctx.<name>` in a context arrow
-- **Literal Evaluator**: Returns the literal value
+- **Identifier Evaluator**: Returns the variable from the enclosing scope (`(ctx, res) => user`), or, for the `ctx` identifier in a context arrow, the context itself (`(ctx, res) => ctx`; `ctx.user` is then an ordinary member node over it, `(ctx, res) => res[3].user`)
+- **Literal Evaluator**: Returns the literal value; a template literal is rebuilt with each `${...}` read from its child (`` `hi ${res[2]}` ``)
 - **Binary Operation Evaluator**: Applies the operator to the operands (`res[2] >= res[4]`)
 - **Logical Operation Evaluator**: Applies the node's operator (`meta.operator`: `&&`, `||` or `??`) to the operands (`res[2] && res[3]`), so the right operand is only evaluated when JavaScript would evaluate it
 - **Conditional Evaluator**: `res[test] ? res[consequent] : res[alternate]`; only the taken branch is evaluated
 - **Unary Operation Evaluator**: Applies the operator to the argument
 - **Member Expression Evaluator**: Accesses the property on the object (`res[3].age`)
-- **Call Expression Evaluator**: Calls the callee with the arguments; method calls are emitted as `res[callee].call(res[object], ...args)`, so the callee node (`obj.method`) is evaluated too and `this` is preserved
+- **Call Expression Evaluator**: Calls the callee with the arguments; method calls (`obj.method()` and computed `obj[k]()`) are emitted as `res[callee].call(res[object], ...args)`, so the callee node (`obj.method`) is evaluated too and `this` is preserved
 
 #### Short-Circuit Evaluation
 
@@ -275,7 +279,6 @@ function reportFailure(error: ValidationError, instanceConfig: TestyConfig | und
 ```
 
 `testyScript.instance` is the calling Testy instance (`assert`, `testy`, or a `createTesty()` instance), added by the Babel plugin when the callee is bound in scope. Without it, the mode comes from the global runtime configuration and there is no instance `enabled` flag, `formatter` or `reporter`.
-```
 
 ### Validation Workflow
 
@@ -338,7 +341,7 @@ failure = new ValidationError(
 );
 ```
 
-The error message is formatted using the message template (if provided) and the context values. Placeholders without a matching context value are left as-is:
+The error message is formatted using the message template (if provided) and the context values. Placeholders without a matching context value are left as-is (transformed code never has them: the Babel plugin rejects a template variable without a matching `with()` at build time with a `ContextError`):
 
 ```typescript
 function formatErrorMessage(
@@ -457,7 +460,7 @@ User errors are caused by incorrect usage of the Testy API. They include:
 - **ExpressionSyntaxError**: The expression syntax is invalid
 - **ContextError**: There is an issue with the context (e.g., a template variable without a matching `with()`)
 
-User errors are reported to the developer with helpful guidance on how to fix the issue. If one reaches `__testy_validate`, it is logged with guidance and the validation returns `true` (it does not throw). In practice these errors are raised at build time by the Babel plugin (Layer 4).
+User errors are reported to the developer with helpful guidance on how to fix the issue. If one reaches `__testy_validate`, it is logged with guidance and the validation returns `true` (it does not throw). In practice these errors are raised at build time by the Babel plugin (Layers 2-4) and fail the build.
 
 #### Internal Errors
 

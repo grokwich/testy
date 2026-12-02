@@ -61,6 +61,10 @@ interface ExprNode {
     isMethodCall?: boolean;  // For method calls (obj.method())
     methodName?: string;     // Method name for non-computed method calls
     objectNodeId?: number;   // Object node ID for method calls
+    pattern?: string;        // RegExp literal pattern
+    flags?: string;          // RegExp literal flags
+    value?: string;          // BigInt literal digits
+    quasis?: Array<{ raw: string; cooked?: string | null }>; // Template literal string parts
     // Also declared: alternate, consequent, test, elements, properties, expressions
   };
   babelExpr?: any;           // Babel AST node (build time only)
@@ -314,6 +318,8 @@ Optional configuration flags:
 
 ## Complete Examples
 
+The examples show real output for a file that starts with the `testy()` call. TestyTarget nodes also carry `absLoc` and `babelExpr`, omitted here. The TestyScripts are shown as generated for an unbound callee (e.g. with the plugin option `includeImports: false`); when `testy` is imported, the plugin appends `instance: testy`.
+
 ### Example 1: Regular Expression
 
 Source:
@@ -470,7 +476,7 @@ testy(ctx => ctx.userAge > ctx.minAge)
   .with("required", 18);
 ```
 
-For context arrows, `code` holds only the arrow body and no nodes are created for the `ctx` identifier itself.
+For context arrows, `code` holds only the arrow body. The `ctx` parameter is an ordinary `Identifier` node (evaluated to the context object), so `ctx.userAge` is a member node whose object child is a `ctx` node.
 
 #### TestyTarget Format
 
@@ -495,11 +501,25 @@ const testyTarget: TestyTarget = {
         meta: { computed: false, property: "userAge" }
       },
       3: {
+        code: "ctx",
+        parent: 2,
+        loc: [0, 3],
+        nodeType: "Identifier",
+        meta: {}
+      },
+      4: {
         code: "ctx.minAge",
         parent: 1,
         loc: [14, 10],
         nodeType: "MemberExpression",
         meta: { computed: false, property: "minAge" }
+      },
+      5: {
+        code: "ctx",
+        parent: 4,
+        loc: [14, 3],
+        nodeType: "Identifier",
+        meta: {}
       }
     }
   },
@@ -516,25 +536,32 @@ const testyTarget: TestyTarget = {
       loc: [3, 15],
       isContextArrow: true,
       nodes: {
-        4: {
+        6: {
           code: "ctx.user.profile.age",
           parent: null,
           nodeType: "MemberExpression",
           meta: { computed: false, property: "age" }
         },
-        5: {
+        7: {
           code: "ctx.user.profile",
-          parent: 4,
+          parent: 6,
           loc: [0, 16],
           nodeType: "MemberExpression",
           meta: { computed: false, property: "profile" }
         },
-        6: {
+        8: {
           code: "ctx.user",
-          parent: 5,
+          parent: 7,
           loc: [0, 8],
           nodeType: "MemberExpression",
           meta: { computed: false, property: "user" }
+        },
+        9: {
+          code: "ctx",
+          parent: 8,
+          loc: [0, 3],
+          nodeType: "Identifier",
+          meta: {}
         }
       }
     },
@@ -544,7 +571,7 @@ const testyTarget: TestyTarget = {
       loc: [4, 20],
       isContextArrow: false,
       nodes: {
-        7: {
+        10: {
           code: "18",
           parent: null,
           nodeType: "NumericLiteral",
@@ -564,9 +591,11 @@ const testyScript: TestyScript = {
     code: "ctx.userAge > ctx.minAge",
     loc: [1, 6],
     nodes: {
-      1: [null, null, (ctx, res) => res[2] > res[3]],
-      2: [1, [0, 11], (ctx, res) => ctx.userAge],
-      3: [1, [14, 10], (ctx, res) => ctx.minAge]
+      1: [null, null, (ctx, res) => res[2] > res[4]],
+      2: [1, [0, 11], (ctx, res) => res[3].userAge],
+      3: [2, [0, 3], (ctx, res) => ctx],
+      4: [1, [14, 10], (ctx, res) => res[5].minAge],
+      5: [4, [14, 3], (ctx, res) => ctx]
     }
   },
   
@@ -576,10 +605,11 @@ const testyScript: TestyScript = {
       code: "ctx.user.profile.age",
       loc: [3, 15],
       nodes: {
-        // Only the direct ctx.<name> access reads ctx; the rest walks the chain via res[...]
-        4: [null, null, (ctx, res) => res[5].age],
-        5: [4, [0, 16], (ctx, res) => res[6].profile],
-        6: [5, [0, 8], (ctx, res) => ctx.user]
+        // The ctx node returns the context object; the chain is walked via res[...]
+        6: [null, null, (ctx, res) => res[7].age],
+        7: [6, [0, 16], (ctx, res) => res[8].profile],
+        8: [7, [0, 8], (ctx, res) => res[9].user],
+        9: [8, [0, 3], (ctx, res) => ctx]
       }
     },
     {
@@ -587,7 +617,7 @@ const testyScript: TestyScript = {
       code: "18",
       loc: [4, 20],
       nodes: {
-        7: [null, null, (ctx, res) => 18]
+        10: [null, null, (ctx, res) => 18]
       }
     }
   ],

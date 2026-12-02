@@ -35,12 +35,12 @@ export function compileTestyAST(
 
     return buildTestyTarget(testyAST, testyNodes, withNodes, suppressErrors);
   } catch (err) {
-    // With suppressErrors, fall through to buildTestyTarget with empty nodes,
-    // which logs an error and returns a placeholder target
+    // With suppressErrors, log the error and return a placeholder target
     if (suppressErrors) {
-      return buildTestyTarget(testyAST, {}, [], true);
+      return handleBuilderError(err, testyAST, true);
     }
     if (err instanceof TestyError) throw err;
+    const error = err instanceof Error ? err : new Error(String(err));
     throw new TransformationError(`Failed to compile TestyAST: ${error.message}`, {
       cause: error, details: { testyAST, originalError: error }
     });
@@ -118,7 +118,7 @@ export function buildTestyTarget(
 ### Input Validation
 
 ```typescript
-function validateInputs(
+export function validateInputs(
   TestyAST: TestyAST,
   testyExprNodes: ExprNodes,
   withExprNodes: ExprNodes[]
@@ -159,7 +159,7 @@ function validateInputs(
 ### Final Structure Validation
 
 ```typescript
-function validateFinalStructure(testyTarget: TestyTarget): void {
+export function validateFinalStructure(testyTarget: TestyTarget): void {
   // Template variables must be valid identifiers and match with expression names
   if (testyTarget.msg) {
     const templateVars = extractTemplateVariables(testyTarget.msg.template);
@@ -323,6 +323,7 @@ export function handleBuilderError(
   if (!suppressErrors) {
     // Rethrow TestyErrors; wrap anything else
     if (error instanceof TestyError) throw error;
+    const wrappedError = error instanceof Error ? error : new Error(String(error));
     throw new TestyBuilderError(`Failed to generate TestyTarget: ${wrappedError.message}`, wrappedError, {
       TestyAST,
       originalError: wrappedError
@@ -349,7 +350,7 @@ export function createPlaceholderExpression(): TestyTarget {
       code: 'true',
       loc: [0, 0],
       nodes: {
-        0: createExprNode('true', null)   // { code: 'true', parent: null, nodeType, meta: {} }
+        1: { code: 'true', parent: null, nodeType: 'BooleanLiteral', meta: {} }
       }
     },
     with: []

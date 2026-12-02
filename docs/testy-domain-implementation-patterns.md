@@ -56,12 +56,12 @@ The core module (`@cmdr-dev/testy-core`, Layer 1, `src/layer1/`) provides the fu
 
 The Babel plugin module (`@cmdr-dev/testy-babel-plugin`, Layers 2-5) provides the transformation pipeline:
 
-- **layer2/ast-finder.ts**: Finds testy() call sites (`isTestyCall`, `findTestyCalls`)
+- **layer2/ast-finder.ts**: Finds testy() call sites (`isTestyCall`, `findTestyCalls`); module patterns and function names match exactly (`matchesModulePattern`)
 - **layer2/babel-to-testy-ast.ts**: Parses the TestyDSL call chain into a TestyAST (`babelToTestyAST`)
 - **layer3/expr-generator.ts**: Generates expression nodes from JavaScript expressions (`ExprNodeGenerator`)
 - **layer4/target-builder.ts**: Builds TestyTarget from TestyAST and expression nodes (`compileTestyAST`, `buildTestyTarget`), with **target-validator.ts** and **error-handling.ts**
 - **layer5/testy-script-generator.ts**: Generates the TestyScript literal and `__testy_validate` call (`targetToScriptAST`, `generateValidateCall`)
-- **layer5/plugin.ts**: The Babel plugin itself
+- **layer5/plugin.ts**: The Babel plugin itself (adds `instance: <callee>`, erases `erased` instances at build time, turns usage errors into build errors with a code frame)
 - **index.ts**: Main entry point for the Babel plugin (default export: the plugin)
 
 #### Runtime Module
@@ -70,8 +70,9 @@ The runtime module (`@cmdr-dev/testy-runtime`, Layer 6, `src/layer6/`) provides 
 
 - **validation.ts**: `__testy_validate` runtime validation
 - **default-formatter.ts** / **graph-formatter.ts**: `DefaultFormatter` and `GraphFormatter`
+- **reporters.ts**: `FailFastReporter`, `LogOnlyReporter` and `getDefaultReporter()`
 - **format-utils.ts** / **stack-trace-utils.ts**: Shared formatting helpers
-- **index.ts**: Main entry point; also defines `FailFastReporter`, `LogOnlyReporter` and `getDefaultReporter()`
+- **index.ts**: Main entry point (re-exports `__testy_validate`, the formatters and the reporters)
 
 #### Shared Module
 
@@ -86,7 +87,7 @@ The shared module (`@cmdr-dev/testy-shared`) provides utilities used across the 
 
 The CLI module (`@cmdr-dev/testy-cli`) runs the Babel plugin over files:
 
-- **cli.ts**: Command definitions (`transform`, `watch`)
+- **cli.ts**: Command definitions (`transform`, `config init`, `info`; `watch` is a placeholder, *planned / not yet implemented*)
 - **transform.ts**: File transformation (`transformFile`, `transformFiles`)
 - **config-generator.ts**: Configuration file generation
 
@@ -170,12 +171,12 @@ Configuration objects follow a consistent pattern:
 interface TestyConfig {
   name: string;
   enabled: boolean;
-  formatter?: Formatter;   // accepted, but not yet used (see Extension Points)
-  reporter?: Reporter;     // accepted, but not yet used (see Extension Points)
+  formatter?: Formatter;   // used when a failure is reported (see Extension Points)
+  reporter?: Reporter;     // called on failure instead of throwing (see Extension Points)
 }
 ```
 
-Global runtime and build settings (mode, `format.colors`, `format.formatter`, Babel binding patterns, CLI defaults) live in the unified configuration of `@cmdr-dev/testy-shared` (`UnifiedTestyConfig`, read with `getRuntimeConfig()`, `getBabelConfig()`, `getCliConfig()`; the runtime section is overridden with `overrideTestyConfig()` / `initTesty()`, while the `babel` and `cli` sections cannot be overridden yet).
+Global runtime and build settings (mode, `format.colors`, `format.formatter`, Babel binding patterns, CLI defaults) live in the unified configuration of `@cmdr-dev/testy-shared` (`UnifiedTestyConfig`, read with `getRuntimeConfig()`, `getBabelConfig()`, `getCliConfig()`; the runtime section is overridden with `overrideTestyConfig()` / `initTesty()`, while overriding the `babel` and `cli` sections is *planned / not yet implemented*). `createTesty()` keeps the given `formatter` / `reporter` on the instance's `config` and reads `enabled` live: an explicit `enabled` value (or getter) wins, otherwise `getInstanceConfig(name).enabled` decides, so environment changes made after the instance was created still apply.
 
 ## Extension Points
 
@@ -300,7 +301,7 @@ Testy follows a layered testing strategy to ensure quality and correctness:
 
 ### Layered Testing Strategy
 
-Testy's testing strategy is organized into layers that correspond to the transformation pipeline. Unit tests live next to the code (`packages/babel-plugin/src/layerN/*.test.ts`, `packages/runtime/src/layer6/validation.test.ts`, `packages/core/src/tests/L1-types.test.ts`); cross-package tests live in `@cmdr-dev/testy-test-integration`. All tests use Vitest.
+Testy's testing strategy is organized into layers that correspond to the transformation pipeline. Unit tests live next to the code (`packages/babel-plugin/src/layerN/*.test.ts`, `packages/runtime/src/layer6/validation.test.ts`, `packages/core/src/tests/L1-types.test.ts`, plus tests in shared, test-utils, cli and testy); cross-package tests live in `@cmdr-dev/testy-test-integration`. All tests use Vitest.
 
 #### Layer 1: Core Types and Utilities
 

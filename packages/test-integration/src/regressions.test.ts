@@ -2,7 +2,8 @@
  * Regression tests for transform/runtime bugs fixed during the 2026-12 cleanup.
  */
 
-import { describe, it } from 'vitest';
+import { DefaultFormatter } from '@cmdr-dev/testy-runtime';
+import { describe, expect, it } from 'vitest';
 import { expectTransformEvalToSucceed, expectTransformEvalToThrowValidationError } from './validation-testing.js';
 
 describe('Transform + runtime regressions', () => {
@@ -58,5 +59,50 @@ describe('Transform + runtime regressions', () => {
             const user = { age: 0 };
             testy(ctx => ctx.age > 1).with("age", user.age).with("a", 1);
         `);
+    });
+
+    it('evaluates template, RegExp and BigInt literals', () => {
+        expectTransformEvalToSucceed(`
+            const name = "Ada", s = "abc", big = 5n;
+            testy(\`hi \${name}\` === "hi Ada" && /B+/i.test(s) && big > 2n);
+        `);
+        expectTransformEvalToThrowValidationError(`
+            const name = "Bob";
+            testy(\`hi \${name}\` === "hi Ada");
+        `);
+    });
+
+    it('supports ctx as a value: computed access, bare ctx and ctx => ctx', () => {
+        expectTransformEvalToSucceed(`
+            const key = "a";
+            testy(ctx => ctx[key] > 1).with("a", 2);
+        `);
+        expectTransformEvalToSucceed(`
+            testy(ctx => true && ctx).with("a", 1);
+        `);
+        expectTransformEvalToSucceed(`
+            testy(ctx => ctx).with("a", 1);
+        `);
+    });
+
+    it('keeps `this` for method calls on ctx values and computed methods', () => {
+        expectTransformEvalToSucceed(`
+            const ids = new Set([1]);
+            testy(ctx => ctx.ids.has(1)).with("ids", ids);
+        `);
+        expectTransformEvalToSucceed(`
+            const ids = new Set([1]), method = "has";
+            testy(ids[method](1));
+        `);
+    });
+
+    it('formats objects inside arrays in the DUMP section', () => {
+        const error = expectTransformEvalToThrowValidationError(`
+            const order = { items: [{ sku: "A1" }, 2] };
+            testy(order.items.length > 5).with("order", order);
+        `);
+        const output = DefaultFormatter.format(error);
+        expect(output).not.toContain('[object Object]');
+        expect(output).toContain('{"sku":"A1"}');
     });
 });

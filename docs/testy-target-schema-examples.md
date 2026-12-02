@@ -2,7 +2,9 @@
 
 This document provides examples of the structures generated for various validation scenarios.
 
-The "Generated structure" blocks show the **TestyScript** that the Babel plugin emits as the argument of `__testy_validate(...)`, because evaluator functions only exist in that form. The corresponding TestyTarget (Layer 4) has the same node IDs, parents and `loc` values, but uses `validation` instead of `testy`, keeps `isContextArrow`, and stores each node as an `ExprNode` object (`code`, `parent`, `loc`, `nodeType`, `meta`) instead of a `[parent, loc, eval]` tuple. See [Testy Target Schema](./testy-target-schema.md).
+The "Generated structure" blocks show the **TestyScript** that the Babel plugin emits as the argument of `__testy_validate(...)`, because evaluator functions only exist in that form. The corresponding TestyTarget (Layer 4) has the same node IDs, parents and `loc` values (the root's `loc` is omitted rather than `null`), but uses `validation` instead of `testy`, keeps `isContextArrow`, and stores each node as an `ExprNode` object (`code`, `parent`, `loc`, `nodeType`, `meta`, plus the build-time `absLoc` and `babelExpr`) instead of a `[parent, loc, eval]` tuple. See [Testy Target Schema](./testy-target-schema.md).
+
+The structures are real plugin output for an unbound callee (e.g. with the plugin option `includeImports: false`). When `testy` is imported, the plugin also appends `instance: testy`.
 
 Locations: `loc` on an expression is `[line, column]` (1-based line, 0-based column) of the DSL argument; `loc` in a node tuple is `[start_index, length]` within the expression, and `null` for the root.
 
@@ -189,7 +191,7 @@ Generated structure:
 }
 ```
 
-### 3. Async Function Call (not supported)
+### 3. Async Function Call (planned)
 
 Original code:
 ```typescript
@@ -199,7 +201,7 @@ async function check() {
 }
 ```
 
-*Not yet supported*: `await` expressions inside the DSL are not evaluated. The generated evaluator is synchronous and the `AwaitExpression` node gets an evaluator that throws at runtime:
+*Planned / not yet implemented*: `await` expressions inside the DSL are not evaluated (the `fetch` call is never made). The generated evaluator is synchronous and the `AwaitExpression` node gets an evaluator that throws at runtime, which `__testy_validate` surfaces as a `NodeEvaluationError` (`Failed to evaluate node 5`):
 
 ```typescript
 {

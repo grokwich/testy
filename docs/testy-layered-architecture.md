@@ -51,7 +51,7 @@ flowchart TD
 
 **Key Components**:
 - TestyDSL parser (`babelToTestyAST`)
-- Testy call and binding detection (`findTestyCalls`, `isTestyCall` in `ast-finder.ts`), driven by the `babel` configuration section
+- Testy call and binding detection (`findTestyCalls`, `isTestyCall` in `ast-finder.ts`), driven by the `babel` configuration section; module patterns and function names match exactly, never by substring (`matchesModulePattern`)
 
 **Packages**:
 - `@cmdr-dev/testy-babel-plugin` (`layer2/` directory)
@@ -61,6 +61,8 @@ flowchart TD
 
 **Test Coverage**:
 - `layer2/dsl-parser.test.ts`: DSL parsing
+- `layer2/call-matching.test.ts`: Exact module/function name matching
+- `test-integration/src/ast-finder.test.ts`: Testy call/binding detection
 
 ### Layer 3: Expression Generation
 
@@ -130,7 +132,8 @@ A set of Expression Nodes are built for the testy() expression and each of the w
 
 **Test Coverage**:
 - `babel-plugin/src/layer5/testy-script-generator.test.ts`: Script generation
-- `test-integration/src/integration.test.ts`, `end-to-end.test.ts`, `vm-execution.test.ts`: Full plugin pipeline
+- `babel-plugin/src/layer5/build-errors.test.ts`: Usage errors fail the build
+- `test-integration/src/integration.test.ts`, `end-to-end.test.ts`, `vm-execution.test.ts`, `context-arrow.test.ts`, `regressions.test.ts`: Full plugin pipeline
 
 ### Layer 6: Runtime Validation
 
@@ -159,6 +162,8 @@ A set of Expression Nodes are built for the testy() expression and each of the w
 
 **Test Coverage**:
 - `runtime/src/layer6/validation.test.ts`: Runtime validation
+- `test-integration/src/short-circuit.test.ts`: Short-circuit evaluation
+- `test-integration/src/runtime-config.test.ts`: Modes, instance enabled/formatter/reporter, build-time erasure
 - `test-integration/src/formatter/default-formatter-v2.test.ts`, `graph-formatter-v2.test.ts`: Formatters
 
 ## Package Structure
@@ -182,6 +187,8 @@ graph TD
     F --> B
 ```
 
+(Simplified: `cli` also depends on `core` and `shared`, `test-integration` on `core` and `shared`, `test-utils` on `shared`, `test-fixtures` on `core`; `babel-plugin` has dev-dependencies on `runtime` and `test-utils`. See `deps.dot` at the repository root.)
+
 ### Package Responsibilities
 
 1. **@cmdr-dev/testy-core**:
@@ -192,7 +199,7 @@ graph TD
 2. **@cmdr-dev/testy-babel-plugin**:
    - Contains Layers 2-5 (DSL Parsing through Script Generation)
    - Responsible for build-time transformations
-   - Depends on testy-core for types and testy-shared for logging/configuration
+   - Depends on testy-core for types and testy-shared for logging/configuration (dev-dependencies on testy-runtime and testy-test-utils for tests)
 
 3. **@cmdr-dev/testy-runtime**:
    - Contains Layer 6 (Runtime Validation)
