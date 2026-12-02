@@ -24,7 +24,7 @@ Testy is a **Power Assert library** for JavaScript/TypeScript that enables **def
 - **Rich Debugging Context**: Detailed variable inspection when assertions fail
 - **Two-Tier System**: Production-safe and development-enhanced assertions
 - **Environment Flexibility**: Different assertion coverage per deployment stage
-- **Zero-to-Minimal Overhead**: Build-time transformation into compact runtime calls (build-time erasure for production is planned)
+- **Zero-to-Minimal Overhead**: Build-time transformation into compact runtime calls; calls whose instance is `erased` in the build environment (e.g. `testy()` with `TESTY_ENV=production`) are removed at build time
 - **Design By Contract**: Preconditions, postconditions, and invariants
 
 ## Why Choose Testy?
@@ -106,9 +106,16 @@ with("order", order):
 1. order → {total: 5}
 ```
 
-> Known limitation: all sub-expressions are evaluated bottom-up without short-circuiting, so if `order` is `null`, evaluating `order.id` throws and the call fails with a `NodeEvaluationError` (an internal error) instead of a `ValidationError`.
+Evaluation short-circuits like JavaScript itself: if `order` is `null`, `order.id` is never evaluated and the call fails with a normal `ValidationError`; the skipped operand is listed as not evaluated:
 
-(`GraphFormatter.format(error)` shows the same as a colored tree. Formatters are applied explicitly for now; see [Configuration](#configuration).)
+```
+testy(order && order.id):
+1. order && order.id → null ✗
+2. order → null ✗
+3. order.id → (not evaluated)
+```
+
+(`GraphFormatter.format(error)` shows the same as a colored tree. In the default `fail-fast` mode the error is thrown without console output and you apply a formatter yourself; with a `reporter` or in `report-fast` mode the runtime formats the failure automatically, see [Configuration](#configuration).)
 
 ### Build Integration
 
@@ -160,7 +167,7 @@ By default (built-in `production` environment, selected with `TESTY_ENV=producti
 - `assert()`: **Always enabled** (production-safe; mode `report-fast` in production)
 - `testy()`: **Enabled in development**, **disabled in production** (mode `erased`)
 
-> **Planned / not yet implemented**: these modes are resolved by the configuration system, but transformed code does not act on them yet. The Babel plugin does not remove `testy()` calls and `__testy_validate` always throws on failure. See [Configuration Modes](./testy-developer-config.md#configuration-modes).
+These modes are enforced: when `TESTY_ENV=production` is set for the build, the Babel plugin removes `testy()` calls (mode `erased`); at runtime `__testy_validate` skips checks of `erased` / `disabled` instances and, in `report-fast` mode, logs a failed `assert()` instead of throwing. See [Configuration Modes](./testy-developer-config.md#configuration-modes).
 
 ```javascript
 // Development: Both active
@@ -242,12 +249,12 @@ import { createTesty } from '@cmdr-dev/testy';
 const myAssert = createTesty({
     name: 'my-assert',           // Instance name
     enabled: true,               // Whether assertions are active
-    formatter: customFormatter, // Custom error formatting (planned, currently ignored)
-    reporter: customReporter    // Custom error reporting (planned, currently ignored)
+    formatter: customFormatter, // Custom error formatting (used when a failure is reported)
+    reporter: customReporter    // Custom error reporting (called instead of throwing)
 });
 ```
 
-`formatter` must implement `{ format(error: ValidationError): string }` and `reporter` `{ report(formattedMessage: string, error: ValidationError): void }` (the `Formatter` / `Reporter` interfaces).
+`formatter` must implement `{ format(error: ValidationError): string }` and `reporter` `{ report(formattedMessage: string, error: ValidationError): void }` (the `Formatter` / `Reporter` interfaces). With a `reporter`, a failed check calls `reporter.report(formatter.format(error), error)` and `__testy_validate` returns `false` instead of throwing (unless the reporter throws, like `FailFastReporter`). Without `formatter`, the `format.formatter` setting picks `DefaultFormatter` or `GraphFormatter`. If `enabled` is omitted, it is read live from the instance configuration (`getInstanceConfig(name).enabled`), so environment changes after import apply.
 
 ### Default Instances
 
@@ -300,8 +307,8 @@ import { createTesty } from '@cmdr-dev/testy';
 export const assert = createTesty({
     name: 'assert',
     enabled: true,
-    formatter: myCustomFormatter,   // planned, currently ignored
-    reporter: sendToMonitoring      // planned, currently ignored
+    formatter: myCustomFormatter,
+    reporter: sendToMonitoring
 });
 
 export const testy = createTesty({
@@ -327,7 +334,7 @@ import { assert, testy } from '../validation/testy.js';
 import { apiAssert } from '../validation/testy.js';
 ```
 
-> **Detection rules**: the Babel plugin recognizes these imports because the module path contains `testy` (default `babel.directImports.modulePatterns`: `testy`, `testies`) and the imported name equals or contains `assert` or `testy` (case-sensitive). With the default configuration `assert` and `testy` are recognized, but `apiAssert` is **not** (it contains `Assert`, not `assert`); name domain instances accordingly (e.g. `api_assert`, `assertApi`) until the `babel` section becomes configurable. Inside a file, instances created with `createTesty` imported from an `@cmdr-dev/testy*` package are always recognized.
+> **Detection rules**: the Babel plugin recognizes these imports because the module's file name (without extension) is exactly `testy` (default `babel.directImports.modulePatterns`: `testy`, `testies`; a pattern matches the whole import source, the file's base name, or the folder of an `index` module, never a substring, so `./testy-helpers.js` does not match) and the imported name is exactly `assert` or `testy` (default `babel.directImports.functionNames`). With the default configuration `assert` and `testy` are recognized, but `apiAssert` is **not**; until the `babel` section becomes configurable, export domain instances under a recognized name or create them with `createTesty` in the file that uses them. Inside a file, instances created with `createTesty` imported from `@cmdr-dev/testy` (or a `@cmdr-dev/testy/...` subpath) are always recognized.
 
 ### Pattern 3: Domain-Specific Instances
 
@@ -598,8 +605,6 @@ function processPayment(payment: Payment): PaymentResult {
 
 ### Configuration Examples
 
-> **Planned / not yet implemented**: `createTesty()` currently ignores `formatter` and `reporter`. The examples show the intended usage with the `Formatter` / `Reporter` interfaces.
-
 ```javascript
 // Advanced configuration examples
 const productionAssert = createTesty({
@@ -623,7 +628,7 @@ const developmentTesty = createTesty({
 });
 ```
 
-What works today is formatting an error explicitly:
+Without a reporter (default `fail-fast` mode), format the thrown error explicitly:
 
 ```javascript
 import { GraphFormatter, ValidationError } from '@cmdr-dev/testy';
@@ -667,7 +672,7 @@ overrideTestyConfig({
 });
 ```
 
-The built-in `production` environment keeps `assert()` enabled for critical safety checks while marking `testy()` as `erased` (mode enforcement in transformed code is planned).
+The built-in `production` environment keeps `assert()` enabled for critical safety checks (mode `report-fast`: failures are logged, execution continues) while marking `testy()` as `erased` (removed at build time when the build runs with `TESTY_ENV=production`, otherwise skipped at runtime).
 
 ## Next Steps
 

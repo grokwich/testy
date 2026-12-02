@@ -21,6 +21,8 @@ interface ExpressionNode {
     children: ExpressionNode[];
     isFailure: boolean;
     nodeId: number;
+    /** Skipped by short-circuit evaluation (e.g. right side of a false &&) */
+    notEvaluated?: boolean;
 }
 
 const logger = getLogger("runtime:graph-formatter")
@@ -117,6 +119,7 @@ function buildTreeFromTestyScript(testyScript: any, results: Record<number, any>
         const nodeId = parseInt(nodeIdStr, 10);
         const [, loc] = nodeData as [number | null, [number, number] | null, unknown];
 
+        const notEvaluated = !(nodeId in results);
         const value = results[nodeId];
         const expression = extractExpressionFromLocation(testyScript.testy.code, loc, nodeId);
 
@@ -124,8 +127,9 @@ function buildTreeFromTestyScript(testyScript: any, results: Record<number, any>
             expression,
             value,
             children: [],
-            isFailure: isFalsy(value),
-            nodeId
+            isFailure: !notEvaluated && isFalsy(value),
+            nodeId,
+            notEvaluated
         };
 
         nodeMap.set(nodeId, node);
@@ -182,6 +186,12 @@ function renderExpressionTree(node: ExpressionNode, dumpSection: string[], depth
     const baseIndent = '    '; // Base indentation for first level
     const childIndent = '       '; // Additional indentation for each level
     const indent = baseIndent + childIndent.repeat(Math.max(0, depth - 1));
+
+    // Short-circuited operand: show it once, without its (also skipped) sub-expressions
+    if (node.notEvaluated) {
+        lines.push(indent + colors.gray('└─ ') + `${node.expression} ` + colors.gray('(not evaluated)'));
+        return lines;
+    }
 
     // Format the node value
     const valueInfo = formatValue(node.value);

@@ -11,7 +11,7 @@ describe('transform-js-code', () => {
         it('should transform DSL code with testy call', () => {
             // Test the specific scenario: x = 0 but testy(x > 5)
             const dslCode = `
-                // error: missing testy import...
+                import { testy } from "testy";
                 const x = 0;
                 testy(x > 5);
             `;

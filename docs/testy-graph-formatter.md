@@ -2,7 +2,7 @@
 
 `GraphFormatter` (`packages/runtime/src/layer6/graph-formatter.ts`, exported from `@cmdr-dev/testy-runtime`) implements the `Formatter` interface (`format(error: ValidationError): string`) and renders a failed validation as a tree of sub-expression values. It builds the tree from the TestyScript nodes in `error.failedTarget.testy.nodes` and the node values in `error.results`. Shared helpers live in `format-utils.ts` and `stack-trace-utils.ts`.
 
-The formatter is called explicitly, e.g. `GraphFormatter.format(validationError)`; `__testy_validate` does not invoke it automatically yet. For a simpler, uncolored numbered-steps report see `DefaultFormatter` (`default-formatter.ts`).
+The formatter can be called explicitly, e.g. `GraphFormatter.format(validationError)`. `__testy_validate` also uses it automatically when it reports a failure (instance `reporter`, or mode `report-fast`) and the runtime setting `format.formatter` is `'graph'`, unless the instance has its own `formatter`. In the default `fail-fast` mode the error is thrown unformatted. For a simpler, uncolored numbered-steps report see `DefaultFormatter` (`default-formatter.ts`).
 
 ## Format Structure
 ```
@@ -12,6 +12,7 @@ at <file_path>:<line>:<column>
 testy(<expression_without_arrow>)  ❌
     └─ <child_expression> = <value> [❌]
            └─ <grandchild_expression> = <value> [❌]
+    └─ <skipped_expression> (not evaluated)
 
 
 with("<name>", expression):
@@ -26,6 +27,7 @@ DUMP:
 - The function name is always printed as `testy`, whatever the name of the instance (`assert`, a custom `createTesty()` instance, ...). For context arrows, the expression is shown without the `ctx =>` prefix.
 - `❌` is appended to the expression line when the root result is falsy.
 - The root expression is not repeated in the tree: the tree starts with the root's children.
+- An operand skipped by short-circuit evaluation (the right side of a decided `&&`, `||`, `??`, or the untaken branch of `?:`) has no entry in `error.results`. It is shown once as `└─ <expr> (not evaluated)` (the label in gray), without a value, without `❌` and without children.
 - A `with(...)` section is printed for every entry in `error.context`. The second argument shows `expression` (or `<Constructor>()` for class instances, e.g. `Array()`), not the with expression's source code, and only the resulting value is shown, not a sub-tree.
 - The `DUMP:` section is only printed when a value was too large to show in full on its line.
 
@@ -69,9 +71,10 @@ testy(user.age >= 18 && user.status === "active" && user.verified)  ❌
                   └─ user.status = "pending"
                          └─ user = {age: 20, status: "pending", verified: false}
                   └─ "active" = "active"
-    └─ user.verified = false ❌
-           └─ user = {age: 20, status: "pending", verified: false}
+    └─ user.verified (not evaluated)
 ```
+
+The left operand of the outer `&&` is already `false`, so `user.verified` is never evaluated (short-circuit evaluation, as in JavaScript).
 
 ### Example 3: Context Arrow with Message Template
 ```javascript
@@ -259,10 +262,11 @@ Rules marked *(planned)* are part of the target design but are not implemented y
 - Use `└─` for every branch (gray). *(planned: `├─` for intermediate branches and `│` continuation lines)*
 - The root's children are indented 4 spaces; every further level adds 7 spaces
 - Nodes whose value is a function (e.g. the `obj.method` callee of a method call) are skipped and their children are moved up one level
+- Nodes that were not evaluated (short-circuited operands) are shown as `└─ <expr> (not evaluated)`, without children
 - *(planned)* Maximum tree depth: 8 levels (prevent excessive nesting)
 
 ### Value Display Rules
-- **Show computed expressions**: Every sub-expression node is shown with its value (`expr = value`)
+- **Show computed expressions**: Every evaluated sub-expression node is shown with its value (`expr = value`); skipped operands are shown as `(not evaluated)`
 - **Failure marks**: `❌` follows every value that is falsy (`false`, `null`, `undefined`, `0`, `""`)
 - **Consistent decomposition**: Member expressions show their parent objects as children
 - **Truncate in tree**: Use `{...}`, `[...]` with `...` for large values

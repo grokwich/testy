@@ -266,6 +266,13 @@ export interface TestyScript {
      * Whether validation is enabled.
      */
     enabled?: boolean;
+
+    /**
+     * The Testy instance the call was made with (e.g. `assert`, `testy`, or a
+     * createTesty() instance). The Babel plugin passes the callee here when it is
+     * in scope; the runtime reads its live config (name, enabled, formatter, reporter).
+     */
+    instance?: { config?: TestyConfig };
 }
 
 /**

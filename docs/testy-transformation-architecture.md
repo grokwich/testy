@@ -53,7 +53,7 @@ graph TD
 
 ### Phase 4: Script Generation (Layer 5)
 - Input: TestyTarget
-- Output: Babel AST for `__testy_validate({ testy, with, msg?, throws?, enabled? })`, where every expression node is a `[parent, loc, eval]` tuple with a generated evaluator arrow function
+- Output: Babel AST for `__testy_validate({ testy, with, msg?, throws?, enabled?, instance? })` (`instance` is added by the plugin when the callee is bound in scope), where every expression node is a `[parent, loc, eval]` tuple with a generated evaluator arrow function
 - Responsibility: Serialize the TestyTarget into the compact TestyScript format and generate per-node evaluators
 - Code: `packages/babel-plugin/src/layer5/testy-script-generator.ts`, `packages/babel-plugin/src/layer5/plugin.ts`
 - See: [Testy Target Schema](./testy-target-schema.md) (TestyScript section) and [Runtime Expression Verification](./testy-target-validation.md)
@@ -63,7 +63,7 @@ graph TD
 ```typescript
 // Phase 1 (layer2): identify and parse testy DSL (from Babel AST).
 function isTestyCall(path: NodePath): boolean;
-function babelToTestyAST(path: NodePath<t.CallExpression>): TestyAST | null;
+function babelToTestyAST(path: NodePath<t.CallExpression>): TestyAST;   // throws DslSyntaxError
 
 // Phase 2 (layer3): generate expression nodes.
 // ExprNodeGenerator keeps a running ID counter across generateNodes() calls,
@@ -100,32 +100,41 @@ The transformation is orchestrated by the Babel plugin's `CallExpression` visito
 
 ```typescript
 // Program.enter: initConfig() (resets the binding cache) and, unless
-// includeImports === false, inserts an ESM import or CJS require of
+// includeImports === false, prepares an ESM import or CJS require of
 // __testy_validate from '@cmdr-dev/testy-runtime' (moduleFormat: 'esm' | 'cjs' | 'auto').
+// Program.exit: inserts that import only if at least one call was transformed,
+// so files without Testy calls are left untouched.
 
 CallExpression(path) {
   try {
     // Identify Testy calls (strict binding analysis; when includeImports === false
-    // a permissive name check on `testy`/`assert` is used instead)
+    // a permissive name check is used instead: `testy`/`assert`/`obj.testy` with exactly one argument)
     if (!isTestyCall(path)) return;
 
-    // Phase 1: Parse the Testy DSL (returns null and logs on failure)
+    // Phase 1: Parse the Testy DSL (throws DslSyntaxError for a malformed call)
     const testyAST = babelToTestyAST(path);
-    if (!testyAST) return;   // call is left untransformed
 
     // Phases 2 + 3: generate nodes with one shared ExprNodeGenerator and assemble.
-    // suppressErrors = true: errors are logged and a placeholder target is returned.
-    const testyTarget = compileTestyAST(testyAST, true);
+    // suppressErrors = false: usage errors fail the build.
+    const testyTarget = compileTestyAST(testyAST, false);
 
     // Phase 4: generate __testy_validate(<TestyScript>)
     const testyCall = generateValidateCall(testyTarget, testyEvaluatorIdentifier);
 
-    // Replace the enclosing ExpressionStatement (the whole testy().msg().with() chain);
-    // if there is none, only the testy() call itself is replaced.
-    exprStatementPath.replaceWith(t.expressionStatement(testyCall));
+    // Build-time erasure: if getInstanceConfig(<instance name>).mode === 'erased'
+    // in the build environment, remove the chain (statement) or replace it with `true`
+    // (inside an expression), and stop here.
+
+    // Pass the calling instance (when bound in scope) so the runtime can apply its live config
+    // scriptObject.properties.push(instance: <callee>)
+
+    // Replace the DSL chain (testy().msg().with()); when the chain is a statement
+    // of its own, the whole ExpressionStatement is replaced.
+    transformedCount++;
+    chainEnd.replaceWith(testyCall);
   } catch (err) {
-    // Log and continue so the build does not break
-    logger.error(`Error transforming testy DSL: ${err.message}`);
+    // Fail the build with a code frame pointing at the offending Testy call
+    throw path.buildCodeFrameError(`[testy] ${err.message}`);
   }
 }
 ```
@@ -153,7 +162,7 @@ function handleBuilderError(error, TestyAST, suppressErrors): TestyTarget {
 }
 ```
 
-Note: because the plugin always passes `suppressErrors = true`, a testy() chain that fails Phase 2 or 3 is compiled to an always-true placeholder (`validation.code === 'true'`); the failure is only visible in the build log.
+Note: the plugin passes `suppressErrors = false`, so the placeholder branch above is never used by the plugin: a testy() chain that fails Phase 1, 2 or 3 fails the build with a `[testy] <message>` error and a code frame at the call. The placeholder (`validation.code === 'true'`) is only returned to direct callers that pass `suppressErrors = true`.
 
 ## Design Principles
 
@@ -224,17 +233,17 @@ throw new TransformationError(
 ### Error Handling Strategy
 
 1. **ValidationError**: Allow to propagate up to application code (runtime only).
-2. **UserError**: Log with clear guidance but continue the build.
-3. **InternalError**: Log with detailed context but don't break transformation.
+2. **UserError**: Fail the build with the error message and a code frame at the call.
+3. **InternalError**: Fail the build the same way (the message carries the details).
 
-In all non-validation cases during transformation, the result is either an untransformed call (Phase 1 failure) or a placeholder target that always passes (Phase 2/3 failure).
+In all non-validation cases during transformation, the Babel plugin throws `path.buildCodeFrameError('[testy] <message>')`; no call is silently left untransformed or replaced by an always-passing check.
 
 ## Phase-Specific Error Handling
 
 ### Phase 1: DSL Parsing
-- Invalid DSL method arguments (`msg()` without a string literal, `with()` without a string name and value, `throws()` without an argument) and block-bodied context arrows throw plain `Error`s inside `babelToTestyAST`, which catches them, logs `Error transforming to TestyAST: ...` and returns `null`. The call is then left untransformed.
-- Calls that don't match a recognized binding (see [TestyDSL Parser](./testy-dsl-parser.md)) are silently skipped; an info message is logged if the callee is named `testy`/`assert`.
-- *Planned / not yet implemented*: duplicate with() name detection and typed `DslSyntaxError`/`DslParserError` reporting in Layer 2.
+- A wrong argument count (`expected exactly one argument (the validation expression), got N`), invalid DSL method arguments (`msg()` without a string literal, `with()` without a string name and value, `throws()` without an argument) and block-bodied context arrows throw plain `Error`s inside `babelToTestyAST`, which rethrows them as `DslSyntaxError` (`Invalid Testy call: ...`). The plugin turns this into a build error with a code frame.
+- Calls that don't match a recognized binding (see [TestyDSL Parser](./testy-dsl-parser.md); module patterns and function names match exactly) are skipped; an info message is logged if the callee is named `testy`/`assert`. A call to a recognized binding is never skipped for having the wrong number of arguments.
+- *Planned / not yet implemented*: duplicate with() name detection, and reporting internal parser failures as `DslParserError` in Layer 2.
 
 ### Phase 2: Node Generation
 - **UserError**: `ExpressionSyntaxError` when Babel cannot parse the expression string

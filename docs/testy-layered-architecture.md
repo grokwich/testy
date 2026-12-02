@@ -119,7 +119,7 @@ A set of Expression Nodes are built for the testy() expression and each of the w
 - Tuple-based node representation
 - Evaluator function generation (`(ctx, res) => ...`)
 - Compact location representation
-- The Babel plugin visitor (`layer5/plugin.ts`), which wires Layers 2-5 together and adds the runtime import
+- The Babel plugin visitor (`layer5/plugin.ts`), which wires Layers 2-5 together, adds `instance: <callee>` to the TestyScript when the callee is bound in scope, erases calls of instances whose mode is `erased` in the build environment, turns usage errors into build errors (code frame at the call), and adds the runtime import (only to files in which a call was transformed)
 
 **Packages**:
 - `@cmdr-dev/testy-babel-plugin` (`layer5/` directory)
@@ -141,14 +141,15 @@ A set of Expression Nodes are built for the testy() expression and each of the w
 
 **Key Components**:
 - Runtime validation (`__testy_validate`)
-- Bottom-up evaluation process
+- Lazy, top-down evaluation process (children evaluated on first access through `res[id]`, so `&&`, `||`, `??` and `?:` short-circuit)
+- Mode / instance handling (skip when `disabled` / `erased` or the instance is not enabled; throw in `fail-fast`, report in `report-fast` or with an instance reporter)
 - Context management
 - Error message formatting (template interpolation into `ValidationError.message`)
 - Error handling
 - Formatters (`DefaultFormatter`, `GraphFormatter`) that render a `ValidationError` for display
-- Reporters (`FailFastReporter`, `LogOnlyReporter`, `getDefaultReporter`)
+- Reporters (`FailFastReporter`, `LogOnlyReporter`, `getDefaultReporter`; `layer6/reporters.ts`)
 
-> Note: formatters and reporters are exported for explicit use; `__testy_validate` does not yet select a formatter/reporter from configuration (`format.formatter`, `mode`) or from `createTesty()` options. It always throws `ValidationError` on failure.
+> Note: formatters and reporters are exported for explicit use, and `__testy_validate` also uses them when it reports a failure: the reporter is the instance `reporter` (from `createTesty()`), else `LogOnlyReporter` in mode `report-fast`; the formatter is the instance `formatter`, else the one selected by `format.formatter`. With no reporter (mode `fail-fast`, the default) it throws the `ValidationError`.
 
 **Packages**:
 - `@cmdr-dev/testy-runtime` (`layer6/` directory)
@@ -347,8 +348,9 @@ Here's an example of how a validation expression transforms through the layers:
    (Identifiers compile to closures over the surrounding scope; `with()` values are read through `ctx` only inside `ctx => ...` arrows.)
 
 6. **After Layer 6 (Runtime) - at execution time**:
-   - Evaluates the `with` expressions first to build the context, then the testy nodes in bottom-up order using the tuple representation
-   - If false, throws a `ValidationError` whose message is the interpolated `msg` template
+   - Skips the check if the calling instance is not enabled or its mode is `disabled` / `erased`
+   - Evaluates the `with` expressions first to build the context, then the testy nodes lazily from the root (short-circuiting like JavaScript) using the tuple representation
+   - If false, throws a `ValidationError` whose message is the interpolated `msg` template (default `fail-fast`; with a reporter or in `report-fast` mode the formatted failure is reported and `false` is returned)
    - The error carries `failedTarget`, `context` and per-node `results`, which `DefaultFormatter` / `GraphFormatter` render as evaluation steps
 
 7. **Final Transformed Code**:
@@ -379,6 +381,8 @@ Here's an example of how a validation expression transforms through the layers:
      }]
    });
    ```
+
+   When `testy` is bound in the file (e.g. `import { testy } from '@cmdr-dev/testy'`), the plugin also appends `instance: testy` to the TestyScript. If the build runs in an environment where `testy` is `erased` (e.g. `TESTY_ENV=production`), the statement is removed instead and no runtime import is added.
 
 ## Layer Testing Strategy
 
@@ -443,7 +447,7 @@ The current implementation status by layer:
 - **Layer 3**: Complete
 - **Layer 4**: Complete
 - **Layer 5**: Complete
-- **Layer 6**: Complete for validation and formatting; automatic formatter/reporter selection and `mode` handling (`erased`, `disabled`, `report-fast`) are planned / not yet implemented
+- **Layer 6**: Complete for validation, formatting, short-circuit evaluation, `mode` handling (`erased`, `disabled`, `fail-fast`, `report-fast`) and automatic formatter/reporter selection; `throws()` is parsed but not yet enforced at runtime
 
 ## Future Extensions
 
@@ -476,6 +480,6 @@ The layered architecture enables clean extension points at each layer:
 
 6. **Layer 6 Extensions**
    - Async validation support
-   - Configuration-driven formatter/reporter selection (`format.formatter`, `mode`, `createTesty({ formatter, reporter })`)
+   - Enforcing `throws()` expectations
    - Performance monitoring
    - Validation recording

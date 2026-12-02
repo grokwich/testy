@@ -63,11 +63,12 @@ testy(user.id > 0).msg("User ID must be a positive number");
 
 #### Validation Process
 
-1. The `with()` expressions are evaluated first and their values collected into the context
-2. The invariant expression is evaluated (it can read the context through a `ctx => ...` arrow)
-3. If the expression evaluates to a truthy value, validation succeeds
-4. If the expression evaluates to a falsy value, a `ValidationError` is thrown
-5. If an exception occurs during evaluation, it is wrapped (e.g. `NodeEvaluationError`, `ContextEvaluationError`) and re-thrown
+1. If the calling instance is not enabled, or its mode is `disabled` or `erased`, the check is skipped (returns `true`)
+2. The `with()` expressions are evaluated first and their values collected into the context
+3. The invariant expression is evaluated lazily from the root, so `&&`, `||`, `??` and `?:` short-circuit as in JavaScript (it can read the context through a `ctx => ...` arrow)
+4. If the expression evaluates to a truthy value, validation succeeds
+5. If the expression evaluates to a falsy value, a `ValidationError` is created: in the default `fail-fast` mode it is thrown; with an instance `reporter` or in `report-fast` mode it is formatted and reported, and `__testy_validate` returns `false`
+6. If an exception occurs during evaluation, it is wrapped (e.g. `NodeEvaluationError`, `ContextEvaluationError`) and re-thrown
 
 #### Example
 
@@ -76,7 +77,8 @@ testy(user.id > 0).msg("User ID must be a positive number");
 __testy_validate({
   testy: { code: "user.id > 0", loc: [2, 6], nodes: {...} },
   with: [],
-  msg: { template: "User ID must be a positive number", loc: [2, 22] }
+  msg: { template: "User ID must be a positive number", loc: [2, 22] },
+  instance: assert   // the calling instance, when bound in scope
 });
 ```
 
@@ -85,7 +87,8 @@ __testy_validate({
 The **Validation Result** is the outcome of the `__testy_validate` function. It can be either:
 
 1. **Success**: The invariant holds true (function returns `true`)
-2. **Failure**: The invariant is violated and `__testy_validate` throws a `ValidationError` with detailed information
+2. **Failure**: The invariant is violated and `__testy_validate` throws a `ValidationError` with detailed information (or, when the failure is reported instead of thrown, returns `false`)
+3. **Skipped**: The instance is disabled or its mode is `disabled` / `erased` (function returns `true` without evaluating)
 
 #### Validation Error Information
 
@@ -94,9 +97,9 @@ When validation fails, the thrown `ValidationError` carries:
 - `message`: the custom message with `#{var}` placeholders resolved (or `"Test validation failed"` if no `.msg()` was given)
 - `failedTarget`: the `TestyScript` that failed (expression source code, `[line, column]` location, nodes)
 - `context`: the values of the `with()` variables at the time of failure
-- `results`: the intermediate value of every evaluated expression node (node ID → value)
+- `results`: the intermediate value of every evaluated expression node (node ID → value); operands skipped by short-circuiting are absent
 
-Error formatters (`DefaultFormatter`, `GraphFormatter` in `@cmdr-dev/testy-runtime`) turn this information into a human-readable report. Note: `__testy_validate` currently only throws the `ValidationError`; it does not yet invoke a formatter or reporter itself.
+Error formatters (`DefaultFormatter`, `GraphFormatter` in `@cmdr-dev/testy-runtime`) turn this information into a human-readable report. `__testy_validate` invokes them itself only when the failure is reported: the reporter is the instance `reporter`, else `LogOnlyReporter` in `report-fast` mode; the formatter is the instance `formatter`, else the one selected by `format.formatter`. In `fail-fast` mode the error is simply thrown.
 
 ### DSL (Domain Specific Language)
 
@@ -225,9 +228,9 @@ The Testy system is organized into several packages, each responsible for specif
 
 - **parseJavascript(js_source: string): BabelAST**: Parses JavaScript source code into a Babel-AST (test helper in `@cmdr-dev/testy-test-utils`; the plugin itself receives the AST from Babel).
 - **isTestyCall(path: NodePath): boolean** / **findTestyCalls(ast: File): NodePath<CallExpression>[]**: Identify testy() call sites (Layer 2, `ast-finder.ts`).
-- **babelToTestyAST(path: NodePath<CallExpression>): TestyAST | null**: Extracts the TestyAST structure from a testy() call and its `.msg()/.with()/.throws()` chain (Layer 2).
+- **babelToTestyAST(path: NodePath<CallExpression>): TestyAST**: Extracts the TestyAST structure from a testy() call and its `.msg()/.with()/.throws()` chain (Layer 2); throws a `DslSyntaxError` (`Invalid Testy call: ...`) for a malformed call.
 - **buildExpressionNodes(source: string, options?: { isContextArrow?: boolean }): { nodes: ExprNodes; rootId: number }**: Builds expression nodes from a JavaScript expression string (Layer 3, wraps `ExprNodeGenerator`).
-- **compileTestyAST(testyAST: TestyAST, suppressErrors?: boolean): TestyTarget**: Generates all expression nodes (with globally unique IDs) and builds the TestyTarget (Layer 4; used by the plugin).
+- **compileTestyAST(testyAST: TestyAST, suppressErrors?: boolean): TestyTarget**: Generates all expression nodes (with globally unique IDs) and builds the TestyTarget (Layer 4; used by the plugin with `suppressErrors = false`, so errors fail the build).
 - **buildTestyTarget(testyAST: TestyAST, testyExprNodes: ExprNodes, withExprNodes: ExprNodes[], suppressErrors?: boolean): TestyTarget**: Builds a TestyTarget from a TestyAST and pre-built expression nodes (Layer 4).
 - **targetToScriptAST(testyTarget: TestyTarget): ObjectExpression**: Transforms a TestyTarget into the Babel-AST of a TestyScript object literal, generating the evaluator functions (Layer 5).
 - **generateValidateCall(testyTarget: TestyTarget, testyTestyId: Identifier | null): CallExpression**: Generates the Babel-AST for `__testy_validate(<TestyScript>)` (Layer 5; calls `targetToScriptAST` internally).

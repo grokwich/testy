@@ -25,6 +25,9 @@ packages/test-integration/
 │   ├── vm-execution.test.ts         # Executing transformed code in a VM context
 │   ├── context-arrow.test.ts        # ctx => ... predicates and with() values
 │   ├── ast-finder.test.ts           # Detection of testy()/assert() calls and bindings
+│   ├── short-circuit.test.ts        # &&, ||, ??, ?: skip operands; formatters show "(not evaluated)"
+│   ├── runtime-config.test.ts       # mode, instance reporters/formatters, build-time erasure
+│   ├── regressions.test.ts          # Fixed transform/runtime bugs
 │   ├── formatter/
 │   │   ├── default-formatter-v2.test.ts
 │   │   └── graph-formatter-v2.test.ts

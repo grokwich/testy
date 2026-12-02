@@ -14,6 +14,7 @@ packages/babel-plugin/
 │   ├── layer2/                # Layer 2: DSL Parsing
 │   │   ├── ast-finder.ts
 │   │   ├── babel-to-testy-ast.ts
+│   │   ├── call-matching.test.ts # Phase 1: exact module/function name matching
 │   │   ├── dsl-parser.test.ts # Phase 1: TestyAST parsing tests
 │   │   └── index.ts
 │   ├── layer3/                # Layer 3: Expression Generation
@@ -28,6 +29,7 @@ packages/babel-plugin/
 │   │   └── target-validator.ts
 │   ├── layer5/                # Layer 5: Script Generator
 │   │   ├── plugin.ts
+│   │   ├── build-errors.test.ts # Usage errors fail the build (code frame)
 │   │   ├── testy-script-generator.ts
 │   │   ├── testy-script-generator.test.ts # Phase 4: TestyScript generation tests
 │   │   └── index.ts
@@ -52,6 +54,8 @@ packages/test-integration/
 │   ├── vm-execution.test.ts        # Execution of transformed code in vm.Script
 │   ├── ast-finder.test.ts          # Testy call/binding detection
 │   ├── context-arrow.test.ts       # ctx => ... expressions
+│   ├── runtime-config.test.ts      # Modes, instance config, reporters, build-time erasure
+│   ├── short-circuit.test.ts       # Short-circuit evaluation and "(not evaluated)" output
 │   ├── formatter/
 │   │   ├── default-formatter-v2.test.ts  # DefaultFormatter output
 │   │   └── graph-formatter-v2.test.ts    # GraphFormatter output, colors

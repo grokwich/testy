@@ -16,34 +16,5 @@ export { DefaultFormatter } from './layer6/default-formatter.js';
 export type { Formatter, Reporter } from '@cmdr-dev/testy-core';
 export { ValidationError } from '@cmdr-dev/testy-core';
 
-/**
- * Fail-fast reporter for development - reports and throws error.
- */
-export const FailFastReporter: import('@cmdr-dev/testy-core').Reporter = {
-    report(formattedMessage: string, error: import('@cmdr-dev/testy-core').ValidationError): void {
-        console.error(formattedMessage);
-        throw error;
-    }
-};
-
-/**
- * Log-only reporter for production - reports but doesn't throw.
- */
-export const LogOnlyReporter: import('@cmdr-dev/testy-core').Reporter = {
-    report(formattedMessage: string, _error: import('@cmdr-dev/testy-core').ValidationError): void {
-        console.error(formattedMessage);
-        // In production, we might also want to send to monitoring/alerting
-        // but we don't throw - execution continues
-    }
-};
-
-/**
- * Get default reporter based on environment.
- */
-export function getDefaultReporter(): import('@cmdr-dev/testy-core').Reporter {
-    // Check NODE_ENV or similar production indicators
-    const isProduction = process.env.NODE_ENV === 'production' ||
-                        process.env.NODE_ENV === 'prod';
-
-    return isProduction ? LogOnlyReporter : FailFastReporter;
-}
+// Built-in reporters
+export { FailFastReporter, LogOnlyReporter, getDefaultReporter } from './layer6/reporters.js';

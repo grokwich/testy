@@ -4,7 +4,7 @@
 
 import { declare } from '@babel/helper-plugin-utils';
 import * as t from '@babel/types';
-import { getLogger } from '@cmdr-dev/testy-shared';
+import { getLogger, getInstanceConfig } from '@cmdr-dev/testy-shared';
 
 // Import from our layered architecture
 import { initConfig, isTestyCall } from '../layer2/ast-finder.js';
@@ -56,11 +56,79 @@ const DEFAULT_OPTIONS: PluginOptions = {
 };
 
 /**
+ * Name used at the call site: `assert` for assert(...), `testy` for obj.testy(...).
+ */
+function getCalleeName(callee: t.Node): string | null {
+    if (t.isIdentifier(callee)) {
+        return callee.name;
+    }
+    if (t.isMemberExpression(callee) && !callee.computed && t.isIdentifier(callee.property)) {
+        return callee.property.name;
+    }
+    return null;
+}
+
+/**
+ * The configured name of the instance being called, for build-time config lookups:
+ * - `import { testy as check } from '@cmdr-dev/testy'` -> 'testy' (the imported name)
+ * - `const check = createTesty({ name: 'testy' })`     -> 'testy' (the createTesty name)
+ * - otherwise the name used at the call site.
+ */
+function getInstanceName(path: any): string | null {
+    const callee = path.node.callee;
+    const callSiteName = getCalleeName(callee);
+    if (!t.isIdentifier(callee)) {
+        return callSiteName;
+    }
+    const binding = path.scope.getBinding(callee.name);
+    const decl = binding?.path?.node;
+    if (t.isImportSpecifier(decl)) {
+        return t.isIdentifier(decl.imported) ? decl.imported.name : decl.imported.value;
+    }
+    if (t.isVariableDeclarator(decl) && t.isCallExpression(decl.init)) {
+        const [config] = decl.init.arguments;
+        if (t.isObjectExpression(config)) {
+            for (const prop of config.properties) {
+                if (t.isObjectProperty(prop) && !prop.computed &&
+                    ((t.isIdentifier(prop.key) && prop.key.name === 'name') ||
+                     (t.isStringLiteral(prop.key) && prop.key.value === 'name')) &&
+                    t.isStringLiteral(prop.value)) {
+                    return prop.value.value;
+                }
+            }
+        }
+        // createTesty() without a name registers as 'default'
+        if (t.isIdentifier(decl.init.callee) && decl.init.callee.name === 'createTesty') {
+            return 'default';
+        }
+    }
+    return callSiteName;
+}
+
+/**
+ * An expression referring to the Testy instance being called, if it is bound in scope
+ * (an import, require or createTesty() variable). Unbound callees (e.g. in tests that
+ * evaluate transformed code without imports) get no reference.
+ */
+function getInstanceReference(path: any): t.Expression | null {
+    const callee = path.node.callee;
+    if (t.isIdentifier(callee)) {
+        return path.scope.hasBinding(callee.name) ? t.identifier(callee.name) : null;
+    }
+    if (t.isMemberExpression(callee) && t.isIdentifier(callee.object) && path.scope.hasBinding(callee.object.name)) {
+        return t.cloneNode(callee);
+    }
+    return null;
+}
+
+/**
  * Check if a call expression looks like a testy call based on function name only.
  * This is a more permissive check used when 'includeImports' is false.
  */
 function looksLikeTestyCall(path: any): boolean {
-    if (!path.node.callee) {
+    // Name-based guess only: require the single-argument Testy shape so that e.g.
+    // Node's assert(value, message) is never mistaken for a Testy call
+    if (!path.node.callee || path.node.arguments.length !== 1) {
         return false;
     }
 
@@ -103,6 +171,10 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
     // Imported runtime identifier reference
     let testyEvaluatorIdentifier: t.Identifier | null = null;
 
+    // Runtime import for the current file, inserted on exit only if something was transformed
+    let pendingImport: t.Statement | null = null;
+    let transformedCount = 0;
+
     return {
         name: 'babel-plugin-testy',
         visitor: {
@@ -114,6 +186,8 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
 
                     // Always create the identifier for __testy_validate
                     testyEvaluatorIdentifier = t.identifier('__testy_validate');
+                    pendingImport = null;
+                    transformedCount = 0;
 
                     // Only add imports if includeImports is true (default)
                     if (options.includeImports === false) {
@@ -188,10 +262,16 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                         ]);
                     }
 
-                    // Add import to the top of the file
-                    path.unshiftContainer('body', importNode);
+                    // Defer adding the import until we know the file contains Testy calls
+                    pendingImport = importNode;
+                },
 
-                    logger.debug(`Added ${moduleFormat} import for __testy_validate from ${runtimeImport}`);
+                exit(path: any) {
+                    if (pendingImport && transformedCount > 0) {
+                        path.unshiftContainer('body', pendingImport);
+                        logger.debug(`Added import for __testy_validate (${transformedCount} call(s) transformed)`);
+                    }
+                    pendingImport = null;
                 }
             },
 
@@ -236,17 +316,9 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                     // babelToTestyAST will do basic sanity checks but relies on us to identify Testy calls
                     const testyAST = babelToTestyAST(path);
 
-                    // Skip if parsing failed
-                    if (!testyAST) {
-                        logger.debug(`Failed to parse Testy DSL at ${path.node.loc?.start.line}:${path.node.loc?.start.column}`);
-                        return;
-                    }
-
                     // Generate the testy target using Layer 4
-                    const testyTarget = compileTestyAST(
-                        testyAST,
-                        true // suppress errors in production
-                    );
+                    // Usage errors fail the build rather than silently disabling the check
+                    const testyTarget = compileTestyAST(testyAST, false);
 
                     // Transform to __testy_validate call
                     const testyCall = generateValidateCall(
@@ -257,8 +329,31 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                     // Mark as processed to avoid re-processing
                     (testyCall as any).skipProcessing = true;
 
+                    // Build-time erasure: instances configured as 'erased' for the build environment
+                    // (e.g. TESTY_ENV=production) are removed from the output entirely
+                    const calleeName = getInstanceName(path);
+                    if (calleeName && getInstanceConfig(calleeName).mode === 'erased') {
+                        const chainEnd = getChainEndPath(path);
+                        const parent = chainEnd.parentPath;
+                        if (parent && parent.isExpressionStatement()) {
+                            parent.remove();
+                        } else {
+                            chainEnd.replaceWith(t.booleanLiteral(true));
+                        }
+                        logger.debug(`Erased ${calleeName}() call (mode 'erased')`);
+                        return;
+                    }
+
+                    // Pass the calling instance so the runtime can apply its live configuration
+                    const instanceRef = getInstanceReference(path);
+                    const scriptArg = t.isCallExpression(testyCall) ? testyCall.arguments[0] : testyCall;
+                    if (instanceRef && t.isObjectExpression(scriptArg)) {
+                        scriptArg.properties.push(t.objectProperty(t.identifier('instance'), instanceRef));
+                    }
+
                     // Replace the whole DSL chain (testy(...).msg(...).with(...)), and only the chain:
                     // when the chain is a statement of its own, replace that statement
+                    transformedCount++;
                     const chainEnd = getChainEndPath(path);
                     const parent = chainEnd.parentPath;
                     if (parent && parent.isExpressionStatement()) {
@@ -270,8 +365,8 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                     }
                 } catch (err: unknown) {
                     const error = err instanceof Error ? err : new Error(String(err));
-                    logger.error(`Error transforming testy DSL: ${error.message}`);
-                    // Continue with the next chain to avoid breaking the build
+                    // Fail the build with a code frame pointing at the offending Testy call
+                    throw path.buildCodeFrameError(`[testy] ${error.message}`);
                 }
             }
         }

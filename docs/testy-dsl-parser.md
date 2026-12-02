@@ -53,14 +53,14 @@ Layer 2 lives in `packages/babel-plugin/src/layer2/`:
 
 ### 1. Entry Point
 
-The Babel plugin (`layer5/plugin.ts`) first checks `isTestyCall(path)` and then calls `babelToTestyAST(path)`. `babelToTestyAST` does not re-check the binding; it relies on the caller to have identified a Testy call.
+The Babel plugin (`layer5/plugin.ts`) first checks `isTestyCall(path)` and then calls `babelToTestyAST(path)`. `babelToTestyAST` does not re-check the binding; it relies on the caller to have identified a Testy call. It always returns a TestyAST or throws a `DslSyntaxError`; the plugin turns that error into a build error with a code frame (`path.buildCodeFrameError('[testy] <message>')`).
 
 ```typescript
-export function babelToTestyAST(path: NodePath<t.CallExpression>): TestyAST | null {
+export function babelToTestyAST(path: NodePath<t.CallExpression>): TestyAST {
   try {
-    // Basic sanity check - must be a call expression with a single argument
-    if (!path.isCallExpression() || path.node.arguments.length !== 1) {
-      return null;
+    // A Testy call takes exactly one argument: the validation expression
+    if (path.node.arguments.length !== 1) {
+      throw new Error(`expected exactly one argument (the validation expression), got ${path.node.arguments.length}`);
     }
 
     const testyTarget = path.get('arguments')[0];
@@ -92,9 +92,14 @@ export function babelToTestyAST(path: NodePath<t.CallExpression>): TestyAST | nu
 
     return testyAST;
   } catch (err) {
-    // All errors are logged and turned into "not parsed"
-    logger.error(`Error transforming to TestyAST: ${err.message}`);
-    return null;
+    if (err instanceof TestyError) {
+      throw err;
+    }
+    // Plain errors become user errors: "Invalid Testy call: <message>"
+    throw new DslSyntaxError(`Invalid Testy call: ${err.message}`, {
+      cause: err,
+      details: { location: getLocation(path) }
+    });
   }
 }
 ```
@@ -114,9 +119,8 @@ function isTestyCall(path: NodePath): boolean {
   // Basic structure checks
   if (!path.isCallExpression()) return false;
   
-  // Ensure we have exactly one argument (the validation expression)
-  const args = path.get('arguments');
-  if (args.length !== 1) return false;
+  // The argument count is not checked here: a recognized Testy binding with the
+  // wrong number of arguments is reported by babelToTestyAST, not skipped
   
   // Only handle direct identifiers as callees for now
   const callee = path.get('callee');
@@ -142,14 +146,14 @@ function isTestyCall(path: NodePath): boolean {
 
 The binding cache is reset per file by `initConfig()` (called from the plugin's `Program.enter`) and by `findTestyCalls()`.
 
-When the plugin runs with `includeImports: false` (test/VM environments), it skips this analysis and uses a permissive name check instead (`looksLikeTestyCall` in `layer5/plugin.ts`: callee named `testy` or `assert`, or a member call `obj.testy(...)`).
+When the plugin runs with `includeImports: false` (test/VM environments), it skips this analysis and uses a permissive name check instead (`looksLikeTestyCall` in `layer5/plugin.ts`: callee named `testy` or `assert`, or a member call `obj.testy(...)`). Because this check guesses by name only, it also requires exactly one argument, so e.g. Node's `assert(value, message)` is not mistaken for a Testy call.
 
 #### 2.1 Binding Analysis
 
 The system analyzes ES module imports and CommonJS `require()` declarations to identify Testy validation functions (simplified; the ESM branch is shown):
 
 ```typescript
-const OFFICIAL_PACKAGES = ['@cmdr-dev/testy'];
+const OFFICIAL_PACKAGES = ['@cmdr-dev/testy', '@cmdr-dev/testy-core'];
 const OFFICIAL_FACTORY_NAME = 'createTesty';
 const CONVENTIONAL_INSTANCES = ['assert', 'testy'];
 
@@ -168,7 +172,8 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
       const source = path.node.source.value;
       
       // OFFICIAL PACKAGE HANDLING (non-configurable)
-      if (OFFICIAL_PACKAGES.some(pkg => source.startsWith(pkg))) {
+      // '@cmdr-dev/testy' or a subpath ('@cmdr-dev/testy/...'), not '@cmdr-dev/testy-runtime'
+      if (OFFICIAL_PACKAGES.some(pkg => source === pkg || source.startsWith(pkg + '/'))) {
         path.node.specifiers.forEach(specifier => {
           const importedName = t.isImportSpecifier(specifier) && t.isIdentifier(specifier.imported) 
             ? specifier.imported.name 
@@ -186,21 +191,20 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
       }
       
       // CLIENT FACTORY HANDLING (configurable)
-      if (config.clientFactories.modulePatterns.some(pattern => source.includes(pattern))) {
+      if (matchesModulePattern(source, config.clientFactories.modulePatterns)) {
         path.node.specifiers.forEach(specifier => {
           const localName = specifier.local.name;
-          if (config.clientFactories.functionNames.some(name => 
-              localName === name || localName.includes(name))) {
+          if (config.clientFactories.functionNames.includes(localName)) {
             trackFactoryCalls(path, localName, clientFactories);
           }
         });
       }
       
       // DIRECT IMPORT HANDLING (configurable)
-      if (config.directImports.modulePatterns.some(pattern => source.includes(pattern))) {
+      if (matchesModulePattern(source, config.directImports.modulePatterns)) {
         path.node.specifiers.forEach(specifier => {
-          // If directImports.functionNames is non-empty, only imported names that equal or
-          // contain one of them are accepted; otherwise every import is accepted.
+          // If directImports.functionNames is non-empty, only imported names equal to
+          // one of them are accepted; otherwise every import is accepted.
           if (matchesFunctionNames(importedName)) {
             directImports.add(specifier.local.name);
           }
@@ -270,7 +274,13 @@ babel: {
 }
 ```
 
-Module patterns are matched as substrings of the import source; function names match if the name equals or contains a configured name.
+Module patterns are matched exactly by `matchesModulePattern(source, patterns)` (exported from `ast-finder.ts`), never as substrings. A pattern matches when it equals:
+
+- the whole import/require source (`testy`), or
+- the imported file's base name without extension (`.js`, `.ts`, `.mjs`, `.cjs`, `.jsx`, `.tsx`): `./lib/testy.js` matches `testy`, or
+- the folder name of an index module: `./testy/index` matches `testy`.
+
+So `./testy-helpers`, `./my-testies` and `@cmdr-dev/testy-runtime` do **not** match `testy` / `testies`. Function names match exactly as well (`functionNames.includes(name)`): `getTestyInstance` does not match `getTesty`.
 
 Note: `getResolvedConfig()` (`packages/shared/src/config.ts`) currently builds the configuration from these defaults plus environment and runtime overrides only, and runtime overrides do not touch the `babel` section. Loading a project configuration file (see [Developer Configuration](./testy-developer-config.md)) is *planned / not yet implemented* in the shared config module, so the babel patterns above are effectively fixed.
 
@@ -299,9 +309,9 @@ The system supports four usage patterns (each via ESM `import` or CommonJS `requ
    verify(x > 5);
    ```
 
-4. **Direct Import** (with the default config the imported name must contain `assert` or `testy`):
+4. **Direct Import** (with the default config the imported name must be exactly `assert` or `testy`, and the module must match `testy` / `testies` exactly, as above):
    ```typescript
-   import { assert } from './my-testies';
+   import { assert } from './testies';
    assert(x > 5);
    ```
 
@@ -428,7 +438,7 @@ switch (methodName) {
 }
 ```
 
-These are plain `Error`s; they are caught by `babelToTestyAST`, logged, and the call is left untransformed.
+These are plain `Error`s; `babelToTestyAST` catches them and rethrows them as `DslSyntaxError` (`Invalid Testy call: <message>`), which fails the build.
 
 The recorded `throws` entry is carried through to the TestyScript (its `errorType` is emitted as a string literal), but the runtime `__testy_validate` does not act on it yet (*planned / not yet implemented*).
 
@@ -448,22 +458,30 @@ Not thrown during parsing.
 
 ### 2. UserError
 
-Developer mistakes in the DSL structure are currently raised as plain `Error`s (not `UserError` subclasses) and reported through the logger:
+Developer mistakes in the DSL structure are raised as plain `Error`s inside `babelToTestyAST` and rethrown as a `DslSyntaxError` (a `UserError`) with the message `Invalid Testy call: <message>` and the call location in `details.location`:
 
 ```typescript
+throw new Error(`expected exactly one argument (the validation expression), got ${n}`);
 throw new Error('msg() requires a string literal argument');
 throw new Error('with() requires a string name and value');
 throw new Error('throws() requires an error type argument');
 throw new Error('Arrow function with block body not supported');
 ```
 
-Calls that don't match the single-argument shape return `null` without logging an error.
+The plugin turns the error into a Babel error with a code frame at the call, so the build fails:
+
+```
+file.js: [testy] Invalid Testy call: expected exactly one argument (the validation expression), got 2
+  1 | import { testy } from '@cmdr-dev/testy';
+> 2 | testy(a, b);
+    | ^^^^^^^^^^^
+```
 
 ### 3. InternalError
 
-Unexpected failures (e.g. Babel traversal issues) are caught by the same `try/catch` in `babelToTestyAST` and logged as `Error transforming to TestyAST: ...`.
+Unexpected failures (e.g. Babel traversal issues) are caught by the same `try/catch` in `babelToTestyAST` and, like user mistakes, rethrown as `DslSyntaxError` (`Invalid Testy call: ...`); `TestyError`s pass through unchanged. Either way the build fails.
 
-*Planned / not yet implemented*: reporting these as typed `DslSyntaxError` (user) and `DslParserError` (internal) errors; both classes already exist in `@cmdr-dev/testy-core`.
+*Planned / not yet implemented*: distinguishing internal parser failures as `DslParserError` (the class exists in `@cmdr-dev/testy-core` but is not used by the parser).
 
 ## Implementation Examples
 

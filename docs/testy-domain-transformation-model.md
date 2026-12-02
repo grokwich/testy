@@ -37,7 +37,7 @@ graph TD
 3. **Expression Parsing** (Layer 3): The expressions in the TestyAST are parsed to create Expression Nodes (`ExprNodeGenerator` / `buildExpressionNodes`)
 4. **Target Building** (Layer 4): The TestyAST and Expression Nodes are combined to create a TestyTarget (`compileTestyAST` / `buildTestyTarget`)
 5. **Script Generation** (Layer 5): The TestyTarget is transformed into the Babel-AST of a compact TestyScript object literal, including a generated evaluator arrow function per node (`targetToScriptAST`)
-6. **Code Generation** (Layer 5): The TestyScript literal is wrapped in a `__testy_validate(...)` call (`generateValidateCall`); the plugin replaces the whole DSL expression statement with it and adds an `import { __testy_validate } from "@cmdr-dev/testy-runtime"` (or `require`) to the file
+6. **Code Generation** (Layer 5): The TestyScript literal is wrapped in a `__testy_validate(...)` call (`generateValidateCall`); the plugin adds `instance: <callee>` when the called instance is bound in scope, replaces the DSL chain with the call (the whole statement when the chain is a statement of its own), and, if at least one call in the file was transformed, adds an `import { __testy_validate } from "@cmdr-dev/testy-runtime"` (or `require`) to the file. Calls of an instance whose mode is `erased` in the build environment are removed instead (see [Code Generation](#6-code-generation))
 7. **Runtime Execution** (Layer 6): When executed, the generated code calls `__testy_validate` with the TestyScript
 8. **Validation** (Layer 6): The `__testy_validate` function evaluates the invariant and produces a Validation Result
 
@@ -391,10 +391,11 @@ Each node's evaluator is a generated arrow function `(ctx, res) => ...`:
 
 - **Identifiers** reference the variable directly (`(ctx, res) => user`), so the evaluator is a closure over the scope where the testy() call was written. In a context arrow, `ctx.<name>` is generated instead.
 - **Literals** return the literal value.
-- **Binary, logical and unary expressions** combine already-computed child results (`res[2] >= res[4]`).
+- **Binary, logical and unary expressions** combine child results (`res[2] >= res[4]`). Children are read through `res[id]`, which the runtime evaluates lazily on first access, so logical expressions (`res[2] && res[3]`, with the node's `meta.operator`: `&&`, `||` or `??`) short-circuit like JavaScript.
+- **Conditional expressions** evaluate only the taken branch: `(ctx, res) => res[2] ? res[3] : res[4]`.
 - **Member expressions** read the property from the object's result (`res[3].age`, or `res[a][res[b]]` when computed).
-- **Calls** call the callee's result (`res[7](res[8])`); method calls are emitted as `res[objId]["method"](args)` so `this` is bound to the object.
-- Any other node type (e.g. conditional, array or object expressions) gets an evaluator that throws `Unsupported expression: <code>` (*not yet implemented*).
+- **Calls** call the callee's result (`res[7](res[8])`); method calls are emitted as `res[calleeId].call(res[objId], args)`, so the callee node (`obj.method`) is evaluated too and `this` is bound to the object.
+- Any other node type (e.g. array or object expressions, template literals, `await`) gets an evaluator that throws `Unsupported expression: <code>` (*not yet implemented*).
 
 #### Example
 
@@ -433,7 +434,8 @@ Each node's evaluator is a generated arrow function `(ctx, res) => ...`:
   msg: {
     template: "User age #{age} must be at least #{required}",
     loc: [2, 7]
-  }
+  },
+  instance: assert   // only when the callee (here `assert`) is bound in scope
 }
 ```
 
@@ -477,12 +479,12 @@ function isTestyCall(path: NodePath): boolean
 function findTestyCalls(ast: t.File): NodePath<t.CallExpression>[]
 ```
 
-Decide whether a call expression is a Testy call by resolving its binding: instances created with `createTesty()`, the conventional `assert`/`testy` instances, client factories and direct imports configured under `babel.clientFactories` / `babel.directImports` in the unified config. `findTestyCalls` returns every such call site in a file.
+Decide whether a call expression is a Testy call by resolving its binding: instances created with `createTesty()`, the conventional `assert`/`testy` instances, client factories and direct imports configured under `babel.clientFactories` / `babel.directImports` in the unified config. Module patterns and function names match exactly, never as substrings (see [TestyDSL Parser](./testy-dsl-parser.md)). The argument count is not checked here: a recognized Testy call with the wrong number of arguments is reported by `babelToTestyAST` as a build error. `findTestyCalls` returns every such call site in a file.
 
 ### babelToTestyAST (Layer 2)
 
 ```typescript
-function babelToTestyAST(path: NodePath<t.CallExpression>): TestyAST | null
+function babelToTestyAST(path: NodePath<t.CallExpression>): TestyAST
 ```
 
 Extracts the TestyAST structure from a testy() call and the `.msg()`, `.with()` and `.throws()` calls chained after it. (Earlier designs called this `parseTestyDSL(ast)`.)
@@ -493,7 +495,11 @@ Extracts the TestyAST structure from a testy() call and the `.msg()`, `.with()` 
 
 #### Returns
 
-- A TestyAST representing the parsed DSL expression, or `null` if the call is not a valid DSL call (for example, `testy()` without exactly one argument, a non-literal `msg()` argument, or a context arrow with a block body). Errors are logged, not thrown.
+- A TestyAST representing the parsed DSL expression
+
+#### Throws
+
+- `DslSyntaxError` (`Invalid Testy call: ...`) if the call is malformed, for example `testy()` without exactly one argument (`expected exactly one argument (the validation expression), got N`), a non-literal `msg()` argument, invalid `with()` arguments, or a context arrow with a block body.
 
 #### Example
 
@@ -539,7 +545,7 @@ function compileTestyAST(
 ): TestyTarget
 ```
 
-Generates expression nodes for the validation expression and all with expressions using a single `ExprNodeGenerator` (so node IDs are unique across the whole target), then calls `buildTestyTarget`. This is the function the Babel plugin uses (with `suppressErrors = true`).
+Generates expression nodes for the validation expression and all with expressions using a single `ExprNodeGenerator` (so node IDs are unique across the whole target), then calls `buildTestyTarget`. This is the function the Babel plugin uses (with `suppressErrors = false`, so errors fail the build).
 
 ### buildTestyTarget (Layer 4)
 
@@ -559,7 +565,7 @@ Builds a TestyTarget from a TestyAST and expression nodes.
 - **testyAST**: The TestyAST to transform
 - **testyExprNodes**: The expression nodes for the validation expression
 - **withExprNodes**: An array of expression nodes for the with expressions
-- **suppressErrors**: When true, errors are logged and a placeholder target that always passes (`true`) is returned instead of throwing
+- **suppressErrors**: When true, errors are logged and a placeholder target that always passes (`true`) is returned instead of throwing. The Babel plugin does not use this: it calls `compileTestyAST(testyAST, false)`, so errors fail the build
 
 #### Returns
 
@@ -685,23 +691,27 @@ const testyScriptAST = targetToScriptAST(testyTarget);
 
 ### 6. Code Generation
 
-The TestyScript literal is then wrapped in a call to the `__testy_validate` function. The plugin replaces the entire DSL expression statement (the testy() call and its chain) with this call.
+The TestyScript literal is then wrapped in a call to the `__testy_validate` function. If the callee is bound in scope (the identifier, or the object of a member callee such as `obj.testy`), the plugin appends `instance: <callee>` to the TestyScript so the runtime can apply the instance's live configuration. The plugin then replaces the DSL chain (the testy() call and its `.msg()` / `.with()` / `.throws()` calls) with this call; when the chain is a statement of its own, the whole statement is replaced.
 
 ```typescript
 const callExpr = generateValidateCall(testyTarget, null);
 ```
+
+The `__testy_validate` import is added on `Program` exit, and only if at least one call in the file was transformed; files without Testy calls are left untouched.
+
+**Build-time erasure**: if `getInstanceConfig(<instance name>).mode` is `'erased'` in the build process's environment, the chain is removed instead: a chain used as a statement is deleted, a chain inside a larger expression is replaced with `true`. The instance name is resolved from the callee's binding: the imported name for an aliased import (`import { testy as check }` → `testy`), the `name` passed to `createTesty({ name: 'testy' })` for a factory variable (`default` when no name is given), otherwise the name at the call site (the callee identifier, or the member property name in `obj.testy(...)`). With the built-in defaults this happens for `testy()` when the build runs with `TESTY_ENV=production`.
 
 ### 7. Runtime Execution
 
 When the generated code is executed, it calls the `__testy_validate` function with the TestyScript. No separate context argument is passed: identifiers in the evaluators are closures over the surrounding scope.
 
 ```javascript
-__testy_validate({ testy: {...}, with: [...], msg: {...} });
+__testy_validate({ testy: {...}, with: [...], msg: {...}, instance: assert });
 ```
 
 ### 8. Validation
 
-The `__testy_validate` function evaluates the invariant and produces a Validation Result. If the invariant holds true, the function returns true. If the invariant is violated, the function throws a ValidationError with detailed information about the failure.
+The `__testy_validate` function evaluates the invariant and produces a Validation Result. If the invariant holds true, the function returns true. If the invariant is violated, the function throws a ValidationError with detailed information about the failure (default `fail-fast` mode), or reports it and returns `false` (instance `reporter`, or mode `report-fast`). Disabled, `disabled` and `erased` instances are skipped.
 
 ## Optimization Techniques
 
@@ -713,14 +723,14 @@ The TestyScript format is optimized for runtime efficiency:
 
 - **Tuple Representation**: Expression nodes are represented as tuples `[parent, loc, eval]` instead of objects with properties, making them more memory-efficient
 - **Compact Location**: Node locations are represented more compactly, using `[start_index, length]` instead of storing the full code
-- **Optimized Evaluation**: The evaluation process is optimized to use a bottom-up approach, evaluating nodes in reverse ID order (because IDs are assigned in pre-order, every child has a higher ID than its parent, so children are always evaluated first)
+- **Lazy Evaluation**: Only the root node is evaluated directly; evaluators read their children through `res[id]`, which evaluates node `id` on first access. Operands that JavaScript would skip are never evaluated
 
 ### Expression Node Optimization
 
 Expression nodes are optimized to minimize the amount of work done during validation:
 
 - **Parent References**: Each node has a reference to its parent, allowing for efficient traversal of the expression tree
-- **Cached Results**: Each node is evaluated exactly once and its result is stored in the `res` map, where parent evaluators read it
+- **Cached Results**: Each node is evaluated at most once; its result is memoized in the results map
 - **Specialized Evaluators**: Different types of expressions (identifiers, literals, binary operations, etc.) get specialized evaluator functions generated at build time (no `eval` at runtime)
 
 ### Context Building Optimization
@@ -728,7 +738,7 @@ Expression nodes are optimized to minimize the amount of work done during valida
 The context for validation is built efficiently:
 
 - **With Expressions**: With expressions are evaluated in order; a `ctx => ...` with expression can read the values of previous with expressions through `ctx`
-- **No Lazy / Short-Circuit Evaluation**: All nodes of an expression are evaluated eagerly, including the right-hand side of `&&` / `||`, so that every intermediate value is available for error reports. Lazy evaluation is *not implemented*
+- **Short-Circuit Evaluation**: `&&`, `||`, `??` and `?:` short-circuit as in JavaScript; skipped operands are absent from the results and shown as `(not evaluated)` in error reports, so guards such as `user && user.name` work with `user = null`
 - **Error Handling**: Errors in expression evaluation are caught and wrapped (`NodeEvaluationError`, `ContextEvaluationError`) with detailed context information
 
 ## Error Handling
@@ -741,7 +751,14 @@ If the JavaScript source code contains syntax errors, the Babel parser (or the `
 
 ### DSL Errors
 
-If the DSL usage is incorrect (e.g., wrong number of `testy()` arguments, a non-literal `msg()` argument, a context arrow with a block body), `babelToTestyAST` logs the error and returns `null`. The plugin then leaves the call untransformed, so the runtime fallback `testy()` from `@cmdr-dev/testy-core` throws "Testy call not transformed!" when the code runs.
+If the DSL usage is incorrect (e.g., wrong number of `testy()` arguments, a non-literal `msg()` argument, a context arrow with a block body), `babelToTestyAST` throws a `DslSyntaxError` (`Invalid Testy call: ...`). The plugin turns every error raised while transforming a Testy call into a Babel error with a code frame at the call (`path.buildCodeFrameError('[testy] <message>')`), so the build fails:
+
+```
+file.js: [testy] Invalid Testy call: expected exactly one argument (the validation expression), got 2
+  1 | import { testy } from '@cmdr-dev/testy';
+> 2 | testy(a, b);
+    | ^^^^^^^^^^^
+```
 
 ### Expression Errors
 
@@ -751,7 +768,7 @@ If an expression cannot be parsed, the `ExprNodeGenerator` (used by `buildExpres
 
 If the TestyTarget cannot be built, `buildTestyTarget` raises a `DslSyntaxError` (missing validation expression, a template variable that is not a valid identifier), a `ContextError` (a template variable without a matching `with()`), or a `TransformationError` / `TestyBuilderError` (missing nodes, node count mismatch, invalid structure).
 
-With `suppressErrors = true`, which is how the Babel plugin calls `compileTestyAST`, these errors are logged and a placeholder TestyTarget whose expression is `true` is emitted instead, so the validation always passes at runtime.
+The Babel plugin calls `compileTestyAST(testyAST, false)`, so these errors fail the build (with a code frame, as above). Only a direct caller passing `suppressErrors = true` gets the logged-error behavior with a placeholder TestyTarget whose expression is `true`.
 
 ## Conclusion
 

@@ -52,8 +52,8 @@ The built-in defaults already define a `production` environment (select it with 
 ```typescript
 environments: {
   production: {
-    testy: { mode: 'erased' },       // Zero-overhead removal (planned, see Configuration Modes)
-    assert: { mode: 'report-fast' }  // Report but don't throw (planned, see Configuration Modes)
+    testy: { mode: 'erased' },       // Zero-overhead removal (see Configuration Modes)
+    assert: { mode: 'report-fast' }  // Report but don't throw (see Configuration Modes)
   }
 }
 ```
@@ -62,7 +62,7 @@ To disable colors for clean logs, use `overrideTestyConfig({ format: { colors: f
 
 This configuration expresses:
 - `assert()` remains enabled in production for critical safety checks
-- `testy()` is disabled in production for performance
+- `testy()` is removed from production builds (when the build runs with `TESTY_ENV=production`) and skipped at runtime otherwise
 - Colors only where the output supports them
 
 ## Configuration Overview
@@ -153,7 +153,7 @@ Control output formatting:
 
 Colors are applied by the shared `colors` helpers, which `GraphFormatter` uses; `DefaultFormatter` always produces plain text.
 
-`formatter` names the intended formatter. Note: `__testy_validate` does not yet pick a formatter from this setting; call `DefaultFormatter.format(error)` or `GraphFormatter.format(error)` yourself (automatic selection is **planned**).
+`formatter` selects the formatter `__testy_validate` uses when it reports a failure (instance `reporter`, or mode `report-fast`) and the instance has no `formatter` of its own: `'graph'` → `GraphFormatter`, otherwise `DefaultFormatter`. In `fail-fast` mode the `ValidationError` is thrown unformatted; call `DefaultFormatter.format(error)` or `GraphFormatter.format(error)` yourself.
 
 ### Babel Plugin Configuration
 
@@ -161,7 +161,9 @@ Controls how the Babel plugin detects and transforms Testy calls:
 
 > The `babel` section is read by the Babel plugin (`ast-finder.ts`) via `getBabelConfig()`, but there is currently no supported way to change it: it always holds the built-in defaults shown below. The examples show the shape for when project configuration is supported (planned).
 
-Independently of this section, the plugin always recognizes (non-configurable) imports from `@cmdr-dev/testy*` packages: `createTesty` factory results and the conventional `assert` / `testy` instances.
+Independently of this section, the plugin always recognizes (non-configurable) imports from `@cmdr-dev/testy` and `@cmdr-dev/testy-core` (or a subpath of either): `createTesty` factory results and the conventional `assert` / `testy` instances. Other packages such as `@cmdr-dev/testy-runtime` are not official sources.
+
+Module patterns and function names match exactly, never as substrings: a module pattern matches the whole import/require source (`testy`), the imported file's base name without extension (`./lib/testy.js`), or the folder name of an index module (`./testy/index`). So `./testy-helpers` or `./my-testies` do not match `testy` / `testies`.
 
 #### `babel.clientFactories`
 Configure factory function detection (default: `modulePatterns: ["testy", "testies"]`, `functionNames: ["getTesty"]`):
@@ -278,6 +280,8 @@ The plugin uses the `babel` configuration section (built-in defaults) for:
 - Client factory detection patterns
 - Direct import detection patterns
 - Debug settings
+
+It also reads the instance modes of the build process's environment (`TESTY_ENV`) for build-time erasure (see [Configuration Modes](#configuration-modes)). The `__testy_validate` runtime import is added only to files in which at least one call was transformed. A malformed Testy call (e.g. `testy(a, b)`, a non-literal `.msg()` argument, or a `#{var}` without matching `.with()`) fails the build with a `[testy] ...` error and a code frame at the call.
 
 ### Plugin Options
 
@@ -440,12 +444,18 @@ overrideTestyConfig(config.runtime);
 
 The configuration system supports different runtime modes:
 
-- `erased` - Remove DSL at build-time (zero runtime overhead)
+- `erased` - Remove DSL at build-time (zero runtime overhead); skipped at runtime if the call was not erased
 - `disabled` - Keep DSL but disable at runtime  
 - `fail-fast` - Enabled, throw ValidationError on failure
 - `report-fast` - Enabled, log/report but continue execution
 
-> **Implementation status**: modes are resolved per instance (`getInstanceConfig()`) and mapped to the `enabled` flag of the default `assert` / `testy` instances, but transformed code does not consult them yet: the Babel plugin does not erase calls in `erased` mode, and `__testy_validate` always throws `ValidationError` on failure (no `disabled` / `report-fast` handling). Mode enforcement is **planned**. The reporters `FailFastReporter` and `LogOnlyReporter` exist in `@cmdr-dev/testy-runtime` for manual use.
+How the modes are enforced:
+
+- **Build time (`erased`)**: the Babel plugin looks up `getInstanceConfig(<instance name>).mode` in the environment of the build process (e.g. `TESTY_ENV=production` set when running Babel or `testy-cli transform`). The instance name is resolved from the callee's binding: the imported name for an aliased import (`import { testy as check }` → `testy`), the `name` passed to `createTesty({ name: 'testy' })` for a factory variable (`default` when no name is given), otherwise the name at the call site (the callee identifier, or the member property name in `obj.testy(...)`). If the mode is `erased`, the chain is removed: a chain used as a statement is deleted, a chain inside a larger expression is replaced with `true`. With the built-in defaults, `TESTY_ENV=production` erases `testy()` calls.
+- **Runtime**: the plugin passes the calling instance to `__testy_validate` (`instance: <callee>`, when the callee is bound in scope). The runtime resolves the mode with `getInstanceConfig(instance.config.name).mode` (or `getRuntimeConfig().mode` without an instance) on every call, so `setTestyEnvironment()`, `initTesty()` and `overrideTestyConfig()` after import take effect. The check is skipped (returns `true`) when the mode is `disabled` or `erased` or the instance is not enabled.
+- **On failure**: the reporter is the instance `reporter`, else `LogOnlyReporter` in `report-fast` mode. Without a reporter (`fail-fast`, the default) the `ValidationError` is thrown, with no console output. With a reporter, the failure is formatted (instance `formatter`, else `format.formatter`) and passed to `reporter.report(formattedMessage, error)`, and `__testy_validate` returns `false` (unless the reporter throws, like `FailFastReporter`).
+
+`createTesty()` reads an instance's `enabled` flag live: `config.enabled ?? getInstanceConfig(name).enabled ?? true`, so the default `assert` / `testy` instances follow environment changes made after import.
 
 Example configuration with different modes:
 
@@ -513,13 +523,13 @@ console.log('Runtime config:', runtimeConfig);
 
 #### Testy Calls Not Being Transformed
 1. Check that the Babel plugin is properly configured
-2. Verify your imports come from an `@cmdr-dev/testy*` package, or match the `babel.clientFactories` / `babel.directImports` patterns
+2. Verify your imports come from `@cmdr-dev/testy`, or match the `babel.clientFactories` / `babel.directImports` patterns exactly (module file name and function name, no substring matching)
 3. Enable `babel.debug.logBindingResolution` to see binding detection
 
 #### Environment Overrides Not Applied
 1. Check the `TESTY_ENV` environment variable, or calls to `setTestyEnvironment()` / `initTesty()` (`NODE_ENV` is not used)
 2. Verify the environment name exists in the `environments` configuration (an unknown name throws)
-3. Remember that modes are not yet enforced by transformed code (see [Configuration Modes](#configuration-modes))
+3. Build-time erasure uses the environment of the build process: set `TESTY_ENV` when running Babel / the CLI, not only at runtime (see [Configuration Modes](#configuration-modes))
 
 #### Instance Not Found
 1. Instances created with `createTesty()` are registered automatically; others can be added with `registerInstance()`

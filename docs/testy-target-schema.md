@@ -107,6 +107,9 @@ interface TestyScript {
   
   // Runtime options
   enabled?: boolean;          // Whether validation is enabled
+
+  // The calling Testy instance (added by the Babel plugin when the callee is bound in scope)
+  instance?: { config?: TestyConfig };  // live name / enabled / formatter / reporter
 }
 
 // Compact tuple representation of an expression node
@@ -121,7 +124,7 @@ type TestyScriptNode = [
 type TestyScriptNodes = Record<number, TestyScriptNode>;
 ```
 
-The TestyScript has no `isContextArrow` field: context-arrow handling is baked into the generated evaluators. `nodeType`, `meta`, `absLoc` and `babelExpr` are also dropped. The generator emits the properties in the order `testy`, `with`, `msg`, `throws`, `enabled`, omitting absent optional ones.
+The TestyScript has no `isContextArrow` field: context-arrow handling is baked into the generated evaluators. `nodeType`, `meta`, `absLoc` and `babelExpr` are also dropped. The generator emits the properties in the order `testy`, `with`, `msg`, `throws`, `enabled`, omitting absent optional ones; the plugin then appends `instance: <callee>` (e.g. `instance: assert`, or `instance: obj.testy` for a member callee) when the callee identifier (or the object of a member callee) is bound in scope.
 
 ## Schema Components
 
@@ -306,6 +309,8 @@ Optional configuration flags:
 ```
 
 `enabled` is part of the schema and honored by the runtime, but the current DSL parser never sets it, so transformed code does not contain it.
+
+`instance` is set by the plugin to the calling Testy instance. `__testy_validate` reads its live `config`: it skips the check when `config.enabled` is false or `getInstanceConfig(config.name).mode` is `'disabled'` / `'erased'`, and on failure uses `config.reporter` / `config.formatter` (see [Runtime Validation](./testy-target-validation.md)). Without `instance`, the global `runtime.mode` applies.
 
 ## Complete Examples
 

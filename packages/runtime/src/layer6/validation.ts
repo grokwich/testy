@@ -17,7 +17,11 @@ import {
     UserError,
     ValidationError
 } from "@cmdr-dev/testy-core";
-import { getLogger } from '@cmdr-dev/testy-shared';
+import type { Formatter, TestyConfig } from "@cmdr-dev/testy-core";
+import { getLogger, getInstanceConfig, getRuntimeConfig } from '@cmdr-dev/testy-shared';
+import { DefaultFormatter } from './default-formatter.js';
+import { GraphFormatter } from './graph-formatter.js';
+import { LogOnlyReporter } from './reporters.js';
 
 // Module logger
 const logger = getLogger('runtime:testy');
@@ -25,10 +29,17 @@ const logger = getLogger('runtime:testy');
 /**
  * Evaluates a TestyScript and throws an error if validation fails.
  *
+ * Honors the runtime configuration of the calling instance (`testyScript.instance`):
+ * - mode 'disabled' / 'erased' (or instance not enabled): the check is skipped
+ * - an instance `reporter`: called with the formatted failure; execution continues unless it throws
+ * - mode 'report-fast': the formatted failure is logged and execution continues
+ * - mode 'fail-fast' (default): the ValidationError is thrown
+ * The formatter is the instance `formatter`, else `format.formatter` ('default' | 'graph').
+ *
  * @param testyScript The TestyScript to evaluate
  * @param context Optional context object with values
- * @returns true if validation succeeds, never returns false (throws instead)
- * @throws ValidationError if validation fails
+ * @returns true if validation succeeds or is skipped; false if it failed and was only reported
+ * @throws ValidationError if validation fails in fail-fast mode
  */
 export function __testy_validate(testyScript: TestyScript | undefined, context: Record<string, any> = {}): boolean {
     // Check for invalid script (likely due to missing transformation)
@@ -44,11 +55,21 @@ export function __testy_validate(testyScript: TestyScript | undefined, context: 
     });
 
 
+    // Resolve the calling instance's configuration (live: environment and overrides apply)
+    const instanceConfig = testyScript.instance?.config;
+    const mode = instanceConfig?.name
+        ? getInstanceConfig(instanceConfig.name).mode
+        : getRuntimeConfig().mode;
+
     // Skip if disabled
-    if (testyScript.enabled === false) {
-        logger.debug('Validation skipped (disabled)');
+    if (testyScript.enabled === false ||
+        mode === 'disabled' || mode === 'erased' ||
+        (instanceConfig && !instanceConfig.enabled)) {
+        logger.debug('Validation skipped (disabled)', { mode, instance: instanceConfig?.name });
         return true;
     }
+
+    let failure: ValidationError | null = null;
 
     try {
         // First evaluate with expressions to build context
@@ -62,13 +83,12 @@ export function __testy_validate(testyScript: TestyScript | undefined, context: 
 
         // Check result
         if (!result) {
-            throw new ValidationError(
+            failure = new ValidationError(
                 formatErrorMessage(testyScript, withContext),
                 testyScript,
                 withContext,
                 allResults);
         }
-        return true;
 
     } catch (err: unknown) {
         // Primary validation failures bubble up
@@ -103,6 +123,11 @@ export function __testy_validate(testyScript: TestyScript | undefined, context: 
         reportUnexpectedError(unexpectedError);
         throw unexpectedError;
     }
+
+    if (failure) {
+        return reportFailure(failure, instanceConfig, mode);
+    }
+    return true;
 }
 
 
@@ -194,18 +219,27 @@ function evaluateScriptNodesWithResults(
         );
     }
 
-    // Results cache
+    // Results of the nodes that were actually evaluated
     const results: Record<number, any> = {};
+    const inProgress = new Set<number>();
 
-    // Sort node IDs in reverse order (highest to lowest)
-    const nodeIds = Object.keys(nodes)
-        .map(id => parseInt(id, 10))
-        .sort((a, b) => b - a);
+    // Evaluate a node on first access. Evaluators read child values through `res[id]`,
+    // so operands JavaScript would skip (the right side of a short-circuited &&, ||, ??,
+    // or the untaken branch of a ? b : c) are never evaluated and stay absent from `results`.
+    const evaluateNode = (id: number): any => {
+        if (id in results) {
+            return results[id];
+        }
+        if (!(id in nodes)) {
+            return undefined;
+        }
+        if (inProgress.has(id)) {
+            throw new BadValidationExpressionError(`Cyclic reference while evaluating node ${id}`, {
+                details: { nodeId: id }
+            });
+        }
 
-    logger.debug(`Evaluating ${nodeIds.length} nodes in reverse order, root ID: ${rootId}`);
-
-    // Evaluate all nodes in reverse order
-    for (const id of nodeIds) {
+        inProgress.add(id);
         try {
             // Access the eval function at index 2 of the tuple
             const evalFn = nodes[id][EVAL];
@@ -214,13 +248,14 @@ function evaluateScriptNodesWithResults(
                 throw new Error(`Node ${id} has invalid eval function`);
             }
 
-            results[id] = evalFn(context, results);
-            logger.debug(`Node ${id} evaluated to:`, results[id]);
+            const value = evalFn(context, lazyResults);
+            results[id] = value;
+            logger.debug(`Node ${id} evaluated to:`, value);
+            return value;
         } catch (err: unknown) {
-            logger.error(`Error evaluating node ${id}:`, err as Record<string, any>);
-
-            // Wrap non-TestyError exceptions and propagate all evaluation errors
+            // Wrap non-TestyError exceptions; errors from nested nodes are already wrapped
             if (!(err instanceof TestyError)) {
+                logger.error(`Error evaluating node ${id}:`, err as Record<string, any>);
                 const error = err instanceof Error ? err : new Error(String(err));
                 throw new NodeEvaluationError(`Failed to evaluate node ${id}`, {
                     cause: error,
@@ -231,8 +266,23 @@ function evaluateScriptNodesWithResults(
                 });
             }
             throw err;
+        } finally {
+            inProgress.delete(id);
         }
-    }
+    };
+
+    // The `res` argument handed to evaluators: numeric keys evaluate nodes on demand
+    const lazyResults = new Proxy(results, {
+        get(target, key) {
+            if (typeof key === 'string' && /^\d+$/.test(key)) {
+                return evaluateNode(Number(key));
+            }
+            return Reflect.get(target, key);
+        }
+    });
+
+    logger.debug(`Evaluating from root node ${rootId}`);
+    evaluateNode(rootId);
 
     logger.debug(`Evaluation complete, returning result from root node ${rootId}:`, results[rootId]);
     return { result: results[rootId], results };
@@ -310,4 +360,26 @@ function getErrorGuidance(error: UserError): string {
         default:
             return 'See the documentation for correct usage.';
     }
+}
+
+/**
+ * Handle a failed validation according to the instance reporter and mode.
+ */
+function reportFailure(
+    error: ValidationError,
+    instanceConfig: TestyConfig | undefined,
+    mode: string | undefined
+): boolean {
+    const reporter = instanceConfig?.reporter ?? (mode === 'report-fast' ? LogOnlyReporter : undefined);
+
+    // Default fail-fast behavior: throw the error itself
+    if (!reporter) {
+        throw error;
+    }
+
+    const formatter: Formatter = instanceConfig?.formatter ??
+        (getRuntimeConfig().format?.formatter === 'graph' ? GraphFormatter : DefaultFormatter);
+
+    reporter.report(formatter.format(error), error);
+    return false;
 }

@@ -14,7 +14,8 @@ import { getLogger, getBabelConfig } from '@cmdr-dev/testy-shared';
 const logger = getLogger('babel-plugin:ast-finder');
 
 // Fixed, non-configurable official package rules
-const OFFICIAL_PACKAGES = ['@cmdr-dev/testy'];
+// @cmdr-dev/testy (conventional instances + createTesty) and @cmdr-dev/testy-core (createTesty)
+const OFFICIAL_PACKAGES = ['@cmdr-dev/testy', '@cmdr-dev/testy-core'];
 const OFFICIAL_FACTORY_NAME = 'createTesty';
 const CONVENTIONAL_INSTANCES = ['assert', 'testy'];
 
@@ -112,9 +113,9 @@ export function isTestyCall(path: NodePath): boolean {
     // Basic structure checks
     if (!path.isCallExpression()) return false;
 
-    // Ensure we have exactly one argument (the validation expression)
-    const args = path.get('arguments');
-    if (args.length !== 1) return false;
+    // Note: the argument count is not checked here. A call to a recognized Testy binding
+    // with the wrong number of arguments is still a Testy call, and is reported as a
+    // usage error by babelToTestyAST instead of being silently left untransformed.
 
     // Only handle direct identifiers as callees for now
     const callee = path.get('callee');
@@ -176,6 +177,24 @@ export function isTestyCall(path: NodePath): boolean {
     return isOfficialFactory || isConventionalInstance || isClientFactory || isDirectImport;
 }
 
+const MODULE_EXTENSIONS = /\.(?:[cm]?[jt]sx?)$/;
+
+/**
+ * Whether an import/require source matches one of the configured module patterns.
+ * Matching is exact, never by substring: a pattern matches the whole specifier
+ * (`testy`), or the imported file's name without extension (`./lib/testy.js`),
+ * or the folder name of an index module (`./testy/index`).
+ * So `@cmdr-dev/testy-runtime` or `./testy-helpers` do NOT match `testy`.
+ */
+export function matchesModulePattern(source: string, patterns: string[]): boolean {
+    const segments = source.split('/').filter(Boolean);
+    let base = (segments[segments.length - 1] ?? '').replace(MODULE_EXTENSIONS, '');
+    if (base === 'index' && segments.length > 1) {
+        base = segments[segments.length - 2];
+    }
+    return patterns.some(pattern => source === pattern || base === pattern);
+}
+
 /**
  * Analyze a program to identify all possible Testy function bindings.
  */
@@ -196,7 +215,7 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
             const source = path.node.source.value;
 
             // OFFICIAL PACKAGE HANDLING (non-configurable)
-            if (OFFICIAL_PACKAGES.some(pkg => source.startsWith(pkg))) {
+            if (OFFICIAL_PACKAGES.some(pkg => source === pkg || source.startsWith(pkg + '/'))) {
                 path.node.specifiers.forEach(specifier => {
                     const importedName = t.isImportSpecifier(specifier) && t.isIdentifier(specifier.imported)
                         ? specifier.imported.name
@@ -218,13 +237,12 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
             }
 
             // CLIENT FACTORY HANDLING (configurable)
-            if (config.clientFactories.modulePatterns.some(pattern => source.includes(pattern))) {
+            if (matchesModulePattern(source, config.clientFactories.modulePatterns)) {
                 path.node.specifiers.forEach(specifier => {
                     const localName = specifier.local.name;
 
                     // Check if this import matches any of our factory function names
-                    if (config.clientFactories.functionNames.some(name =>
-                        localName === name || localName.includes(name))) {
+                    if (config.clientFactories.functionNames.includes(localName)) {
 
                         // Track usage of this client factory
                         trackFactoryCalls(path, localName, clientFactories);
@@ -233,7 +251,7 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
             }
 
             // DIRECT IMPORT HANDLING (configurable)
-            if (config.directImports.modulePatterns.some(pattern => source.includes(pattern))) {
+            if (matchesModulePattern(source, config.directImports.modulePatterns)) {
                 logger.debug(`Found import from module matching directImports pattern: ${source}`);
                 path.node.specifiers.forEach(specifier => {
                     if (specifier.local) {
@@ -250,8 +268,7 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
                             }
 
                             // Check if this import matches any of our function names
-                            if (config.directImports.functionNames.some(name =>
-                                importedName === name || importedName.includes(name))) {
+                            if (config.directImports.functionNames.includes(importedName)) {
                                 directImports.add(localName);
                                 logger.debug(`Added direct import: ${localName} (matched function name)`);
                             }
@@ -286,7 +303,7 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
             const source = moduleArg.value;
 
             // OFFICIAL PACKAGE HANDLING (non-configurable)
-            if (OFFICIAL_PACKAGES.some(pkg => source.startsWith(pkg))) {
+            if (OFFICIAL_PACKAGES.some(pkg => source === pkg || source.startsWith(pkg + '/'))) {
                 // For object destructuring: const { createTesty, assert, testy } = require('@cmdr-dev/testy')
                 if (t.isObjectPattern(path.node.id)) {
                     path.node.id.properties.forEach(prop => {
@@ -319,7 +336,7 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
             }
 
             // CLIENT FACTORY HANDLING (configurable)
-            if (config.clientFactories.modulePatterns.some(pattern => source.includes(pattern))) {
+            if (matchesModulePattern(source, config.clientFactories.modulePatterns)) {
                 // For object destructuring
                 if (t.isObjectPattern(path.node.id)) {
                     path.node.id.properties.forEach(prop => {
@@ -328,8 +345,7 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
                             const localName = t.isIdentifier(prop.value) ? prop.value.name : importedName;
 
                             // Check if this import matches any of our factory function names
-                            if (config.clientFactories.functionNames.some(name =>
-                                importedName === name || importedName.includes(name))) {
+                            if (config.clientFactories.functionNames.includes(importedName)) {
 
                                 // Track usage of this client factory
                                 trackFactoryCalls(path, localName, clientFactories);
@@ -346,7 +362,7 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
             }
 
             // DIRECT IMPORT HANDLING (configurable)
-            if (config.directImports.modulePatterns.some(pattern => source.includes(pattern))) {
+            if (matchesModulePattern(source, config.directImports.modulePatterns)) {
                 logger.debug(`Found import from module matching directImports pattern: ${source}`);
 
                 // For object destructuring: const { assert, testy } = require('./testies')
@@ -361,8 +377,7 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
                                 config.directImports.functionNames.length > 0) {
 
                                 // Check if this import matches any of our function names
-                                if (config.directImports.functionNames.some(name =>
-                                    importedName === name || importedName.includes(name))) {
+                                if (config.directImports.functionNames.includes(importedName)) {
                                     directImports.add(localName);
                                     logger.debug(`Added direct import: ${localName} (matched function name)`);
                                 }
@@ -393,8 +408,7 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
                                     config.directImports.functionNames.length > 0) {
 
                                     // Check if this property matches any of our function names
-                                    if (config.directImports.functionNames.some(name =>
-                                        propName === name || propName.includes(name))) {
+                                    if (config.directImports.functionNames.includes(propName)) {
 
                                         // For member expressions used in variable assignments
                                         if (memberPath.parent && t.isVariableDeclarator(memberPath.parent) &&

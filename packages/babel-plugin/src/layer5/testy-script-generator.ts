@@ -462,12 +462,11 @@ function generateEvaluatorFunction(node: any): t.ArrowFunctionExpression {
 
         if (childIds.length === 2) {
             const [leftId, rightId] = childIds;
-            const operator = meta.operator || (code.includes('&&') ? '&&' : '||');
-
+            // res[...] is evaluated lazily at runtime, so the native operator short-circuits
             return createArrowFunction(
                 [ctxParam, resParam],
                 t.logicalExpression(
-                    operator as '&&' | '||',
+                    meta.operator as '&&' | '||' | '??',
                     t.memberExpression(
                         resParam,
                         t.numericLiteral(leftId),
@@ -478,6 +477,23 @@ function generateEvaluatorFunction(node: any): t.ArrowFunctionExpression {
                         t.numericLiteral(rightId),
                         true
                     )
+                )
+            );
+        }
+    }
+
+    // For conditional expressions (a ? b : c): only the taken branch is evaluated
+    if (nodeType === 'ConditionalExpression') {
+        const childIds = findChildNodeIds(node);
+
+        if (childIds.length === 3) {
+            const [testId, consequentId, alternateId] = childIds;
+            return createArrowFunction(
+                [ctxParam, resParam],
+                t.conditionalExpression(
+                    t.memberExpression(resParam, t.numericLiteral(testId), true),
+                    t.memberExpression(resParam, t.numericLiteral(consequentId), true),
+                    t.memberExpression(resParam, t.numericLiteral(alternateId), true)
                 )
             );
         }
@@ -526,20 +542,20 @@ function generateEvaluatorFunction(node: any): t.ArrowFunctionExpression {
                     )
                 );
 
-                // Generate clean method call: res[objectId][methodName](args)
+                // Generate: res[calleeId].call(res[objectId], args)
+                // Reading the callee node (obj.method) keeps it in the evaluated results,
+                // and .call() preserves `this` for the method
                 return createArrowFunction(
                     [ctxParam, resParam],
                     t.callExpression(
                         t.memberExpression(
-                            t.memberExpression(
-                                resParam,
-                                t.numericLiteral(meta.objectNodeId),
-                                true
-                            ),
-                            t.stringLiteral(meta.methodName),
-                            true // computed = true for string literal access
+                            t.memberExpression(resParam, t.numericLiteral(calleeId), true),
+                            t.identifier('call')
                         ),
-                        argumentExpressions
+                        [
+                            t.memberExpression(resParam, t.numericLiteral(meta.objectNodeId), true),
+                            ...argumentExpressions
+                        ]
                     )
                 );
             }

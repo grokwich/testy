@@ -179,7 +179,7 @@ Generated structure:
     code: "items.includes(x)",
     loc: [1, 6],
     nodes: {
-      1: [null, null, (ctx, res) => res[3]["includes"](res[4])],  // called on the object node, preserving `this`
+      1: [null, null, (ctx, res) => res[2].call(res[3], res[4])],  // callee node called with the object node as `this`
       2: [1, [0, 14], (ctx, res) => res[3].includes],
       3: [2, [0, 5], (ctx, res) => items],
       4: [1, [15, 1], (ctx, res) => x]

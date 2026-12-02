@@ -169,7 +169,7 @@ export function formatDumpValue(name: string, value: any): string {
  * Format context expression (mock - would be more sophisticated)
  */
 export function formatContextExpression(value: any): string {
-    if (typeof value === 'object' && value.constructor && value.constructor.name !== 'Object') {
+    if (value !== null && typeof value === 'object' && value.constructor && value.constructor.name !== 'Object') {
         return `${value.constructor.name}()`;
     }
     return 'expression';

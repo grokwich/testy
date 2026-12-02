@@ -81,11 +81,19 @@ const verifyInstances: Record<string, TestyFunction> = {};
  * @param config Configuration options
  * @returns Testy function instance with the given config.
  */
-export function createTesty(config: TestyConfig): TestyFunction {
-    // Apply defaults by providing fallbacks for undefined properties
+export function createTesty(config: Partial<TestyConfig> = {}): TestyFunction {
+    const name = config.name || "default";
+
+    // Read `enabled` live (never copy it): the caller's value may be a getter, and the
+    // environment can change after import (setTestyEnvironment / initTesty / TESTY_ENV).
+    // Without an explicit value, the unified config decides per instance name.
     const testyConfig: TestyConfig = {
-        name: config.name || "default",
-        enabled: config.enabled !== undefined ? config.enabled : true
+        name,
+        get enabled() {
+            return config.enabled ?? getInstanceConfig(name).enabled ?? true;
+        },
+        formatter: config.formatter,
+        reporter: config.reporter
     };
 
     // Register this instance in the unified config system

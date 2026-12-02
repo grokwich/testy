@@ -79,10 +79,11 @@ The runtime package (Layer 6) contains the code that transformed programs call:
 ```
 packages/runtime/
 ├── src/
-│   ├── index.ts                  # Public API, FailFastReporter, LogOnlyReporter, getDefaultReporter
+│   ├── index.ts                  # Public API (re-exports __testy_validate, formatters, reporters)
 │   ├── layer6/
-│   │   ├── validation.ts         # __testy_validate
+│   │   ├── validation.ts         # __testy_validate (lazy evaluation, mode/reporter handling)
 │   │   ├── validation.test.ts
+│   │   ├── reporters.ts          # FailFastReporter, LogOnlyReporter, getDefaultReporter
 │   │   ├── default-formatter.ts  # DefaultFormatter (step-by-step text)
 │   │   ├── graph-formatter.ts    # GraphFormatter (tree view)
 │   │   ├── format-utils.ts       # Shared formatting helpers
@@ -101,6 +102,7 @@ packages/babel-plugin/
 │   ├── layer2/               # Layer 2: DSL Parsing
 │   │   ├── ast-finder.ts     # Testy call/binding detection (findTestyCalls, isTestyCall)
 │   │   ├── babel-to-testy-ast.ts # TestyAST construction
+│   │   ├── call-matching.test.ts # Exact module/function name matching
 │   │   ├── dsl-parser.test.ts # Tests for DSL parsing
 │   │   └── index.ts          # Layer exports
 │   ├── layer3/               # Layer 3: Expression Generation
@@ -115,6 +117,7 @@ packages/babel-plugin/
 │   │   └── index.ts          # Layer exports
 │   ├── layer5/               # Layer 5: Script Generator + plugin
 │   │   ├── plugin.ts         # Babel plugin visitor (default export)
+│   │   ├── build-errors.test.ts # Usage errors fail the build
 │   │   ├── testy-script-generator.ts # TestyTarget -> TestyScript AST, __testy_validate call
 │   │   ├── testy-script-generator.test.ts
 │   │   └── index.ts          # Layer exports
@@ -168,6 +171,8 @@ packages/test-integration/
 │   ├── vm-execution.test.ts        # vm.Script execution of transformed code
 │   ├── ast-finder.test.ts          # Testy call/binding detection
 │   ├── context-arrow.test.ts       # ctx => ... context arrow functions
+│   ├── runtime-config.test.ts      # Modes, instance enabled/formatter/reporter, build-time erasure
+│   ├── short-circuit.test.ts       # &&, ||, ??, ?: short-circuit evaluation
 │   ├── formatter/
 │   │   ├── default-formatter-v2.test.ts
 │   │   └── graph-formatter-v2.test.ts
@@ -385,5 +390,4 @@ The modular architecture supports future additions through:
 
 3. **Runtime Features**
    - Async expression support
-   - Pluggable error formatters/reporters (the `DefaultFormatter`/`GraphFormatter` and reporters exist, but are not yet selected automatically from configuration)
    - Performance monitoring

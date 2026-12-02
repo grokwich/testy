@@ -14,7 +14,7 @@ Files:
 
 ### Entry Point
 
-The Babel plugin calls `compileTestyAST(testyAST, true)`. It generates the expression nodes for the validation expression and every with() expression using **one** `ExprNodeGenerator` (so node IDs are unique across the whole chain) and then delegates to `buildTestyTarget`:
+The Babel plugin calls `compileTestyAST(testyAST, false)` (errors are thrown and fail the build). It generates the expression nodes for the validation expression and every with() expression using **one** `ExprNodeGenerator` (so node IDs are unique across the whole chain) and then delegates to `buildTestyTarget`:
 
 ```typescript
 export function compileTestyAST(
@@ -357,7 +357,7 @@ export function createPlaceholderExpression(): TestyTarget {
 }
 ```
 
-Because the plugin always calls `compileTestyAST(testyAST, true)`, any builder error turns the testy() chain into this always-passing placeholder; the error is only visible in the build log. When node generation itself fails inside `compileTestyAST`, the original error is logged (via `handleBuilderError`) before the placeholder is emitted.
+The Babel plugin does not use this mode: it calls `compileTestyAST(testyAST, false)`, so every builder error is thrown, and the plugin turns it into a Babel error with a code frame at the offending call (`[testy] <message>`), which fails the build. The placeholder is only produced for direct callers that pass `suppressErrors = true`; for them, when node generation itself fails inside `compileTestyAST`, the original error is logged (via `handleBuilderError`) before the placeholder is returned.
 
 ## Implementation Example
 

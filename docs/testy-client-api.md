@@ -7,7 +7,7 @@ The `createTesty()` factory function is the primary way to create testy instance
 ```typescript
 import { createTesty } from '@cmdr-dev/testy';   // also exported by @cmdr-dev/testy-core
 
-function createTesty(config: TestyConfig): TestyFunction;
+function createTesty(config?: Partial<TestyConfig>): TestyFunction;
 
 interface TestyFunction {
   (expression: any): TestyDSL;
@@ -16,9 +16,9 @@ interface TestyFunction {
 
 interface TestyConfig {
   name: string;          // Name of this testy instance (defaults to "default" if empty)
-  enabled: boolean;      // Whether validations are enabled (defaults to true if undefined)
-  formatter?: Formatter; // Custom error formatter (planned, currently ignored)
-  reporter?: Reporter;   // Custom error reporter (planned, currently ignored)
+  enabled: boolean;      // Whether validations are enabled (read live, see below)
+  formatter?: Formatter; // Custom error formatter used on failure
+  reporter?: Reporter;   // Custom error reporter called on failure
 }
 
 interface Formatter { format(error: ValidationError): string; }
@@ -27,7 +27,9 @@ interface Reporter  { report(formattedMessage: string, error: ValidationError): 
 
 `createTesty()` registers the instance name with the configuration system (`registerInstance`). The `@cmdr-dev/testy` package also provides ready-made `assert` and `testy` instances.
 
-For the Babel plugin to transform calls, the instance must be recognizable at build time: created by `createTesty` imported from an `@cmdr-dev/testy*` package (in the same file), imported as `assert`/`testy` from `@cmdr-dev/testy`, or imported from a module matching the `babel.directImports` / `babel.clientFactories` patterns (see [Configuration Guide](./testy-developer-config.md#babel-plugin-configuration)).
+`config.enabled` is read live on every check, never copied: it is `config.enabled ?? getInstanceConfig(name).enabled ?? true`, so without an explicit value the unified configuration decides per instance name, and environment changes made after import (`setTestyEnvironment()`, `initTesty()`, `TESTY_ENV`) take effect. The Babel plugin passes the calling instance to the runtime (`instance: <callee>` in the generated `TestyScript`) when the callee is bound in scope, so `__testy_validate` can apply its `enabled` flag, mode, `formatter` and `reporter` (see [Runtime Validation](./testy-target-validation.md)).
+
+For the Babel plugin to transform calls, the instance must be recognizable at build time: created by `createTesty` imported from `@cmdr-dev/testy` or a `@cmdr-dev/testy/...` subpath (in the same file), imported as `assert`/`testy` from `@cmdr-dev/testy`, or imported from a module matching the `babel.directImports` / `babel.clientFactories` patterns exactly (no substring matching) (see [Configuration Guide](./testy-developer-config.md#babel-plugin-configuration)).
 
 ### Basic Usage
 
@@ -58,10 +60,10 @@ assert(ctx => ctx.user.age >= 18)
 
 ### Configuration Options
 
-- **name**: Identifier for this testy instance
-- **enabled**: Whether validations are active
-- **formatter** (optional): Custom error message formatter (**planned**: accepted by the type, but `createTesty()` currently drops it and the runtime does not use it)
-- **reporter** (optional): Custom error reporting handler (**planned**: same as formatter)
+- **name**: Identifier for this testy instance; also the name whose `mode` is looked up with `getInstanceConfig(name)` at runtime
+- **enabled**: Whether validations are active (optional; defaults to the instance configuration, then `true`)
+- **formatter** (optional): Custom error message formatter; used instead of the `format.formatter` setting when a failure is reported
+- **reporter** (optional): Custom error reporting handler; when set, a failure is formatted and passed to `reporter.report(formattedMessage, error)` and `__testy_validate` returns `false` instead of throwing (unless the reporter throws)
 
 ## Testy DSL
 
@@ -237,7 +239,7 @@ assert(divideByZero)
 
 ### Error Messages
 
-When a validation fails, `__testy_validate` throws a `ValidationError`:
+When a validation fails in the default `fail-fast` mode (and the instance has no `reporter`), `__testy_validate` throws a `ValidationError` without printing anything:
 - `message`: the `msg()` template with interpolated `with()` values (or `"Test validation failed"` without `msg()`)
 - `failedTarget`: the `TestyScript` that failed (expression code, nodes, with clauses)
 - `context`: the evaluated `with()` values
@@ -261,7 +263,9 @@ with("required", minAge):
 1. minAge → 18
 ```
 
-`GraphFormatter.format(error)` renders the same information as a (colored) tree. Formatters are currently invoked explicitly (e.g. in a `catch` block); automatic selection via configuration is planned. See [Graph Formatter](./testy-graph-formatter.md).
+`GraphFormatter.format(error)` renders the same information as a (colored) tree. See [Graph Formatter](./testy-graph-formatter.md). In `fail-fast` mode you call a formatter yourself (e.g. in a `catch` block). When a failure is reported instead (an instance `reporter`, or mode `report-fast`), the runtime picks the formatter automatically: the instance `formatter`, else `GraphFormatter` if the runtime setting `format.formatter` is `'graph'`, else `DefaultFormatter`.
+
+Operands skipped by short-circuit evaluation (`&&`, `||`, `??`, `?:`) are not evaluated, are absent from `results`, and are shown as `(not evaluated)` by both formatters.
 
 ## See Also
 

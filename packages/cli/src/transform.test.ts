@@ -93,10 +93,9 @@ function regularFunction() {
             const transformedCode = await fs.readFile(result.outputFile, 'utf-8');
             const hasTestyValidate = transformedCode.includes('__testy_validate');
 
-            // If it has __testy_validate but no actual Testy DSL transformations,
-            // the plugin still added imports but didn't transform anything meaningful
-            expect(hasTestyValidate).toBe(true); // Plugin adds import even without Testy DSL
-            expect(result.hadTestyDSL).toBe(false); // But no actual DSL was transformed
+            // Files without Testy calls are left untouched: no runtime import is added
+            expect(hasTestyValidate).toBe(false);
+            expect(result.hadTestyDSL).toBe(false);
         });
 
         it('should work in dry-run mode', async () => {

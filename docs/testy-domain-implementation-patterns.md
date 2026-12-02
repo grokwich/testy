@@ -117,7 +117,7 @@ Functions with similar purposes have similar signatures:
 ```typescript
 // Transform functions follow a consistent pattern
 function parseJavascript(js_source: string): BabelAST;               // test-utils
-function babelToTestyAST(path: NodePath<CallExpression>): TestyAST | null;
+function babelToTestyAST(path: NodePath<CallExpression>): TestyAST;   // throws DslSyntaxError
 function buildExpressionNodes(
   source: string,
   options?: { isContextArrow?: boolean }
@@ -175,7 +175,7 @@ interface TestyConfig {
 }
 ```
 
-Global runtime and build settings (mode, `format.colors`, `format.formatter`, Babel binding patterns, CLI defaults) live in the unified configuration of `@cmdr-dev/testy-shared` (`UnifiedTestyConfig`, read with `getRuntimeConfig()`, `getBabelConfig()`, `getCliConfig()`, overridden with `overrideTestyConfig()` / `initTesty()`).
+Global runtime and build settings (mode, `format.colors`, `format.formatter`, Babel binding patterns, CLI defaults) live in the unified configuration of `@cmdr-dev/testy-shared` (`UnifiedTestyConfig`, read with `getRuntimeConfig()`, `getBabelConfig()`, `getCliConfig()`; the runtime section is overridden with `overrideTestyConfig()` / `initTesty()`, while the `babel` and `cli` sections cannot be overridden yet).
 
 ## Extension Points
 
@@ -211,11 +211,11 @@ try {
 }
 ```
 
-*Planned / not yet implemented*: passing `formatter` to `createTesty({ ... })` (or selecting one with the `format.formatter` setting) so that failures are formatted automatically. `createTesty()` currently keeps only `name` and `enabled`, and `__testy_validate` does not call a formatter.
+A formatter can also be passed to `createTesty({ formatter })`. It is used automatically when a failure is *reported* (the instance has a `reporter`, or its mode is `report-fast`): `__testy_validate` formats the error with the instance `formatter`, else with `GraphFormatter` if the runtime setting `format.formatter` is `'graph'`, else with `DefaultFormatter`. In the default `fail-fast` mode the `ValidationError` is thrown unformatted, as in the example above.
 
 ### Custom Reporters
 
-The `Reporter` interface allows for custom error reporting. Built-in implementations are `FailFastReporter` (log, then throw) and `LogOnlyReporter` (log and continue) from `@cmdr-dev/testy-runtime`; `getDefaultReporter()` picks `LogOnlyReporter` when `NODE_ENV` is `production`/`prod`.
+The `Reporter` interface allows for custom error reporting. Built-in implementations are `FailFastReporter` (log, then throw) and `LogOnlyReporter` (log and continue) from `@cmdr-dev/testy-runtime` (defined in `packages/runtime/src/layer6/reporters.ts`); `getDefaultReporter()` picks `LogOnlyReporter` when `NODE_ENV` is `production`/`prod`.
 
 ```typescript
 interface Reporter {
@@ -248,13 +248,14 @@ class SlackReporter implements Reporter {
   }
 }
 
-// Usage
-const reporter = new SlackReporter("https://hooks.slack.com/services/...");
-// ... in a catch block for a ValidationError:
-reporter.report(DefaultFormatter.format(err), err);
+// Usage: called automatically on failure
+const assert = createTesty({
+  name: "assert",
+  reporter: new SlackReporter("https://hooks.slack.com/services/...")
+});
 ```
 
-*Planned / not yet implemented*: passing `reporter` to `createTesty({ ... })` so that it is called automatically on failure.
+When an instance has a `reporter`, a failed check calls `reporter.report(formatter.format(error), error)` and `__testy_validate` returns `false`; execution continues unless the reporter throws. Without an instance reporter, mode `report-fast` uses `LogOnlyReporter`, and the default `fail-fast` mode throws the `ValidationError` without calling any reporter.
 
 ### Integration with Logging Systems
 
@@ -608,17 +609,30 @@ Testy follows these best practices for performance optimization:
 
 #### Result Caching
 
-Results of expression evaluation are stored per node so each node is evaluated only once. Evaluation is bottom-up: node IDs are assigned in pre-order, so evaluating in descending ID order guarantees children are evaluated before their parents:
+Results of expression evaluation are stored per node so each node is evaluated at most once. Evaluation is lazy and top-down: only the root node is evaluated directly, and evaluators read their children through `res[id]`, a `Proxy` that evaluates node `id` on first access and memoizes the value (simplified from `evaluateScriptNodesWithResults` in `packages/runtime/src/layer6/validation.ts`):
 
 ```typescript
 const results: Record<number, any> = {};
-const nodeIds = Object.keys(nodes).map(Number).sort((a, b) => b - a);
+const inProgress = new Set<number>();
 
-for (const id of nodeIds) {
-  // Each evaluator reads its children's results from `results`
-  results[id] = nodes[id][EVAL](context, results);
-}
+const evaluateNode = (id: number): any => {
+  if (id in results) return results[id];
+  if (inProgress.has(id)) throw new BadValidationExpressionError(`Cyclic reference while evaluating node ${id}`);
+  inProgress.add(id);
+  try {
+    return (results[id] = nodes[id][EVAL](context, lazyResults));
+  } finally {
+    inProgress.delete(id);
+  }
+};
 
+// res[id] evaluates node id on demand
+const lazyResults = new Proxy(results, {
+  get: (target, key) =>
+    typeof key === 'string' && /^\d+$/.test(key) ? evaluateNode(Number(key)) : Reflect.get(target, key)
+});
+
+evaluateNode(rootId);
 return { result: results[rootId], results };
 ```
 
@@ -636,7 +650,7 @@ Evaluators are generated as plain JavaScript by the Babel plugin (Layer 5), so n
 
 #### Lazy and Short-Circuit Evaluation
 
-*Planned / not yet implemented.* All nodes of an expression are evaluated eagerly, including the right-hand operand of `&&` / `||`, so that the formatters can show every intermediate value. As a consequence, guard expressions such as `user && user.name` throw a `NodeEvaluationError` when `user` is `null`/`undefined` instead of short-circuiting. A future evaluator would need to skip the subtree of an operand that is not reached.
+Because children are evaluated on access, the generated evaluators short-circuit exactly like JavaScript: `(ctx, res) => res[2] && res[3]` never reads `res[3]` when `res[2]` is falsy, and the same holds for `||`, `??` and the untaken branch of `a ? b : c` (`(ctx, res) => res[2] ? res[3] : res[4]`). Skipped operands and their sub-expressions are never evaluated and are absent from `results` (and from `error.results`), so a guard such as `user && user.name` with `user = null` fails with a normal `ValidationError`. The formatters show a skipped operand as `(not evaluated)`.
 
 ### Code Quality
 

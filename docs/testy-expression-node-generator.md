@@ -131,27 +131,28 @@ Children are processed per node type (`processChildren`):
 
 ### 4. Method Call Linking
 
-After building, `linkMethodCallReferences()` visits every `CallExpression` with `meta.isMethodCall` and sets `meta.objectNodeId` to the first child of its callee member node (the object). This lets Layer 5 emit `res[obj]["method"](args)` so that `this` is preserved.
+After building, `linkMethodCallReferences()` visits every `CallExpression` with `meta.isMethodCall` and sets `meta.objectNodeId` to the first child of its callee member node (the object). This lets Layer 5 emit `res[callee].call(res[obj], args)` so that `this` is preserved.
 
 ### 5. Evaluator Generation (Layer 5)
 
-`createExprNodesObject` / `generateEvaluatorFunction` in `layer5/testy-script-generator.ts` compute each node's child IDs (nodes whose `parent` is the node, in ID order) and emit an arrow function `(ctx, res) => ...` that reads child results from `res`:
+`createExprNodesObject` / `generateEvaluatorFunction` in `layer5/testy-script-generator.ts` compute each node's child IDs (nodes whose `parent` is the node, in ID order) and emit an arrow function `(ctx, res) => ...` that reads child results from `res`. At runtime `res[id]` evaluates node `id` lazily on first access (see [Runtime Expression Verification](./testy-target-validation.md)), so operands an operator does not read are never evaluated:
 
 | Node type | Generated evaluator |
 |-----------|---------------------|
 | `Identifier` | `(ctx, res) => name` (closure over lexical scope, also inside context arrows); the `ctx` parameter itself is `(ctx, res) => ctx` |
 | `*Literal` (`Numeric`, `String`, `Boolean`, `Null`) | `(ctx, res) => <literal>` |
 | `BinaryExpression` | `(ctx, res) => res[left] <op> res[right]` |
-| `LogicalExpression` | `(ctx, res) => res[left] && / \|\| res[right]` |
+| `LogicalExpression` | `(ctx, res) => res[left] <op> res[right]` with `<op>` = `meta.operator` (`&&`, `\|\|`, `??`); short-circuits |
+| `ConditionalExpression` | `(ctx, res) => res[test] ? res[consequent] : res[alternate]`; only the taken branch is evaluated |
 | `UnaryExpression` | `(ctx, res) => <op>res[arg]` |
 | `MemberExpression` | `(ctx, res) => res[obj].prop` or `res[obj][res[prop]]` (computed); in context arrow mode, code starting with `ctx.` becomes `(ctx, res) => ctx.<last property>` |
-| `CallExpression` (method) | `(ctx, res) => res[obj]["method"](res[arg1], ...)` |
+| `CallExpression` (method) | `(ctx, res) => res[callee].call(res[obj], res[arg1], ...)` (the callee member node is evaluated too) |
 | `CallExpression` (function) | `(ctx, res) => res[callee](res[arg1], ...)` |
 | anything else | `(ctx, res) => (() => { throw new Error("Unsupported expression: <code>"); })()` |
 
 Known limitations of the current implementation:
 
-- `ConditionalExpression`, `ArrayExpression`, `ObjectExpression`, `AwaitExpression`, `TemplateLiteral`, etc. get nodes (and children where listed above) but no working evaluator.
+- `ArrayExpression`, `ObjectExpression`, `AwaitExpression`, `TemplateLiteral`, etc. get nodes (and children where listed above) but no working evaluator.
 
 In context arrow mode only a direct `ctx.<name>` member reads from the context (`(ctx, res) => ctx.name`). Deeper chains such as `ctx.user.age` walk the chain through child results (`res[n].age`), and bare identifiers other than `ctx` (e.g. `limit` in `ctx => ctx.a > limit`) refer to the lexical scope, just as in plain JavaScript. Numeric literals keep their full value (`1.5`, `1e3`, `0x10`, `1_000`).
 
@@ -202,7 +203,7 @@ The examples below show the generated nodes (from `buildExpressionNodes`, `absLo
 {
   1: { code: "items.includes(x)", parent: null, nodeType: "CallExpression",
        meta: { isMethodCall: true, methodName: "includes", arguments: [], objectNodeId: 3 } },
-     // eval: (ctx, res) => res[3]["includes"](res[4])
+     // eval: (ctx, res) => res[2].call(res[3], res[4])
   2: { code: "items.includes", parent: 1, loc: [0, 14], nodeType: "MemberExpression", meta: { computed: false, property: "includes" } },
      // eval: (ctx, res) => res[3].includes
   3: { code: "items", parent: 2, loc: [0, 5], nodeType: "Identifier", meta: {} },
@@ -238,11 +239,13 @@ Member expressions read the already-evaluated object from `res`. Access is not g
 
 ### 3. Operation Evaluators
 
-Operators are emitted inline from `meta.operator` (with a regex fallback on `code`):
+Operators are emitted inline from `meta.operator` (binary and unary operators have a regex fallback on `code`). Because `res[id]` is evaluated on access, logical and conditional evaluators short-circuit like JavaScript (in `res[2] && res[3]`, `res[3]` is only evaluated if `res[2]` is truthy):
 
 ```typescript
 (ctx, res) => res[2] >= res[3]
 (ctx, res) => res[2] && res[3]
+(ctx, res) => res[2] ?? res[3]
+(ctx, res) => res[2] ? res[3] : res[4]
 (ctx, res) => !res[2]
 ```
 
@@ -280,7 +283,7 @@ During evaluation (Layer 6, `packages/runtime/src/layer6/validation.ts`), any no
 
 ```typescript
 try {
-  results[id] = evalFn(context, results);
+  results[id] = evalFn(context, lazyResults);   // lazyResults: Proxy that evaluates res[id] on access
 } catch (err) {
   if (!(err instanceof TestyError)) {
     throw new NodeEvaluationError(`Failed to evaluate node ${id}`, {

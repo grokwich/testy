@@ -18,6 +18,8 @@ interface ExpressionNode {
     value: any;
     nodeId: number;
     isFailure: boolean;
+    /** Skipped by short-circuit evaluation (e.g. right side of a false &&) */
+    notEvaluated?: boolean;
 }
 
 const logger = getLogger("runtime:default-formatter")
@@ -168,8 +170,17 @@ function buildStepsFromNodes(sourceCode: string, nodes: Record<string, any>, res
             continue;
         }
 
-        const value = results[nodeId];
         const expression = extractExpressionFromLocation(sourceCode, loc, nodeId);
+
+        // Short-circuited operands: show the skipped operand once, omit its sub-expressions
+        if (!(nodeId in results)) {
+            if (parentId in results) {
+                steps.push({ expression, value: undefined, nodeId, isFailure: false, notEvaluated: true });
+            }
+            continue;
+        }
+
+        const value = results[nodeId];
 
         // Filter out literal steps (where expression matches value)
         if (isLiteralStep(expression, value)) {
@@ -218,6 +229,10 @@ function isLiteralStep(expression: string, value: any): boolean {
  * Format a single step
  */
 function formatStep(stepNumber: number, step: ExpressionNode, dumpSection: string[]): string {
+    if (step.notEvaluated) {
+        return `${stepNumber}. ${step.expression} → (not evaluated)`;
+    }
+
     const valueInfo = formatValue(step.value);
 
     if (valueInfo.shouldDump) {

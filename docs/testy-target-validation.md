@@ -5,14 +5,18 @@ This document details the runtime validation process (Layer 6, `packages/runtime
 ## Overview
 
 The runtime validation system evaluates a TestyScript by:
-1. Building the evaluation context from with expressions
-2. Evaluating the main expression using an optimized bottom-up approach
-3. Handling validation failures with detailed context information (context and all intermediate node results)
-4. Formatting error messages with template substitution
+1. Resolving the calling instance's mode and skipping the check if it is disabled
+2. Building the evaluation context from with expressions
+3. Evaluating the main expression lazily from the root, with JavaScript short-circuit semantics
+4. Handling validation failures with detailed context information (context and the intermediate results of all evaluated nodes)
+5. Formatting error messages with template substitution
+6. Throwing the failure (`fail-fast`) or reporting it through a reporter (`report-fast`, or an instance `reporter`)
 
 The transformed code calls `__testy_validate(testyScript)` with the TestyScript only; the optional `context` parameter defaults to `{}`, so the context consists of the with() values. Regular identifiers in evaluators read the lexical scope directly (closures), not the context.
 
-`__testy_validate` throws the `ValidationError`; it does not itself call a `Formatter` or `Reporter`. Rendering a `ValidationError` is done by the formatters in the same package (`DefaultFormatter`, `GraphFormatter`, see [Graph Formatter](./testy-graph-formatter.md)).
+The Babel plugin adds `instance: <callee>` to the TestyScript when the called Testy instance is bound in scope (`TestyScript.instance?: { config?: TestyConfig }`). `__testy_validate` reads that instance's live configuration: its `name` (to look up the mode with `getInstanceConfig(name)`), `enabled`, `formatter` and `reporter`.
+
+In the default `fail-fast` mode `__testy_validate` throws the `ValidationError` without formatting or printing it. When a reporter applies (the instance `reporter`, else `LogOnlyReporter` in mode `report-fast`), it formats the error (instance `formatter`, else `GraphFormatter` if `format.formatter` is `'graph'`, else `DefaultFormatter`; see [Graph Formatter](./testy-graph-formatter.md)), calls `reporter.report(formatted, error)` and returns `false`.
 
 ## Entry Point
 
@@ -29,9 +33,21 @@ export function __testy_validate(
     );
   }
 
+  // Resolve the calling instance's configuration (live: environment and overrides apply)
+  const instanceConfig = testyScript.instance?.config;
+  const mode = instanceConfig?.name
+    ? getInstanceConfig(instanceConfig.name).mode
+    : getRuntimeConfig().mode;
+
   // Skip if disabled
-  if (testyScript.enabled === false) return true;
-  
+  if (testyScript.enabled === false ||
+      mode === 'disabled' || mode === 'erased' ||
+      (instanceConfig && !instanceConfig.enabled)) {
+    return true;
+  }
+
+  let failure: ValidationError | null = null;
+
   try {
     // First evaluate with expressions to build context (and collect their node results)
     const { context: withContext, results: withResults } = buildWithContextAndResults(testyScript, context);
@@ -47,15 +63,13 @@ export function __testy_validate(
     
     // Check result
     if (!result) {
-      throw new ValidationError(
+      failure = new ValidationError(
         formatErrorMessage(testyScript, withContext),
         testyScript,
         withContext,
         allResults
       );
     }
-    
-    return true;
   } catch (err) {
     // Primary validation failures bubble up
     if (err instanceof ValidationError) {
@@ -88,6 +102,27 @@ export function __testy_validate(
     reportUnexpectedError(unexpectedError);
     throw unexpectedError;
   }
+
+  if (failure) {
+    return reportFailure(failure, instanceConfig, mode);
+  }
+  return true;
+}
+
+// Throw (fail-fast) or format and report a validation failure
+function reportFailure(error: ValidationError, instanceConfig: TestyConfig | undefined, mode: string | undefined): boolean {
+  const reporter = instanceConfig?.reporter ?? (mode === 'report-fast' ? LogOnlyReporter : undefined);
+
+  // Default fail-fast behavior: throw the error itself
+  if (!reporter) {
+    throw error;
+  }
+
+  const formatter: Formatter = instanceConfig?.formatter ??
+    (getRuntimeConfig().format?.formatter === 'graph' ? GraphFormatter : DefaultFormatter);
+
+  reporter.report(formatter.format(error), error);   // may throw (e.g. FailFastReporter)
+  return false;
 }
 
 // Specialized error reporting functions (via the shared logger)
@@ -129,13 +164,11 @@ The `throws` entry of a TestyScript is not evaluated by the runtime yet (*planne
 
 ## Optimized Expression Evaluation Process
 
-The evaluation process uses a bottom-up approach with tuple-based node representation. `__testy_validate` uses `evaluateScriptNodesWithResults`, which returns the root result together with all intermediate results (a result-less `evaluateScriptNodes` variant with the same logic also exists in the module but is not used):
+The evaluation process is lazy and top-down, using the tuple-based node representation. `__testy_validate` uses `evaluateScriptNodesWithResults`, which returns the root result together with the intermediate results of every node that was evaluated. Only the root node is evaluated directly; evaluators read their children through `res[id]`, a `Proxy` that evaluates node `id` on first access and memoizes the value:
 
 ```typescript
 /**
- * Evaluate script nodes in bottom-up order and return both result and all intermediate results.
- * Nodes are evaluated in reverse ID order: the node generator assigns IDs top-down,
- * so every child has a higher ID than its parent and is evaluated first.
+ * Evaluate script nodes and return both result and all intermediate results.
  *
  * @param nodes Script nodes in tuple format
  * @param context Context object
@@ -167,16 +200,27 @@ function evaluateScriptNodesWithResults(
         );
     }
 
-    // Results cache
+    // Results of the nodes that were actually evaluated
     const results: Record<number, any> = {};
+    const inProgress = new Set<number>();
 
-    // Sort node IDs in reverse order (highest to lowest)
-    const nodeIds = Object.keys(nodes)
-        .map(id => parseInt(id, 10))
-        .sort((a, b) => b - a);
+    // Evaluate a node on first access. Evaluators read child values through `res[id]`,
+    // so operands JavaScript would skip (the right side of a short-circuited &&, ||, ??,
+    // or the untaken branch of a ? b : c) are never evaluated and stay absent from `results`.
+    const evaluateNode = (id: number): any => {
+        if (id in results) {
+            return results[id];
+        }
+        if (!(id in nodes)) {
+            return undefined;
+        }
+        if (inProgress.has(id)) {
+            throw new BadValidationExpressionError(`Cyclic reference while evaluating node ${id}`, {
+                details: { nodeId: id }
+            });
+        }
 
-    // Evaluate all nodes in reverse order
-    for (const id of nodeIds) {
+        inProgress.add(id);
         try {
             // Access the eval function at index 2 of the tuple
             const evalFn = nodes[id][EVAL];
@@ -184,9 +228,11 @@ function evaluateScriptNodesWithResults(
                 throw new Error(`Node ${id} has invalid eval function`);
             }
 
-            results[id] = evalFn(context, results);
+            const value = evalFn(context, lazyResults);
+            results[id] = value;
+            return value;
         } catch (err) {
-            // Wrap non-TestyError exceptions and propagate all evaluation errors
+            // Wrap non-TestyError exceptions; errors from nested nodes are already wrapped
             if (!(err instanceof TestyError)) {
                 const error = err instanceof Error ? err : new Error(String(err));
                 throw new NodeEvaluationError(`Failed to evaluate node ${id}`, {
@@ -198,14 +244,38 @@ function evaluateScriptNodesWithResults(
                 });
             }
             throw err;
+        } finally {
+            inProgress.delete(id);
         }
-    }
+    };
 
+    // The `res` argument handed to evaluators: numeric keys evaluate nodes on demand
+    const lazyResults = new Proxy(results, {
+        get(target, key) {
+            if (typeof key === 'string' && /^\d+$/.test(key)) {
+                return evaluateNode(Number(key));
+            }
+            return Reflect.get(target, key);
+        }
+    });
+
+    evaluateNode(rootId);
     return { result: results[rootId], results };
 }
 ```
 
-Every node is evaluated exactly once, including both operands of `&&`, `||` and the branches of method calls. There is no short-circuiting: a guard such as `testy(user && user.name)` with `user === null` fails with a `NodeEvaluationError` (from `res[..].name`) instead of evaluating to `null`.
+Every node is evaluated at most once. Because the generated evaluators use JavaScript's own operators on `res[...]` (`res[2] && res[3]`, `res[2] ?? res[3]`, `res[2] ? res[3] : res[4]`), `&&`, `||`, `??` and `?:` short-circuit: skipped operands, and their sub-expressions, are never evaluated and are absent from `results` and from `error.results`. A guard such as `testy(user && user.name)` with `user === null` therefore fails with a normal `ValidationError` (result `null`), and the formatters show the skipped operand as not evaluated:
+
+```
+testy(user && user.name):
+1. user && user.name → null ✗
+2. user → null ✗
+3. user.name → (not evaluated)
+```
+
+`DefaultFormatter` prints a skipped operand as `N. <expr> → (not evaluated)` (no `✗`, its sub-expressions omitted); `GraphFormatter` prints `└─ <expr> (not evaluated)` without children.
+
+Method calls are generated as `res[calleeId].call(res[objectId], ...args)`, so the callee node (`obj.method`) is evaluated too and `this` is preserved. Expression types without an evaluator (array, object and template literals, `await`, ...) still throw `Unsupported expression: <code>` when evaluated, which surfaces as a `NodeEvaluationError`.
 
 ## Context Building
 
@@ -348,7 +418,7 @@ class ValidationError extends TestyError {
 }
 ```
 
-**Purpose**: These errors should bubble up to application code since they represent actual business rule violations that the application needs to handle.
+**Purpose**: These errors should bubble up to application code since they represent actual business rule violations that the application needs to handle. They are thrown in `fail-fast` mode (the default); in `report-fast` mode or with an instance `reporter` they are passed to the reporter instead.
 
 **Example**: When `age >= minAge` evaluates to false.
 
@@ -366,7 +436,7 @@ class ExpressionSyntaxError extends UserError {} // EXPRESSION_SYNTAX_USER_ERROR
 class ContextError extends UserError {}          // CONTEXT_USER_ERROR
 ```
 
-**Purpose**: These errors indicate the developer is using Testy incorrectly. They should be reported with clear guidance on how to fix the issue. In practice they are raised at build time by the Babel plugin (Layers 3-4); the runtime handles them if they occur.
+**Purpose**: These errors indicate the developer is using Testy incorrectly. They should be reported with clear guidance on how to fix the issue. In practice they are raised at build time (Layers 2-4) and fail the build; the runtime handles them if they occur.
 
 **Examples**:
 - Template variable that is not a valid identifier (e.g. `#{user.age}`)
@@ -430,7 +500,7 @@ At runtime:
 3. **UserError**: Report with clear guidance (logged as `Testy Usage Error`) and return `true`.
 4. **Any other error**: Wrap in `UnexpectedError`, report (logged as `Testy Internal Error`), and re-throw.
 
-(At build time the Babel plugin instead logs user and internal errors and continues; see [Transformation Architecture](./testy-transformation-architecture.md).)
+(At build time the Babel plugin instead fails the build with a code frame for user and internal errors; see [Transformation Architecture](./testy-transformation-architecture.md).)
 
 ## Implementation Example
 
@@ -492,10 +562,11 @@ __testy_validate({
 //    withContext = { age: 16, required: 18 }
 //    withResults = { 6: 16, 7: { age: 16 }, 8: user, 9: 18, 10: config }
 //
-// 2. Evaluate main expression bottom-up (5, 4, 3, 2, 1)
+// 2. Evaluate main expression lazily from the root: node 1 reads res[2]
+//    (which reads res[3], which reads res[4]) and then res[5]
 //    result = false (16 >= 18)
 //
-// 3. Throw ValidationError
+// 3. Throw ValidationError (default fail-fast mode; no instance in this script)
 //    message:      "User age 16 must be at least 18"
 //    failedTarget: the TestyScript above
 //    context:      { age: 16, required: 18 }
@@ -510,13 +581,13 @@ The TestyScript format and its evaluation process provide several performance be
 
 1. **Memory Efficiency**: The tuple-based node representation `[parent, loc, eval]` is more memory-efficient than the object-based representation.
 
-2. **Bottom-Up Evaluation**: The evaluation process uses a bottom-up approach, evaluating nodes in reverse ID order to ensure all children are evaluated before their parents. This is more efficient than recursive traversal. (Trade-off: no short-circuit evaluation, see above.)
+2. **Lazy Evaluation**: Only the root node is evaluated directly; children are evaluated on first access through `res[id]`. Operands skipped by `&&`, `||`, `??` and `?:` are never evaluated, matching JavaScript semantics.
 
 3. **Reduced Property Access**: Accessing tuple elements by index is faster than accessing object properties by name.
 
 4. **Specialized Evaluators**: Each node has a specialized evaluator function that is optimized for its specific type.
 
-5. **Result Caching**: The results of evaluating each node are stored in `results` and reused by parent nodes, so no node is evaluated twice; the same map is attached to the `ValidationError` for error reporting.
+5. **Result Caching**: The results of evaluating each node are memoized in `results`, so no node is evaluated twice; the same map (evaluated nodes only) is attached to the `ValidationError` for error reporting.
 
 ## See Also
 

@@ -8,7 +8,7 @@
 import * as t from '@babel/types';
 import { NodePath } from '@babel/traverse';
 import { getLogger } from '@cmdr-dev/testy-shared';
-import { TestyAST } from '@cmdr-dev/testy-core';
+import { TestyAST, TestyError, DslSyntaxError } from '@cmdr-dev/testy-core';
 
 // Module logger
 const logger = getLogger('babel-plugin:babel-to-testy-ast');
@@ -16,15 +16,15 @@ const logger = getLogger('babel-plugin:babel-to-testy-ast');
 /**
  * Transform a Babel AST node representing a testy() call into a TestyAST structure.
  *
- * @param path The NodePath of the testy() call
- * @returns The TestyAST structure or null if not a valid testy() call
+ * @param path The NodePath of the testy() call (already identified as a Testy call)
+ * @returns The TestyAST structure
+ * @throws DslSyntaxError if the call or its chain is malformed
  */
-export function babelToTestyAST(path: NodePath<t.CallExpression>): TestyAST | null {
+export function babelToTestyAST(path: NodePath<t.CallExpression>): TestyAST {
     try {
-        // Basic sanity check - must be a call expression with a single argument
-        if (!path.isCallExpression() || path.node.arguments.length !== 1) {
-            logger.debug('Not a valid call expression with a single argument');
-            return null;
+        // A Testy call takes exactly one argument: the validation expression
+        if (path.node.arguments.length !== 1) {
+            throw new Error(`expected exactly one argument (the validation expression), got ${path.node.arguments.length}`);
         }
 
         // Get the testy(<expression_nodes>)
@@ -82,9 +82,14 @@ export function babelToTestyAST(path: NodePath<t.CallExpression>): TestyAST | nu
 
         return testyAST;
     } catch (err: unknown) {
+        if (err instanceof TestyError) {
+            throw err;
+        }
         const error = err instanceof Error ? err : new Error(String(err));
-        logger.error(`Error transforming to TestyAST: ${error.message}`);
-        return null;
+        throw new DslSyntaxError(`Invalid Testy call: ${error.message}`, {
+            cause: error,
+            details: { location: getLocation(path) }
+        });
     }
 }
 
