@@ -23,7 +23,7 @@ export interface LogFormatter {
  * Default formatter implementation
  */
 export const defaultFormatter: LogFormatter = {
-    format(level: LogLevel, name: string, message: string, meta?: Record<string, any>): string {
+    format(level: LogLevel, name: string, message: string, _meta?: Record<string, any>): string {
         return `[${level.toUpperCase()}] [${name}] ${message}`;
     }
 };
@@ -40,7 +40,7 @@ export interface LogWriter {
  */
 export const consoleWriter: LogWriter = {
     write(formatted: string, level: LogLevel, meta?: Record<string, any>): void {
-        const consoleMethod = (console[level as keyof Console] as Function) || console.log;
+        const consoleMethod = (console[level as keyof Console] as (...args: unknown[]) => void) || console.log;
 
         if (meta) {
             consoleMethod(formatted);
@@ -52,12 +52,24 @@ export const consoleWriter: LogWriter = {
 };
 
 /**
+ * Default log level for loggers created without an explicit level.
+ * Reads TESTY_LOG_LEVEL (debug | info | warn | error); defaults to 'warn' so
+ * library internals stay quiet in consumer applications.
+ */
+export function getDefaultLogLevel(): LogLevel {
+    // `process` does not exist in browser bundles
+    const fromEnv = typeof process !== 'undefined' ? process.env?.TESTY_LOG_LEVEL?.toLowerCase() : undefined;
+    const levels = Object.values(LogLevel) as string[];
+    return fromEnv && levels.includes(fromEnv) ? (fromEnv as LogLevel) : LogLevel.WARN;
+}
+
+/**
  * Logger class for handling log entries.
  */
 export class Logger {
     constructor(
         private name: string,
-        private level: LogLevel = LogLevel.DEBUG,
+        private level: LogLevel = getDefaultLogLevel(),
         private formatter: LogFormatter = defaultFormatter,
         private writer: LogWriter = consoleWriter
     ) {}

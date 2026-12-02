@@ -107,44 +107,6 @@ export function __testy_validate(testyScript: TestyScript | undefined, context: 
 
 
 /**
- * Build context from with expressions.
- *
- * @param testyScript The TestyScript
- * @param outerContext Outer context object
- * @returns Combined context object
- */
-function buildWithContext(testyScript: TestyScript, outerContext: Record<string, any>): Record<string, any> {
-    const context = { ...outerContext };
-
-    // Evaluate each with expression
-    for (const withExpr of testyScript.with) {
-        try {
-            const result = evaluateScriptNodes(withExpr.nodes, context);
-            context[withExpr.name] = result;
-        } catch (err: unknown) {
-            // Wrap non-TestyError exceptions
-            if (!(err instanceof TestyError)) {
-                const error = err instanceof Error ? err : new Error(String(err));
-                throw new ContextEvaluationError(`Failed to evaluate with expression: ${withExpr.name}`,
-                    {
-                        cause: err,
-                        details: {
-                            withExpression: withExpr.name,
-                            code: withExpr.code,
-                            originalError: error
-                        }
-                    });
-            }
-
-            // Re-throw TestyError
-            throw err;
-        }
-    }
-
-    return context;
-}
-
-/**
  * Build context from with expressions and return both context and all evaluation results.
  *
  * @param testyScript The TestyScript
@@ -185,97 +147,6 @@ function buildWithContextAndResults(testyScript: TestyScript, outerContext: Reco
     return { context, results: allResults };
 }
 
-
-/**
- * Evaluate script nodes in bottom-up order.
- * This evaluates nodes in reverse ID order to ensure all children are evaluated
- * before their parents, which is more efficient than recursive traversal.
- *
- * @param nodes Script nodes in tuple format
- * @param context Context object
- * @returns Evaluation result
- */
-function evaluateScriptNodes(
-    nodes: TestyScriptNodes,
-    context: Record<string, any>
-): any {
-    logger.debug('Evaluating script nodes:', {
-        nodeCount: Object.keys(nodes).length,
-        firstNode: Object.keys(nodes).length > 0 ?
-            JSON.stringify(nodes[Object.keys(nodes)[0] as unknown as number], (key, value) => {
-                return typeof value === 'function' ? '[Function]' : value;
-            }) : 'none',
-        context: Object.keys(context)
-    });
-
-    // Find root node (node with null parent)
-    let rootId: number | null = null;
-
-    // First try to find a node with parent === null
-    for (const id in nodes) {
-        if (nodes[id][PARENT] === null) {
-            rootId = parseInt(id, 10);
-            logger.debug(`Found root node with ID ${rootId}`);
-            break;
-        }
-    }
-
-    // If no root node found, use the first node as root (for backward compatibility)
-    if (rootId === null && Object.keys(nodes).length > 0) {
-        rootId = parseInt(Object.keys(nodes)[0], 10);
-        logger.debug(`No explicit root node found, using first node with ID ${rootId}`);
-    }
-
-    if (rootId === null) {
-        logger.error('No root node found in expression', { nodes });
-        throw new BadValidationExpressionError(
-            'No root node found in expression', { details: { nodes } }
-        );
-    }
-
-    // Results cache
-    const results: Record<number, any> = {};
-
-    // Sort node IDs in reverse order (highest to lowest)
-    const nodeIds = Object.keys(nodes)
-        .map(id => parseInt(id, 10))
-        .sort((a, b) => b - a);
-
-    logger.debug(`Evaluating ${nodeIds.length} nodes in reverse order, root ID: ${rootId}`);
-
-    // Evaluate all nodes in reverse order
-    for (const id of nodeIds) {
-        try {
-            // Access the eval function at index 2 of the tuple
-            const evalFn = nodes[id][EVAL];
-            if (typeof evalFn !== 'function') {
-                logger.error(`Node ${id} has invalid eval function:`, nodes[id]);
-                throw new Error(`Node ${id} has invalid eval function`);
-            }
-
-            results[id] = evalFn(context, results);
-            logger.debug(`Node ${id} evaluated to:`, results[id]);
-        } catch (err: unknown) {
-            logger.error(`Error evaluating node ${id}:`, err as Record<string, any>);
-
-            // Wrap non-TestyError exceptions and propagate all evaluation errors
-            if (!(err instanceof TestyError)) {
-                const error = err instanceof Error ? err : new Error(String(err));
-                throw new NodeEvaluationError(`Failed to evaluate node ${id}`, {
-                    cause: error,
-                    details: {
-                        nodeId: id,
-                        originalError: error
-                    }
-                });
-            }
-            throw err;
-        }
-    }
-
-    logger.debug(`Evaluation complete, returning result from root node ${rootId}:`, results[rootId]);
-    return results[rootId];
-}
 
 /**
  * Evaluate script nodes and return both result and all intermediate results.
@@ -383,7 +254,7 @@ function formatErrorMessage(testyScript: TestyScript, context: Record<string, an
     // Process #{variable} placeholders and resolve to actual values
     return testyScript.msg.template.replace(/#\{([^}]+)\}/g, (match, varName) => {
         // Check if variable exists in context
-        if (context.hasOwnProperty(varName)) {
+        if (Object.hasOwn(context, varName)) {
             const value = context[varName];
             return typeof value === 'string' ? value : String(value);
         } else {
@@ -429,8 +300,6 @@ function reportUnexpectedError(error: InternalError): void {
  * @returns A helpful guidance message
  */
 function getErrorGuidance(error: UserError): string {
-    const errorName = error.constructor.name;
-
     switch (error.code) {
         case ErrorCodes.DSL_SYNTAX_USER_ERROR:
             return 'Check the order of your chain methods. The correct order is: testy() → msg() → with() → throws()';

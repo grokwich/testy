@@ -12,7 +12,7 @@ import { TestyTarget } from '@cmdr-dev/testy-core';
 import { describe, expect, it } from 'vitest';
 import { generateValidateCall } from './testy-script-generator.js';
 
-describe('L4: TestyScript Generator', () => {
+describe('L5: TestyScript Generator', () => {
     describe('Basic Functionality', () => {
         it('should generate a __testy_validate call expression', () => {
             // Create a minimal TestyTarget

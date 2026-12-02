@@ -3,7 +3,7 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { assert, testy, createTesty, TestyFunction } from './index.js';
+import { assert, testy, createTesty } from './index.js';
 
 describe('@cmdr-dev/testy package', () => {
     describe('default instances', () => {

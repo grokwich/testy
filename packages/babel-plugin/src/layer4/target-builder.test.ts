@@ -13,7 +13,6 @@ import {
     DslSyntaxError,
     ErrorCodes,
     InternalError,
-    NodeEvaluationError,
     TestyAST,
     TransformationError,
     UserError
@@ -469,15 +468,17 @@ describe('L4: Testy Target Builder', () => {
                     },
                     {
                         name: 'max',
-                        // The second with references the first one (which is fine)
-                        expression: 'value + 10',
-                        loc: [3, 1]
+                        // The second with references the first one via ctx (which is fine)
+                        expression: 'ctx.value + 10',
+                        loc: [3, 1],
+                        isContextArrow: true
                     },
                     {
                         name: 'min',
-                        // This with references a later with expression - should error
-                        expression: 'threshold',
-                        loc: [4, 1]
+                        // This with references a later with expression via ctx - should error
+                        expression: 'ctx.threshold',
+                        loc: [4, 1],
+                        isContextArrow: true
                     },
                     {
                         name: 'threshold',
@@ -495,8 +496,8 @@ describe('L4: Testy Target Builder', () => {
             // Create with nodes
             const withNodes: ExprNodes[] = [
                 { 1: createExprNode('x', null) },
-                { 1: createExprNode('value + 10', null) },
-                { 1: createExprNode('threshold', null) },
+                { 1: createExprNode('ctx.value + 10', null) },
+                { 1: createExprNode('ctx.threshold', null) },
                 { 1: createExprNode('42', null) }
             ];
 
@@ -509,6 +510,24 @@ describe('L4: Testy Target Builder', () => {
                 expect((error as UserError).code).toBe(ErrorCodes.CONTEXT_USER_ERROR);
                 expect((error as UserError).message).toContain('which is defined later in the chain');
             }
+        });
+
+        it('should not treat substrings of plain with() expressions as references', () => {
+            // `user.age` contains the letter "a" but cannot reference with("a"): only ctx.<name> can
+            const testyAST: TestyAST = {
+                validation: { expression: 'ctx.age > 1', loc: [1, 1], isContextArrow: true },
+                with: [
+                    { name: 'age', expression: 'user.age', loc: [2, 1] },
+                    { name: 'a', expression: '1', loc: [3, 1] }
+                ]
+            };
+            const testyNodes: ExprNodes = { 1: createExprNode('ctx.age > 1', null) };
+            const withNodes: ExprNodes[] = [
+                { 2: createExprNode('user.age', null) },
+                { 3: createExprNode('1', null) }
+            ];
+
+            expect(() => buildTestyTarget(testyAST, testyNodes, withNodes)).not.toThrow();
         });
     });
 

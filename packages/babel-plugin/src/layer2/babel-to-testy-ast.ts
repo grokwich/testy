@@ -9,7 +9,6 @@ import * as t from '@babel/types';
 import { NodePath } from '@babel/traverse';
 import { getLogger } from '@cmdr-dev/testy-shared';
 import { TestyAST } from '@cmdr-dev/testy-core';
-import { isTestyCall } from './ast-finder.js';
 
 // Module logger
 const logger = getLogger('babel-plugin:babel-to-testy-ast');
@@ -111,24 +110,45 @@ function processChainMethods(rootPath: NodePath, testyAST: TestyAST): void {
  * @param visitor Function to call on each chain node
  */
 function traverseCallChain(startPath: NodePath, visitor: (path: NodePath) => void): void {
-    let currentPath: NodePath | null = startPath.parentPath;
-
-    // Start traversing parent paths looking for chain methods
-    while (currentPath) {
-        if (isDslMethod(currentPath)) {
-            visitor(currentPath);
-            currentPath = currentPath.parentPath;
-        } else {
-            // If it's not a chain method, check if it's part of a chained expression
-            if (currentPath.isExpressionStatement()) {
-                // End of the call.chain (the whole testy().method1().method2() expression)
-                break;
-            } else {
-                // Continue traversing up if it might be part of a larger expression
-                currentPath = currentPath.parentPath;
-            }
-        }
+    let current: NodePath = startPath;
+    let next = getNextChainCall(current);
+    while (next) {
+        visitor(next);
+        current = next;
+        next = getNextChainCall(current);
     }
+}
+
+/**
+ * Given a call in a testy chain, return the directly chained DSL call
+ * (`<call>.msg(...)`, `.with(...)`, `.throws(...)`), or null at the end of the chain.
+ * Only follows `call.method(...)` links, so it never leaves the chain itself
+ * (e.g. never climbs out of an enclosing callback or unrelated outer call chain).
+ */
+function getNextChainCall(callPath: NodePath): NodePath | null {
+    const member = callPath.parentPath;
+    if (!member || !member.isMemberExpression() || member.node.object !== callPath.node) {
+        return null;
+    }
+    const call = member.parentPath;
+    if (!call || !call.isCallExpression() || call.node.callee !== member.node || !isDslMethod(call)) {
+        return null;
+    }
+    return call;
+}
+
+/**
+ * Return the outermost call of the DSL chain that starts at the testy() call,
+ * e.g. the `.with(...)` call in `testy(x).msg("m").with("a", a)`.
+ */
+export function getChainEndPath(testyCallPath: NodePath): NodePath {
+    let current: NodePath = testyCallPath;
+    let next = getNextChainCall(current);
+    while (next) {
+        current = next;
+        next = getNextChainCall(current);
+    }
+    return current;
 }
 
 /**
@@ -197,44 +217,45 @@ function processChainMethod(path: NodePath, testyAST: TestyAST): void {
             };
             break;
 
-        case 'with':
-            if (args.length < 2 || !t.isStringLiteral(args[0].node)) {
-                throw new Error('with() requires a string name and value');
-            }
-
-            // Check if the with expression is a context arrow function
-            let withIsContextArrow = false;
-            let withExpression = '';
-            const withValueArg = args[1];
-
-            if (t.isArrowFunctionExpression(withValueArg.node) &&
-                withValueArg.node.params.length === 1 &&
-                t.isIdentifier(withValueArg.node.params[0]) &&
-                withValueArg.node.params[0].name === 'ctx') {
-
-                // It's a context arrow function
-                withIsContextArrow = true;
-
-                // Get the body of the arrow function
-                if (t.isExpression(withValueArg.node.body)) {
-                    // If the body is an expression, use it directly
-                    withExpression = withValueArg.get('body').toString();
-                } else {
-                    // If it's a block statement, we can't handle it yet
-                    throw new Error('Arrow function with block body not supported');
+        case 'with': {
+                if (args.length < 2 || !t.isStringLiteral(args[0].node)) {
+                    throw new Error('with() requires a string name and value');
                 }
-            } else {
-                // Regular expression
-                withExpression = withValueArg.toString();
-            }
 
-            testyAST.with.push({
-                name: args[0].node.value,
-                expression: withExpression,
-                loc: getLocation(args[1]),
-                isContextArrow: withIsContextArrow
-            });
-            break;
+                // Check if the with expression is a context arrow function
+                let withIsContextArrow = false;
+                let withExpression: string;
+                const withValueArg = args[1];
+
+                if (t.isArrowFunctionExpression(withValueArg.node) &&
+                    withValueArg.node.params.length === 1 &&
+                    t.isIdentifier(withValueArg.node.params[0]) &&
+                    withValueArg.node.params[0].name === 'ctx') {
+
+                    // It's a context arrow function
+                    withIsContextArrow = true;
+
+                    // Get the body of the arrow function
+                    if (t.isExpression(withValueArg.node.body)) {
+                        // If the body is an expression, use it directly
+                        withExpression = withValueArg.get('body').toString();
+                    } else {
+                        // If it's a block statement, we can't handle it yet
+                        throw new Error('Arrow function with block body not supported');
+                    }
+                } else {
+                    // Regular expression
+                    withExpression = withValueArg.toString();
+                }
+
+                testyAST.with.push({
+                    name: args[0].node.value,
+                    expression: withExpression,
+                    loc: getLocation(args[1]),
+                    isContextArrow: withIsContextArrow
+                });
+                break;
+        }
 
         case 'throws':
             if (args.length < 1) {

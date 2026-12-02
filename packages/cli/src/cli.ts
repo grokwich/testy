@@ -5,11 +5,12 @@
 
 import { Command } from 'commander';
 import chalk from 'chalk';
+import * as path from 'path';
 import { transformFiles, printSummary, TransformConfig } from './transform.js';
 import { generateConfig, ConfigGeneratorOptions } from './config-generator.js';
-import { getLogger, resetConfig } from '@cmdr-dev/testy-shared';
+import { getLogger, LogLevel, resetConfig } from '@cmdr-dev/testy-shared';
 
-const logger = getLogger('testy-cli');
+const logger = getLogger('testy-cli', LogLevel.INFO);
 
 /**
  * Create and configure the CLI program.
@@ -133,9 +134,14 @@ export function createProgram(): Command {
                 console.log(chalk.green(`\n✅ Configuration file generated successfully!`));
                 console.log(`\nFile: ${chalk.cyan(outputPath)}`);
                 console.log(`\nTo use this configuration in your application:`);
-                console.log(`\n  ${chalk.yellow(`import config from '${outputPath.replace(/\\/g, '/')}';`)}`);
+                const relativePath = path.relative(process.cwd(), outputPath);
+                const importPath = (path.isAbsolute(relativePath) ? relativePath : './' + relativePath)
+                    .replace(/\\/g, '/')
+                    .replace(/\.ts$/, '.js');
+                const importAttr = importPath.endsWith('.json') ? " with { type: 'json' }" : '';
+                console.log(`\n  ${chalk.yellow(`import config from '${importPath}'${importAttr};`)}`);
                 console.log(`  ${chalk.yellow(`import { overrideTestyConfig } from '@cmdr-dev/testy-shared';`)}`);
-                console.log(`  ${chalk.yellow(`overrideTestyConfig(config);`)}`);
+                console.log(`  ${chalk.yellow(`overrideTestyConfig(config.runtime);`)}`);
 
             } catch (error: any) {
                 logger.error(`Config generation failed: ${error.message}`);

@@ -9,6 +9,7 @@ import { NodePath } from '@babel/traverse';
 import traverse from '@babel/traverse';
 import { getLogger, getBabelConfig } from '@cmdr-dev/testy-shared';
 
+
 // Module logger
 const logger = getLogger('babel-plugin:ast-finder');
 
@@ -147,7 +148,7 @@ export function isTestyCall(path: NodePath): boolean {
     const isDirectImport = testyBindings.directImports.has(name);
 
     // Always log for debugging
-    console.log(`Checking if ${name}() is a Testy call:`, {
+    logger.debug(`Checking if ${name}() is a Testy call:`, {
         name,
         isOfficialFactory,
         isConventionalInstance,
@@ -211,7 +212,7 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
                     else if (CONVENTIONAL_INSTANCES.includes(importedName)) {
                         // Add directly to conventionalInstances since these are pre-created instances
                         conventionalInstances.add(localName);
-                        console.log(`Added conventional Testy instance: ${localName} (imported as ${importedName})`);
+                        logger.debug(`Added conventional Testy instance: ${localName} (imported as ${importedName})`);
                     }
                 });
             }
@@ -233,7 +234,7 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
 
             // DIRECT IMPORT HANDLING (configurable)
             if (config.directImports.modulePatterns.some(pattern => source.includes(pattern))) {
-                console.log(`Found import from module matching directImports pattern: ${source}`);
+                logger.debug(`Found import from module matching directImports pattern: ${source}`);
                 path.node.specifiers.forEach(specifier => {
                     if (specifier.local) {
                         const localName = specifier.local.name;
@@ -252,12 +253,12 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
                             if (config.directImports.functionNames.some(name =>
                                 importedName === name || importedName.includes(name))) {
                                 directImports.add(localName);
-                                console.log(`Added direct import: ${localName} (matched function name)`);
+                                logger.debug(`Added direct import: ${localName} (matched function name)`);
                             }
                         } else {
                             // If no functionNames defined, add all imports from matching modules
                             directImports.add(localName);
-                            console.log(`Added direct import: ${localName} (no function name filter)`);
+                            logger.debug(`Added direct import: ${localName} (no function name filter)`);
                         }
                     }
                 });
@@ -304,7 +305,7 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
                                 else if (CONVENTIONAL_INSTANCES.includes(importedName)) {
                                     // Add directly to conventionalInstances since these are pre-created instances
                                     conventionalInstances.add(localName);
-                                    console.log(`Added conventional Testy instance: ${localName} (imported as ${importedName})`);
+                                    logger.debug(`Added conventional Testy instance: ${localName} (imported as ${importedName})`);
                                 }
                             }
                         }
@@ -346,7 +347,7 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
 
             // DIRECT IMPORT HANDLING (configurable)
             if (config.directImports.modulePatterns.some(pattern => source.includes(pattern))) {
-                console.log(`Found import from module matching directImports pattern: ${source}`);
+                logger.debug(`Found import from module matching directImports pattern: ${source}`);
 
                 // For object destructuring: const { assert, testy } = require('./testies')
                 if (t.isObjectPattern(path.node.id)) {
@@ -363,12 +364,12 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
                                 if (config.directImports.functionNames.some(name =>
                                     importedName === name || importedName.includes(name))) {
                                     directImports.add(localName);
-                                    console.log(`Added direct import: ${localName} (matched function name)`);
+                                    logger.debug(`Added direct import: ${localName} (matched function name)`);
                                 }
                             } else {
                                 // If no functionNames defined, add all imports from matching modules
                                 directImports.add(localName);
-                                console.log(`Added direct import: ${localName} (no function name filter)`);
+                                logger.debug(`Added direct import: ${localName} (no function name filter)`);
                             }
                         }
                     });
@@ -399,14 +400,14 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
                                         if (memberPath.parent && t.isVariableDeclarator(memberPath.parent) &&
                                             t.isIdentifier(memberPath.parent.id)) {
                                             directImports.add(memberPath.parent.id.name);
-                                            console.log(`Added direct import via assignment: ${memberPath.parent.id.name}`);
+                                            logger.debug(`Added direct import via assignment: ${memberPath.parent.id.name}`);
                                         }
                                         // For direct usage in call expressions
                                         else if (memberPath.parent && t.isCallExpression(memberPath.parent) &&
                                                 memberPath.parent.callee === memberPath.node) {
                                             // We can't add this directly to directImports since it's not a variable
                                             // But we can mark the call site as a Testy call
-                                            console.log(`Identified direct member call: ${moduleName}.${propName}()`);
+                                            logger.debug(`Identified direct member call: ${moduleName}.${propName}()`);
                                             // This is handled separately in isTestyCall
                                         }
                                     }

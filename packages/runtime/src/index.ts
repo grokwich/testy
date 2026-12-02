@@ -30,7 +30,7 @@ export const FailFastReporter: import('@cmdr-dev/testy-core').Reporter = {
  * Log-only reporter for production - reports but doesn't throw.
  */
 export const LogOnlyReporter: import('@cmdr-dev/testy-core').Reporter = {
-    report(formattedMessage: string, error: import('@cmdr-dev/testy-core').ValidationError): void {
+    report(formattedMessage: string, _error: import('@cmdr-dev/testy-core').ValidationError): void {
         console.error(formattedMessage);
         // In production, we might also want to send to monitoring/alerting
         // but we don't throw - execution continues

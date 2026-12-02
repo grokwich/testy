@@ -2,20 +2,16 @@
  * Tests for the unified Testy configuration system
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
     getResolvedConfig,
     getRuntimeConfig,
-    getBabelConfig,
-    getCliConfig,
     setTestyEnvironment,
     overrideTestyConfig,
     registerInstance,
     getInstanceConfig,
     getRegisteredInstances,
-    initTesty,
-    resetConfig,
-    TestyInstanceConfig
+    resetConfig
 } from './config.js';
 
 describe('Unified Testy Configuration System', () => {
@@ -38,7 +34,7 @@ describe('Unified Testy Configuration System', () => {
 
             // Test against actual values from default config
             expect(config.runtime.mode).toBe('fail-fast');
-            expect(config.runtime.format?.colors).toBe(true);
+            expect(config.runtime.format?.colors).toBe('auto');
             expect(config.runtime.format?.formatter).toBe('default');
             expect(config.babel.debug.logBindingResolution).toBe(false);
             expect(config.cli.defaultModuleFormat).toBe('auto');
@@ -49,7 +45,6 @@ describe('Unified Testy Configuration System', () => {
         it('should apply production environment overrides', () => {
             setTestyEnvironment('production');
 
-            const config = getResolvedConfig();
             const testyConfig = getInstanceConfig('testy');
             const assertConfig = getInstanceConfig('assert');
 
@@ -212,6 +207,26 @@ describe('Unified Testy Configuration System', () => {
 
             // Should not throw when getting config
             expect(() => getResolvedConfig()).not.toThrow();
+        });
+    });
+
+    describe('Regression: override caching and environment merging', () => {
+        it('should apply overrides made after config was already resolved', () => {
+            expect(getRuntimeConfig().format?.formatter).toBe('default');
+            overrideTestyConfig({ format: { formatter: 'graph' } });
+            expect(getRuntimeConfig().format?.formatter).toBe('graph');
+        });
+
+        it('should apply runtime settings from an environment entry (local -> graph formatter)', () => {
+            setTestyEnvironment('local');
+            expect(getRuntimeConfig().format?.formatter).toBe('graph');
+        });
+
+        it('should not leak instance entries into runtime config', () => {
+            setTestyEnvironment('production');
+            expect(Object.keys(getRuntimeConfig()).sort()).toEqual(['format', 'mode']);
+            expect(getInstanceConfig('testy')).toEqual({ mode: 'erased', enabled: false });
+            expect(getInstanceConfig('assert')).toEqual({ mode: 'report-fast', enabled: true });
         });
     });
 });

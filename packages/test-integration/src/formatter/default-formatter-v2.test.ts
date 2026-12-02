@@ -7,7 +7,7 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import { overrideTestyConfig, resetConfig } from '@cmdr-dev/testy-shared';
-import { hasAnsiColors, stripAnsi } from '@cmdr-dev/testy-test-utils';
+import { hasAnsiColors } from '@cmdr-dev/testy-test-utils';
 import { DefaultFormatter } from '@cmdr-dev/testy-runtime';
 import { expectTransformEvalToThrowValidationError } from '../validation-testing.js';
 

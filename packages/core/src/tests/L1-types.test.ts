@@ -12,8 +12,7 @@ import {
     ExprNodes,
     TestyTarget,
     TestyScript,
-    TestyConfig,
-    TestyDSL
+    TestyConfig
 } from '../layer1/types.js';
 import { ValidationError } from '../layer1/errors.js';
 import { createTesty } from '../index.js';

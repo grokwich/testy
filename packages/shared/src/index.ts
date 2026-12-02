@@ -13,6 +13,11 @@ export * from './logger.js';
 export * from './config.js';
 
 /**
+ * Re-export the default configuration (used e.g. by the CLI config generator)
+ */
+export { defaultTestyConfig } from './default-config.js';
+
+/**
  * Re-export color utilities
  */
 export * from './color-utils.js';

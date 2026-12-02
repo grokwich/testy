@@ -26,7 +26,7 @@ export function formatMessageWithVariables(message: string, context: Record<stri
     // Process #{variable} placeholders in the message body
     const formattedBody = messageBody.replace(/#\{([^}]+)\}/g, (match, varName) => {
         // Check if variable exists in context
-        if (context.hasOwnProperty(varName)) {
+        if (Object.hasOwn(context, varName)) {
             // Resolve with actual value
             const value = context[varName];
             return typeof value === 'string' ? value : String(value);
@@ -57,7 +57,7 @@ export function formatMessageWithVariablesColored(message: string, context: Reco
     // Process #{variable} placeholders in the message body
     const formattedBody = messageBody.replace(/#\{([^}]+)\}/g, (match, varName) => {
         // Check if variable exists in context
-        if (context.hasOwnProperty(varName)) {
+        if (Object.hasOwn(context, varName)) {
             // Resolve with actual value and highlight in yellow
             const value = context[varName];
             const formattedValue = typeof value === 'string' ? value : String(value);

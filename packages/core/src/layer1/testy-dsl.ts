@@ -21,7 +21,7 @@ const shownErrorModules = new Set<string>();
  * @param predicateExpr The predicate expression to validate
  * @returns A TestyDSL instance (but will throw an error first)
  */
-export function testy(predicateExpr: any): TestyDSL {
+export function testy(_predicateExpr: any): TestyDSL {
     // Get current module info from stack trace
     const stack = new Error().stack || '';
     const moduleMatch = stack.match(/at\s+(.+)\s+\((.+\.js):(\d+):(\d+)\)/);
@@ -50,8 +50,9 @@ export function testy(predicateExpr: any): TestyDSL {
             '   verify(condition)\n\n' +
             '3. Directly imported from your module: import { verify } from "./my-testies"\n' +
             '   verify(condition)\n\n' +
-            'You can configure custom patterns in .testy.json.\n\n' +
-            'For detailed binding resolution logging, set debug.logBindingResolution: true in your config.'
+            'The recognized module patterns and function names come from the Testy configuration\n' +
+            '(babel.clientFactories and babel.directImports in the default config).\n\n' +
+            'For detailed binding resolution logging, run the build with TESTY_LOG_LEVEL=debug.'
         );
     } else {
         // Simpler subsequent error for the same module
@@ -216,7 +217,8 @@ class TestyDSLImpl implements TestyDSL {
                 }
                 throw new Error(
                     `Expected error of type ${this.expectedError.name}, ` +
-                    `but got ${error.constructor.name}: ${error.message}`
+                    `but got ${error.constructor.name}: ${error.message}`,
+                    { cause: err }
                 );
             }
 

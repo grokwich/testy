@@ -8,12 +8,13 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { glob } from 'glob';
 import chalk from 'chalk';
-import { getLogger } from '@cmdr-dev/testy-shared';
+import { getLogger, LogLevel } from '@cmdr-dev/testy-shared';
 
 // Import the Babel plugin
 import testyPlugin from '@cmdr-dev/testy-babel-plugin';
 
-const logger = getLogger('testy-cli:transform');
+// CLI messages are user-facing output, so they log at INFO regardless of the library default
+const logger = getLogger('testy-cli:transform', LogLevel.INFO);
 
 /**
  * Configuration options for the transformation process.

@@ -39,9 +39,6 @@ export function transformJsCode(
         throw new Error(`Babel transformation failed: ${dslCode}`);
     }
 
-    // The transformed code should be a TestyScript object literal
-    console.log(`Transformed code: \n>>>\n${result.code}\n<<<`);
-
     return result.code;
 }
 

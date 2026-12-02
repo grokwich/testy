@@ -6,10 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     Logger,
     LogLevel,
+    getDefaultLogLevel,
     LogFormatter,
     LogWriter,
     defaultFormatter,
-    consoleWriter,
     getLogger
 } from './logger.js';
 
@@ -34,7 +34,7 @@ describe('Logger', () => {
     });
 
     it('should log messages at different levels', () => {
-        const logger = new Logger('test');
+        const logger = new Logger('test', LogLevel.DEBUG);
 
         logger.debug('Debug message');
         logger.info('Info message');
@@ -62,7 +62,7 @@ describe('Logger', () => {
     });
 
     it('should log messages with metadata', () => {
-        const logger = new Logger('test');
+        const logger = new Logger('test', LogLevel.DEBUG);
         const meta = { key: 'value', count: 42 };
 
         logger.info('Message with metadata', meta);
@@ -98,7 +98,7 @@ describe('Logger', () => {
     });
 
     it('should create logger with factory function', () => {
-        const logger = getLogger('factory-test');
+        const logger = getLogger('factory-test', LogLevel.DEBUG);
         logger.info('Factory created');
 
         expect(console.info).toHaveBeenCalledWith('[INFO] [factory-test] Factory created');
@@ -120,5 +120,31 @@ describe('Logger', () => {
 
         expect(mockWrite).toHaveBeenCalledTimes(1);
         expect(mockWrite).toHaveBeenCalledWith('custom-factory/error: Should log', LogLevel.ERROR, undefined);
+    });
+
+    describe('default level', () => {
+        const original = process.env.TESTY_LOG_LEVEL;
+        afterEach(() => {
+            if (original === undefined) delete process.env.TESTY_LOG_LEVEL;
+            else process.env.TESTY_LOG_LEVEL = original;
+        });
+
+        it('defaults to warn so debug/info stay silent', () => {
+            delete process.env.TESTY_LOG_LEVEL;
+            const logger = new Logger('quiet');
+            logger.debug('hidden');
+            logger.info('hidden');
+            logger.warn('shown');
+            expect(console.debug).not.toHaveBeenCalled();
+            expect(console.info).not.toHaveBeenCalled();
+            expect(console.warn).toHaveBeenCalledWith('[WARN] [quiet] shown');
+        });
+
+        it('honors TESTY_LOG_LEVEL', () => {
+            process.env.TESTY_LOG_LEVEL = 'DEBUG';
+            expect(getDefaultLogLevel()).toBe(LogLevel.DEBUG);
+            process.env.TESTY_LOG_LEVEL = 'bogus';
+            expect(getDefaultLogLevel()).toBe(LogLevel.WARN);
+        });
     });
 });

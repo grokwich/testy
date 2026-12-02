@@ -19,7 +19,14 @@ const logger = getLogger('shared:config');
 export interface TestyRuntimeConfig {
     mode?: 'erased' | 'disabled' | 'fail-fast' | 'report-fast';
     format?: {
-        colors?: boolean;
+        /**
+         * ANSI color output:
+         * - 'auto' (default): color only when the output stream supports it
+         *   (TTY detection; honors NO_COLOR / FORCE_COLOR)
+         * - true: always emit colors
+         * - false: never emit colors
+         */
+        colors?: boolean | 'auto';
         formatter?: 'default' | 'graph';
     };
 }
@@ -51,10 +58,21 @@ export interface TestyBuildConfig {
     };
 }
 
+// Keys of an environment entry that override runtime settings; every other key names an instance
+const RUNTIME_CONFIG_KEYS = ['mode', 'format'] as const;
+
+/**
+ * Environment-specific overrides: runtime settings (`mode`, `format`) plus
+ * per-instance settings keyed by instance name (e.g. `testy`, `assert`).
+ */
+export type TestyEnvironmentConfig = Partial<TestyRuntimeConfig> & {
+    [instanceName: string]: TestyInstanceConfig | TestyRuntimeConfig[keyof TestyRuntimeConfig];
+};
+
 // Complete configuration file structure
 export interface UnifiedTestyConfig extends TestyBuildConfig {
     runtime: TestyRuntimeConfig;
-    environments?: Record<string, Record<string, TestyInstanceConfig> & Partial<TestyRuntimeConfig>>;
+    environments?: Record<string, TestyEnvironmentConfig>;
 }
 
 // Global configuration state
@@ -86,9 +104,14 @@ export function getInstanceConfig(instanceName: string): TestyInstanceConfig {
     const environment = getCurrentEnvironment();
 
     // Check if we have environment-specific config for this instance
-    if (environment && resolvedConfig?.environments?.[environment]?.[instanceName]) {
-        const instanceConfig = resolvedConfig.environments[environment][instanceName] as TestyInstanceConfig;
-        return instanceConfig;
+    const envEntry = environment ? getResolvedConfig().environments?.[environment] : undefined;
+    if (envEntry && !isRuntimeConfigKey(instanceName) && envEntry[instanceName]) {
+        const instanceConfig = envEntry[instanceName] as TestyInstanceConfig;
+        const mode = instanceConfig.mode ?? config.mode ?? 'fail-fast';
+        return {
+            mode,
+            enabled: instanceConfig.enabled ?? (mode !== 'disabled' && mode !== 'erased')
+        };
     }
 
     // Fallback to default runtime mode
@@ -120,6 +143,8 @@ export function setTestyEnvironment(environment: string): void {
  */
 export function overrideTestyConfig(overrides: Partial<TestyRuntimeConfig>): void {
     runtimeOverrides = deepMerge(runtimeOverrides, overrides);
+    // Invalidate the cache so overrides apply even after config was already read
+    resolvedConfig = null;
     logger.debug('Applied runtime config overrides', { overrides });
 }
 
@@ -152,14 +177,14 @@ export function getResolvedConfig(): UnifiedTestyConfig {
     }
 
     // Level 1: Start with Testy defaults from ESM import
-    let config = structuredClone(defaultTestyConfig) as UnifiedTestyConfig;
+    const config = structuredClone(defaultTestyConfig) as UnifiedTestyConfig;
 
     // Apply environment-specific overrides
     const environment = getCurrentEnvironment();
     if (environment) {
         validateEnvironment(environment, config);
 
-        const envOverrides = config.environments![environment];
+        const envOverrides = pickRuntimeOverrides(config.environments![environment]);
         config.runtime = deepMerge(config.runtime, envOverrides);
 
         logger.debug(`Applied environment overrides for '${environment}'`, { envOverrides });
@@ -229,6 +254,20 @@ export function resetConfig(): void {
     currentEnvironment = null;
     runtimeOverrides = {};
     registeredInstances = new Set(['assert', 'testy']);
+}
+
+function isRuntimeConfigKey(key: string): boolean {
+    return (RUNTIME_CONFIG_KEYS as readonly string[]).includes(key);
+}
+
+/**
+ * Extract the runtime settings (mode, format) from an environment entry, ignoring instance entries
+ */
+function pickRuntimeOverrides(envConfig: TestyEnvironmentConfig): Partial<TestyRuntimeConfig> {
+    const overrides: Partial<TestyRuntimeConfig> = {};
+    if (envConfig.mode !== undefined) overrides.mode = envConfig.mode;
+    if (envConfig.format !== undefined) overrides.format = envConfig.format;
+    return overrides;
 }
 
 /**

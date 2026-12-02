@@ -6,7 +6,7 @@
  */
 
 import * as t from '@babel/types';
-import { TestyTarget, TestyScript, PARENT, LOC, EVAL } from '@cmdr-dev/testy-core';
+import { TestyTarget } from '@cmdr-dev/testy-core';
 
 /**
  * Create the final __testy_validate() call with the given testy target.
@@ -219,7 +219,7 @@ function createExprNodesObject(nodes: Record<number, any>, isContextArrow: boole
     // First pass: collect all nodes and their relationships
     const nodeRelationships = new Map<number, number[]>();
 
-    for (const [id, node] of Object.entries(nodes)) {
+    for (const id of Object.keys(nodes)) {
         const nodeId = parseInt(id, 10);
 
         // Find child nodes (nodes that have this node as parent)
@@ -321,18 +321,12 @@ function generateEvaluatorFunction(node: any): t.ArrowFunctionExpression {
 
     // For simple identifiers
     if (nodeType === 'Identifier') {
-        if (_isContextArrow) {
-            // For context arrow functions, generate direct property access: ctx.varName
-            return createArrowFunction(
-                [ctxParam, resParam],
-                t.memberExpression(
-                    ctxParam,
-                    t.identifier(code),
-                    false
-                )
-            );
+        if (_isContextArrow && code === 'ctx') {
+            // The context parameter itself
+            return createArrowFunction([ctxParam, resParam], ctxParam);
         } else {
-            // For regular identifiers, generate direct reference to capture closure
+            // Any other identifier (also inside ctx arrows, e.g. `limit` in ctx => ctx.a > limit)
+            // refers to the lexical scope: generate a direct reference to capture the closure
             return createArrowFunction(
                 [ctxParam, resParam],
                 t.identifier(code)
@@ -351,7 +345,7 @@ function generateEvaluatorFunction(node: any): t.ArrowFunctionExpression {
         } else if (code === 'undefined') {
             literalValue = t.identifier('undefined');
         } else if (nodeType === 'NumericLiteral') {
-            literalValue = t.numericLiteral(parseInt(code, 10));
+            literalValue = t.numericLiteral(Number(code.replace(/_/g, '')));
         } else if (nodeType === 'StringLiteral') {
             // Handle string literals
             const stringValue = code.slice(1, -1); // Remove quotes
@@ -399,7 +393,7 @@ function generateEvaluatorFunction(node: any): t.ArrowFunctionExpression {
     // For member expressions
     if (nodeType === 'MemberExpression') {
         // Special handling for context arrow expressions like ctx.propertyName
-        if (_isContextArrow && code.startsWith('ctx.')) {
+        if (_isContextArrow && /^ctx\.[A-Za-z_$][\w$]*$/.test(code)) {
             const property = extractProperty(code);
             if (property) {
                 return createArrowFunction(

@@ -161,7 +161,7 @@ function buildStepsFromNodes(sourceCode: string, nodes: Record<string, any>, res
     // Add child nodes, filtering out literals and ctx objects
     for (const nodeId of sortedNodeIds) {
         const nodeData = nodes[nodeId];
-        const [parentId, loc, evaluator] = nodeData as [number | null, [number, number] | null, Function];
+        const [parentId, loc] = nodeData as [number | null, [number, number] | null, unknown];
 
         // Skip root nodes (already handled above)
         if (parentId === null) {

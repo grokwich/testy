@@ -12,9 +12,9 @@ import {
     TestyError
 } from '@cmdr-dev/testy-core';
 import { getLogger } from '@cmdr-dev/testy-shared';
-import { buildExpressionNodes, ExprNodeGenerator } from '../layer3/index.js';
+import { ExprNodeGenerator } from '../layer3/index.js';
 import { validateInputs, validateFinalStructure } from './target-validator.js';
-import { handleBuilderError, createPlaceholderExpression } from './error-handling.js';
+import { handleBuilderError } from './error-handling.js';
 
 // Module logger
 const logger = getLogger('babel-plugin:target-builder');
@@ -62,7 +62,7 @@ export function compileTestyAST(
         // If suppressErrors is true, pass through to buildTestyTarget
         // which will handle error logging and return a placeholder
         if (suppressErrors) {
-            return buildTestyTarget(testyAST, {}, [], true);
+            return handleBuilderError(err, testyAST, true);
         }
 
         // Otherwise, handle errors and rethrow

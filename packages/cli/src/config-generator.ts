@@ -7,8 +7,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { getLogger } from '@cmdr-dev/testy-shared';
-import { defaultTestyConfig } from '../../shared/src/default-config.js';
+import { getLogger, defaultTestyConfig } from '@cmdr-dev/testy-shared';
 
 const logger = getLogger('testy-cli:config');
 
@@ -41,7 +40,7 @@ function generateTypeScriptConfig(options: ConfigGeneratorOptions): string {
  *   import config from './testy.config.js';
  *   import { overrideTestyConfig } from '@cmdr-dev/testy-shared';
  *
- *   overrideTestyConfig(config);
+ *   overrideTestyConfig(config.runtime);
  *
  * CONFIGURATION OPTIONS:
  *
@@ -56,10 +55,9 @@ function generateTypeScriptConfig(options: ConfigGeneratorOptions): string {
  * - 'graph'      - Visual graph-based formatter with expression tree
  */
 
-// You can import types from @cmdr-dev/testy-shared for better type checking
-// import type { TestyConfig } from '@cmdr-dev/testy-shared';
+import type { UnifiedTestyConfig } from '@cmdr-dev/testy-shared';
 
-const config = ${JSON.stringify(config, null, 2)};
+const config = ${JSON.stringify(config, null, 2)} satisfies ${options.minimal ? "Pick<UnifiedTestyConfig, 'runtime'>" : 'UnifiedTestyConfig'};
 
 export default config;
 `;
@@ -84,7 +82,7 @@ function generateJavaScriptConfig(options: ConfigGeneratorOptions): string {
  *   import config from './testy.config.js';
  *   import { overrideTestyConfig } from '@cmdr-dev/testy-shared';
  *
- *   overrideTestyConfig(config);
+ *   overrideTestyConfig(config.runtime);
  *
  * CONFIGURATION OPTIONS:
  *

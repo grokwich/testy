@@ -89,23 +89,6 @@ describe('Testy Babel Plugin Integration', () => {
 
 
     it('should pass runtime validation tests', () => {
-        // Create a valid user
-        const validUser = {
-            name: 'Test User',
-            age: 20,
-            email: 'test@example.com',
-            checkPermissions: (role: string) => {
-                if (role === 'admin') {
-                    return false;
-                }
-                return true;
-            }
-        };
-
-        // Import the fixtures module (this only works if the plugin transforms the code)
-        // In a real test, we would use require with babel-register to transform on the fly
-        // For this test, we'll just verify the transformation produces valid code structure
-
         // Confirm code structure for runtime validation
         expect(() => {
             // This is just a validation of the test setup, not the actual runtime test
@@ -122,7 +105,6 @@ describe('Testy Babel Plugin Integration', () => {
                 configFile: false,
                 babelrc: false
             });
-            console.log("== transformed:\n", transformed?.code)
             expect(transformed?.code).toContain('__testy_validate({');
         }).not.toThrow();
     });

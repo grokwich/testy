@@ -4,7 +4,7 @@
  * Tests `__testy_validate()` with TestyScript fixtures and context state.
  */
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { __testy_validate } from './validation.js';
 import { ValidationError, TestyScript } from '@cmdr-dev/testy-core';
 

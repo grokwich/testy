@@ -16,7 +16,7 @@ export const defaultTestyConfig: UnifiedTestyConfig = {
   runtime: {
     mode: 'fail-fast', // 'erased' | 'disabled' | 'fail-fast' | 'report-fast'
     format: {
-      colors: true,
+      colors: 'auto', // 'auto' (detect TTY) | true (always) | false (never)
       formatter: 'default', // 'default' | 'graph'
     },
   },
@@ -59,10 +59,9 @@ export const defaultTestyConfig: UnifiedTestyConfig = {
     },
     local: {
       // Enhanced formatting for local development
-      _format: {  // Using underscore to avoid type conflict
-        formatter: 'graph',
-        colors: true
+      format: {
+        formatter: 'graph'
       }
     }
-  } as any // Type assertion to avoid complex type issues
+  }
 };

@@ -9,7 +9,9 @@ import type { ValidationError } from '@cmdr-dev/testy-core';
  */
 export function extractTestyCallLocation(error: ValidationError): string {
     try {
-        const stack = new Error().stack;
+        // Use the stack captured when the ValidationError was created inside __testy_validate,
+        // not a fresh one (which would point at the formatter itself)
+        const stack = error.stack;
         if (!stack) {
             return buildFallbackLocation(error);
         }
@@ -28,7 +30,7 @@ export function extractTestyCallLocation(error: ValidationError): string {
         }
 
         // Strategy 2: If no __testy_validate frame, look for user code frames
-        // Skip frames 0-2 (Error, extractTestyCallLocation, GraphFormatter.format)
+        // Skip the message line and the error constructor frames
         for (let i = 3; i < lines.length; i++) {
             const frame = lines[i];
             const location = parseStackFrame(frame);
@@ -36,7 +38,7 @@ export function extractTestyCallLocation(error: ValidationError): string {
                 return location;
             }
         }
-    } catch (err) {
+    } catch {
         // Stack analysis failed, fall back to known location info
     }
 

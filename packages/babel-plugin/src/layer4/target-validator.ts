@@ -13,11 +13,7 @@ import {
     NodeEvaluationError,
     BadValidationExpressionError
 } from '@cmdr-dev/testy-core';
-import { getLogger } from '@cmdr-dev/testy-shared';
 import { ExprNode, ExprNodes } from '../layer3/index.js';
-
-// Module logger
-const logger = getLogger('babel-plugin:target-validator');
 
 /**
  * Validate inputs to the builder.
@@ -230,17 +226,18 @@ function validateWithReferences(testyTarget: TestyTarget): void {
     // and validate they only reference previous with() expressions
     for (let i = 0; i < testyTarget.with.length; i++) {
         const withExpr = testyTarget.with[i];
-        const withCode = withExpr.code;
 
-        // Check for references to other with variables in the code
-        for (const [otherWithName, otherWithPos] of withPositions.entries()) {
-            // Skip checking against itself
-            if (otherWithName === withExpr.name) continue;
+        // Only context arrows (`ctx => ...`) can read other with() values, via `ctx.<name>`
+        if (!withExpr.isContextArrow) continue;
 
-            // Check if this with() refers to the other with() variable
-            // This is a simple check looking for the variable name in the code
-            // Implements the constraint that a with() variable _must_ only reference previous with() variables.
-            if (withCode.includes(otherWithName) && otherWithPos >= i) {
+        const referencedNames = new Set(
+            Array.from(withExpr.code.matchAll(/(?<![\w$.])ctx\.([A-Za-z_$][\w$]*)/g), m => m[1])
+        );
+
+        // A with() variable must only reference with() variables defined before it (not itself or later ones)
+        for (const otherWithName of referencedNames) {
+            const otherWithPos = withPositions.get(otherWithName);
+            if (otherWithPos !== undefined && otherWithPos >= i) {
                 throw new ContextError(
                     `with('${withExpr.name}') references '${otherWithName}' which is defined later in the chain`,
                     {

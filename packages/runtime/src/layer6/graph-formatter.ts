@@ -12,8 +12,7 @@ import {
     formatContextExpression,
     formatContextValueColored,
     extractExpressionFromLocation,
-    isFalsy,
-    type ValueInfo
+    isFalsy
 } from './format-utils.js';
 
 interface ExpressionNode {
@@ -116,7 +115,7 @@ function buildTreeFromTestyScript(testyScript: any, results: Record<number, any>
     // Create all nodes first
     for (const [nodeIdStr, nodeData] of Object.entries(nodes)) {
         const nodeId = parseInt(nodeIdStr, 10);
-        const [parentId, loc, evaluator] = nodeData as [number | null, [number, number] | null, Function];
+        const [, loc] = nodeData as [number | null, [number, number] | null, unknown];
 
         const value = results[nodeId];
         const expression = extractExpressionFromLocation(testyScript.testy.code, loc, nodeId);
@@ -135,7 +134,7 @@ function buildTreeFromTestyScript(testyScript: any, results: Record<number, any>
     // Link children to parents
     for (const [nodeIdStr, nodeData] of Object.entries(nodes)) {
         const nodeId = parseInt(nodeIdStr, 10);
-        const [parentId] = nodeData as [number | null, [number, number] | null, Function];
+        const [parentId] = nodeData as [number | null, [number, number] | null, unknown];
 
         if (parentId !== null) {
             const parent = nodeMap.get(parentId);
