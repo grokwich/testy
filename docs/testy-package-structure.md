@@ -8,9 +8,13 @@ This document outlines how Testy packages are organized and published for optima
 **Installation:** `npm install @cmdr-dev/testy`
 **Purpose:** Primary API for writing assertions
 **Contains:**
-- Main assertion API (`assert()`, `testy()`, `expect()`)
-- Re-exported runtime functions for convenience
+- Conventional default instances `assert()` and `testy()` (`packages/testy/src/defaults.ts`)
+- The `createTesty()` factory and core types (`TestyFunction`, `TestyDSL`, `TestyConfig`, `TestyTarget`, `TestyAST`, `ExprNode`, `ExprNodes`, `ValidationError`, `Formatter`, `Reporter`) re-exported from `@cmdr-dev/testy-core`
+- Everything from `@cmdr-dev/testy-runtime` (`__testy_validate`, `DefaultFormatter`, `GraphFormatter`, `FailFastReporter`, `LogOnlyReporter`, `getDefaultReporter`)
+- Everything from `@cmdr-dev/testy-shared` (configuration API such as `overrideTestyConfig`, `initTesty`, `setTestyEnvironment`; logger; `colors`)
 - Automatic runtime dependency inclusion
+
+> Note: there is no `expect()` API.
 
 **User imports:**
 ```javascript
@@ -31,27 +35,38 @@ module.exports = {
 ### 3. `@cmdr-dev/testy-cli` - CLI Tool (Optional)
 **Installation:** `npm install -g @cmdr-dev/testy-cli`
 **Purpose:** Command-line transformation for post-build scenarios
+**Binaries:** `testy-cli` (also installed under the alias `testy`)
+**Commands:** `transform` (alias `t`), `config init`, `info`; `watch` (alias `w`) is a placeholder (not yet implemented)
 **Usage:**
 ```bash
 testy-cli transform src/**/*.js --overwrite
+testy-cli config init --format ts
 ```
 
 ### 4. `@cmdr-dev/testy-runtime` - Runtime Functions (Auto-installed)
 **Installation:** Automatic dependency of `@cmdr-dev/testy`
 **Purpose:** Minimal runtime functions called by transformed code
-**Note:** Users should never need to install this directly
+**Note:** Users should never need to install this directly. However, the Babel plugin emits `import { __testy_validate } from '@cmdr-dev/testy-runtime'` into transformed code, so the runtime package must be resolvable from the user's code. With package managers that do not hoist transitive dependencies (e.g. pnpm's default layout), it may need to be added as a direct dependency.
 
 ## Internal Packages (Implementation)
 
 ### `@cmdr-dev/testy-core`
-- Core DSL parsing and validation logic
+- Layer 1: core types (`TestyAST`, `ExprNode`, `TestyTarget`, `TestyScript`, ...), error classes (`TestyError`, `ValidationError`, ...), constants and utilities
+- The `createTesty()` factory and the `TestyDSL` implementation (`src/layer1/testy-dsl.ts`)
 - Shared between packages but not user-facing
 - May be published but not documented for end users
 
 ### `@cmdr-dev/testy-shared`
-- Shared utilities and types
-- Internal implementation detail
+- Logger (`getLogger`, `LogLevel`, ...), the unified configuration system (`src/config.ts`, defaults in `src/default-config.ts`) and conditional color helpers (`colors`)
+- Internal implementation detail (but re-exported by `@cmdr-dev/testy`)
 - May be published but not documented for end users
+
+### Development-only packages (not published)
+- `@cmdr-dev/testy-test-utils`: test helpers (`parseJavascript`, `findFirstCallExpression`, `findCallExpression`, `withLogSpies`, `stripAnsi`, `hasAnsiColors`, ...)
+- `@cmdr-dev/testy-test-fixtures` (`"private": true`): DSL source fixtures (`src/dsl/basic`, `src/dsl/context`, `src/dsl/errors`)
+- `@cmdr-dev/testy-test-integration` (`"private": true`): cross-package integration and end-to-end tests
+
+The repository root `package.json` is named `testy-monorepo` (private); it is not a published package.
 
 ## User Installation Patterns
 
@@ -107,6 +122,8 @@ graph TD
     
     B --> C
     B --> D
+
+    C --> D
     
     style A fill:#90EE90
     style E fill:#FFE4B5

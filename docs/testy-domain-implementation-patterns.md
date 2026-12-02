@@ -22,7 +22,7 @@ Testy follows a consistent naming convention to ensure clarity and maintainabili
 
 - **Error classes** end with `Error` (e.g., `ValidationError`, `NodeEvaluationError`)
 - **Interface names** describe the entity they represent (e.g., `TestyTarget`, `ExprNode`)
-- **Function names** start with a verb that describes the action (e.g., `buildExpressionNodes`, `evaluateNode`)
+- **Function names** start with a verb that describes the action (e.g., `buildExpressionNodes`, `compileTestyAST`)
 - **Boolean variables and functions** start with `is`, `has`, or `should` (e.g., `isEnabled`, `hasErrors`)
 
 #### Domain-Specific Terminology
@@ -33,50 +33,78 @@ Testy uses consistent terminology to describe domain concepts:
 - **Invariant** refers to a logical rule that must hold true
 - **Expression** refers to a JavaScript expression that is evaluated
 - **Context** refers to the environment in which expressions are evaluated
-- **Target** refers to the runtime form of a validation rule
+- **Target** (`TestyTarget`) refers to the complete build-time form of a validation rule
+- **Script** (`TestyScript`) refers to the compact runtime form of a validation rule, passed to `__testy_validate`
 
 ### Module Organization
 
 Testy is organized into a set of modules with clear responsibilities:
 
+Source files of the pipeline packages live in layer folders (`packages/<pkg>/src/layerN/`) that match the layer numbers of the architecture.
+
 #### Core Module
 
-The core module (`@cmdr-dev/testy-core`) provides the fundamental types and functions for the Testy system:
+The core module (`@cmdr-dev/testy-core`, Layer 1, `src/layer1/`) provides the fundamental types and functions for the Testy system:
 
-- **types.ts**: Core type definitions
-- **errors.ts**: Error classes and utilities
-- **validation.ts**: Runtime validation system
+- **types.ts**: Core type definitions (`TestyAST`, `ExprNode`, `TestyTarget`, `TestyScript`, `TestyDSL`, `TestyConfig`, `Formatter`, `Reporter`)
+- **errors.ts**: Error classes, `ErrorCodes` and type guards
+- **constants.ts**: TestyScript tuple indices (`PARENT`, `LOC`, `EVAL`)
+- **testy-dsl.ts**: `createTesty()`, the `TestyFunction` type and the untransformed-call fallback `testy()`
 - **utils.ts**: Utility functions
 
 #### Babel Plugin Module
 
-The Babel plugin module (`@cmdr-dev/testy-babel-plugin`) provides the transformation pipeline:
+The Babel plugin module (`@cmdr-dev/testy-babel-plugin`, Layers 2-5) provides the transformation pipeline:
 
-- **dsl-parser.ts**: Parses the TestyDSL from JavaScript source
-- **expr-generator.ts**: Generates expression nodes from JavaScript expressions
-- **target-builder.ts**: Builds TestyTarget from TestyAST and expression nodes
-- **index.ts**: Main entry point for the Babel plugin
+- **layer2/ast-finder.ts**: Finds testy() call sites (`isTestyCall`, `findTestyCalls`)
+- **layer2/babel-to-testy-ast.ts**: Parses the TestyDSL call chain into a TestyAST (`babelToTestyAST`)
+- **layer3/expr-generator.ts**: Generates expression nodes from JavaScript expressions (`ExprNodeGenerator`)
+- **layer4/target-builder.ts**: Builds TestyTarget from TestyAST and expression nodes (`compileTestyAST`, `buildTestyTarget`), with **target-validator.ts** and **error-handling.ts**
+- **layer5/testy-script-generator.ts**: Generates the TestyScript literal and `__testy_validate` call (`targetToScriptAST`, `generateValidateCall`)
+- **layer5/plugin.ts**: The Babel plugin itself
+- **index.ts**: Main entry point for the Babel plugin (default export: the plugin)
+
+#### Runtime Module
+
+The runtime module (`@cmdr-dev/testy-runtime`, Layer 6, `src/layer6/`) provides runtime validation and error formatting:
+
+- **validation.ts**: `__testy_validate` runtime validation
+- **default-formatter.ts** / **graph-formatter.ts**: `DefaultFormatter` and `GraphFormatter`
+- **format-utils.ts** / **stack-trace-utils.ts**: Shared formatting helpers
+- **index.ts**: Main entry point; also defines `FailFastReporter`, `LogOnlyReporter` and `getDefaultReporter()`
 
 #### Shared Module
 
 The shared module (`@cmdr-dev/testy-shared`) provides utilities used across the project:
 
 - **logger.ts**: Logging utilities
+- **config.ts** / **default-config.ts**: Unified configuration system and its defaults
+- **color-utils.ts**: The `colors` helper used by formatters (honors `format.colors`)
 - **index.ts**: Main entry point for the shared module
+
+#### CLI Module
+
+The CLI module (`@cmdr-dev/testy-cli`) runs the Babel plugin over files:
+
+- **cli.ts**: Command definitions (`transform`, `watch`)
+- **transform.ts**: File transformation (`transformFile`, `transformFiles`)
+- **config-generator.ts**: Configuration file generation
 
 #### Test Utilities Module
 
 The test utilities module (`@cmdr-dev/testy-test-utils`) provides utilities for testing:
 
-- **babel-utils.ts**: Utilities for testing Babel transformations
-- **logger-utils.ts**: Utilities for testing logging
+- **babel-utils.ts**: Utilities for testing Babel transformations (`parseJavascript`, `findCallExpression`, ...)
+- **logger-spy.ts**: Utilities for testing logging (`createLogSpies`, `withLogSpies`)
+- **ansi-utils.ts**: Utilities for testing colored output (`stripAnsi`, `hasAnsiColors`, `extractAnsiCodes`)
 - **index.ts**: Main entry point for the test utilities module
 
 #### Main Module
 
 The main module (`@cmdr-dev/testy`) provides the public API for the Testy system:
 
-- **index.ts**: Main entry point for the Testy system
+- **index.ts**: Main entry point for the Testy system (re-exports core, shared and runtime APIs)
+- **defaults.ts**: The conventional `assert` and `testy` instances
 
 ### Interface Consistency
 
@@ -88,14 +116,21 @@ Functions with similar purposes have similar signatures:
 
 ```typescript
 // Transform functions follow a consistent pattern
-function parseJavascript(js_source: string): BabelAST;
-function parseTestyDSL(ast: BabelAST): TestyAST;
-function buildExpressionNodes(js_source: string): ExprNodes;
+function parseJavascript(js_source: string): BabelAST;               // test-utils
+function babelToTestyAST(path: NodePath<CallExpression>): TestyAST | null;
+function buildExpressionNodes(
+  source: string,
+  options?: { isContextArrow?: boolean }
+): { nodes: ExprNodes; rootId: number };
+function compileTestyAST(testyAST: TestyAST, suppressErrors?: boolean): TestyTarget;
 function buildTestyTarget(
   testyAST: TestyAST,
   testyExprNodes: ExprNodes,
-  withExprNodes: ExprNodes[]
+  withExprNodes: ExprNodes[],
+  suppressErrors?: boolean
 ): TestyTarget;
+function targetToScriptAST(testyTarget: TestyTarget): ObjectExpression;
+function generateValidateCall(testyTarget: TestyTarget, testyTestyId: Identifier | null): CallExpression;
 ```
 
 #### Error Constructors
@@ -103,18 +138,28 @@ function buildTestyTarget(
 Error constructors follow a consistent pattern:
 
 ```typescript
-// All error constructors follow the same pattern
+// The TestyError base constructor
 constructor(
   message: string,
-  code: string,
-  options?: { cause?: unknown; details?: Record<string, any> }
+  code: ErrorCode,
+  options: { cause?: unknown; details?: Record<string, any> } = {}
 ) {
   super(message, options);
   this.name = this.constructor.name;
   this.code = code;
   this.details = options?.details;
 }
+
+// Concrete subclasses fix their code and name
+class NodeEvaluationError extends InternalError {
+  constructor(message: string, options: TestyErrorOptions = {}) {
+    super(message, ErrorCodes.NODE_EVALUATION_INTERNAL_ERROR, options);
+    this.name = 'NodeEvaluationError';
+  }
+}
 ```
+
+`ValidationError` is the exception: its constructor is `(message, failedTarget, context, results = {}, options = {})`.
 
 #### Configuration Objects
 
@@ -125,10 +170,12 @@ Configuration objects follow a consistent pattern:
 interface TestyConfig {
   name: string;
   enabled: boolean;
-  formatter?: Formatter;
-  reporter?: Reporter;
+  formatter?: Formatter;   // accepted, but not yet used (see Extension Points)
+  reporter?: Reporter;     // accepted, but not yet used (see Extension Points)
 }
 ```
+
+Global runtime and build settings (mode, `format.colors`, `format.formatter`, Babel binding patterns, CLI defaults) live in the unified configuration of `@cmdr-dev/testy-shared` (`UnifiedTestyConfig`, read with `getRuntimeConfig()`, `getBabelConfig()`, `getCliConfig()`, overridden with `overrideTestyConfig()` / `initTesty()`).
 
 ## Extension Points
 
@@ -136,41 +183,43 @@ Testy provides several extension points for customizing its behavior:
 
 ### Custom Error Formatters
 
-The `Formatter` interface allows for custom error message formatting:
+The `Formatter` interface allows for custom error message formatting. Built-in implementations are `DefaultFormatter` and `GraphFormatter` from `@cmdr-dev/testy-runtime`.
 
 ```typescript
 interface Formatter {
-  format(error: Error): string;
+  format(error: ValidationError): string;
 }
 
 // Example custom formatter
 class HTMLFormatter implements Formatter {
-  format(error: Error): string {
-    if (error instanceof ValidationError) {
-      return `<div class="error">
-        <h3>${error.message}</h3>
-        <pre>${JSON.stringify(error.details, null, 2)}</pre>
-      </div>`;
-    }
-    return `<div class="error">${error.message}</div>`;
+  format(error: ValidationError): string {
+    return `<div class="error">
+      <h3>${error.message}</h3>
+      <code>${error.failedTarget.testy.code}</code>
+      <pre>${JSON.stringify(error.context, null, 2)}</pre>
+    </div>`;
   }
 }
 
-// Usage
-const testy = createTesty({
-  name: "myTesty",
-  enabled: true,
-  formatter: new HTMLFormatter()
-});
+// Usage: format a caught ValidationError
+try {
+  runCodeWithTestyChecks();
+} catch (err) {
+  if (err instanceof ValidationError) {
+    console.error(new HTMLFormatter().format(err));
+  }
+}
 ```
+
+*Planned / not yet implemented*: passing `formatter` to `createTesty({ ... })` (or selecting one with the `format.formatter` setting) so that failures are formatted automatically. `createTesty()` currently keeps only `name` and `enabled`, and `__testy_validate` does not call a formatter.
 
 ### Custom Reporters
 
-The `Reporter` interface allows for custom error reporting:
+The `Reporter` interface allows for custom error reporting. Built-in implementations are `FailFastReporter` (log, then throw) and `LogOnlyReporter` (log and continue) from `@cmdr-dev/testy-runtime`; `getDefaultReporter()` picks `LogOnlyReporter` when `NODE_ENV` is `production`/`prod`.
 
 ```typescript
 interface Reporter {
-  report(error: Error): void;
+  report(formattedMessage: string, error: ValidationError): void;
 }
 
 // Example custom reporter
@@ -181,7 +230,7 @@ class SlackReporter implements Reporter {
     this.webhook = webhook;
   }
 
-  report(error: Error): void {
+  report(formattedMessage: string, error: ValidationError): void {
     // Send error to Slack
     fetch(this.webhook, {
       method: "POST",
@@ -191,11 +240,7 @@ class SlackReporter implements Reporter {
         attachments: [
           {
             title: "Details",
-            text: JSON.stringify(
-              error instanceof TestyError ? error.details : {},
-              null,
-              2
-            )
+            text: formattedMessage
           }
         ]
       })
@@ -204,41 +249,33 @@ class SlackReporter implements Reporter {
 }
 
 // Usage
-const testy = createTesty({
-  name: "myTesty",
-  enabled: true,
-  reporter: new SlackReporter("https://hooks.slack.com/services/...")
-});
+const reporter = new SlackReporter("https://hooks.slack.com/services/...");
+// ... in a catch block for a ValidationError:
+reporter.report(DefaultFormatter.format(err), err);
 ```
+
+*Planned / not yet implemented*: passing `reporter` to `createTesty({ ... })` so that it is called automatically on failure.
 
 ### Integration with Logging Systems
 
-Testy can be integrated with custom logging systems through the shared logger:
+Testy logs through the shared logger. `getLogger(name, level?, formatter?, writer?)` creates a `Logger`; a custom `LogFormatter` and `LogWriter` can be passed per logger:
 
 ```typescript
-import { setLoggerFactory } from "@cmdr-dev/testy-shared";
+import { getLogger, LogLevel, LogWriter } from "@cmdr-dev/testy-shared";
 
-// Example custom logger factory
-function createCustomLogger(name: string): Logger {
-  return {
-    debug: (message: string, ...args: any[]) => {
-      customLoggingSystem.log("debug", name, message, ...args);
-    },
-    info: (message: string, ...args: any[]) => {
-      customLoggingSystem.log("info", name, message, ...args);
-    },
-    warn: (message: string, ...args: any[]) => {
-      customLoggingSystem.log("warn", name, message, ...args);
-    },
-    error: (message: string, ...args: any[]) => {
-      customLoggingSystem.log("error", name, message, ...args);
-    }
-  };
-}
+// Example custom writer
+const customWriter: LogWriter = {
+  write(formatted: string, level: LogLevel, meta?: Record<string, any>) {
+    customLoggingSystem.log(level, formatted, meta);
+  }
+};
 
-// Set the custom logger factory
-setLoggerFactory(createCustomLogger);
+const logger = getLogger("my-module", LogLevel.INFO, undefined, customWriter);
 ```
+
+Loggers created without an explicit level use `getDefaultLogLevel()`: the `TESTY_LOG_LEVEL` environment variable (`debug | info | warn | error`) if set, otherwise `warn`, so library internals stay quiet in consumer applications.
+
+*Planned / not yet implemented*: a global logger factory (e.g. `setLoggerFactory`) to redirect the loggers Testy creates internally; today each package module creates its own logger with the default console writer.
 
 ### Custom Validation Rules
 
@@ -262,7 +299,7 @@ Testy follows a layered testing strategy to ensure quality and correctness:
 
 ### Layered Testing Strategy
 
-Testy's testing strategy is organized into layers that correspond to the transformation pipeline:
+Testy's testing strategy is organized into layers that correspond to the transformation pipeline. Unit tests live next to the code (`packages/babel-plugin/src/layerN/*.test.ts`, `packages/runtime/src/layer6/validation.test.ts`, `packages/core/src/tests/L1-types.test.ts`); cross-package tests live in `@cmdr-dev/testy-test-integration`. All tests use Vitest.
 
 #### Layer 1: Core Types and Utilities
 
@@ -291,14 +328,14 @@ describe("L1: Core Types and Structures", () => {
 
 #### Layer 2: DSL Parsing
 
-Tests for parsing the TestyDSL from JavaScript source:
+Tests for parsing the TestyDSL from JavaScript source (`layer2/dsl-parser.test.ts`):
 
 ```typescript
 describe("L2: Testy DSL Parser", () => {
   it("should parse a basic testy expression", () => {
     const source = `testy(x > 5)`;
-    const ast = parseJavascript(source);
-    const testyAST = parseTestyDSL(ast);
+    const path = findFirstCallExpression(source);   // @cmdr-dev/testy-test-utils
+    const testyAST = babelToTestyAST(path!)!;
 
     expect(testyAST).toBeDefined();
     expect(testyAST.validation.expression).toBe("x > 5");
@@ -309,34 +346,26 @@ describe("L2: Testy DSL Parser", () => {
 
 #### Layer 3: Expression Generation
 
-Tests for generating expression nodes from JavaScript expressions:
+Tests for generating expression nodes from JavaScript expressions (`layer3/expr-generator.test.ts`):
 
 ```typescript
 describe("L3: Expression Node Generator", () => {
   it("should generate nodes for a simple expression", () => {
-    const source = "x > 5";
-    const nodes = buildExpressionNodes(source);
+    const { nodes, rootId } = buildExpressionNodes("x > 5");
 
-    expect(nodes).toBeDefined();
-    expect(Object.keys(nodes).length).toBeGreaterThan(0);
-
-    // Find the root node
-    const rootId = Object.entries(nodes).find(
-      ([_, node]) => node.parent === null
-    )?.[0];
-    expect(rootId).toBeDefined();
-
-    // Evaluate the expression
-    const context = { x: 10 };
-    const result = evaluateExpression(nodes, context);
-    expect(result).toBe(true);
+    expect(Object.keys(nodes).length).toBe(3);
+    expect(rootId).toBe(1);
+    expect(nodes[1].parent).toBeNull();
+    expect(nodes[1].nodeType).toBe("BinaryExpression");
+    expect(nodes[1].meta.operator).toBe(">");
+    // Expression nodes carry no evaluators; those are generated in Layer 5
   });
 });
 ```
 
 #### Layer 4: Target Building
 
-Tests for building TestyTarget from TestyAST and expression nodes:
+Tests for building TestyTarget from TestyAST and expression nodes (`layer4/target-builder.test.ts`):
 
 ```typescript
 describe("L4: Testy Target Builder", () => {
@@ -349,7 +378,7 @@ describe("L4: Testy Target Builder", () => {
       with: []
     };
 
-    const nodes = buildExpressionNodes("x > 5");
+    const { nodes } = buildExpressionNodes("x > 5");
     const target = buildTestyTarget(testyAST, nodes, []);
 
     expect(target).toBeDefined();
@@ -359,29 +388,47 @@ describe("L4: Testy Target Builder", () => {
 });
 ```
 
-#### Layer 5: Runtime Validation
+#### Layer 5: Script Generation
 
-Tests for the runtime validation system:
+Tests for converting a TestyTarget into the TestyScript Babel-AST and the `__testy_validate` call (`layer5/testy-script-generator.test.ts`):
 
 ```typescript
-describe("L5: Runtime Validation", () => {
+describe("L5: TestyScript Generator", () => {
+  it("should generate a __testy_validate call", () => {
+    const target = compileTestyAST(testyAST);
+    const call = generateValidateCall(target, null);
+
+    expect(call.type).toBe("CallExpression");
+    expect(generate(call).code).toContain("__testy_validate(");
+  });
+});
+```
+
+#### Layer 6: Runtime Validation
+
+Tests for the runtime validation system (`runtime/src/layer6/validation.test.ts`), using hand-written TestyScript fixtures:
+
+```typescript
+describe("Runtime Validation", () => {
   it("should validate a simple expression", () => {
-    const testyAST: TestyAST = {
-      validation: {
-        expression: "x > 5",
-        loc: [1, 10]
+    const script: TestyScript = {
+      testy: {
+        code: "x > 5",
+        loc: [1, 1],
+        nodes: {
+          1: [null, null, (ctx, res) => res[2] > res[3]],
+          2: [1, [0, 1], (ctx, res) => ctx.x],  // hand-written script: reads x from the context argument
+          3: [1, [4, 1], (ctx, res) => 5]
+        }
       },
       with: []
     };
 
-    const nodes = buildExpressionNodes("x > 5");
-    const target = buildTestyTarget(testyAST, nodes, []);
-
     // Should pass
-    expect(__testy_validate(target, { x: 10 })).toBe(true);
+    expect(__testy_validate(script, { x: 10 })).toBe(true);
 
     // Should fail
-    expect(() => __testy_validate(target, { x: 3 })).toThrow(ValidationError);
+    expect(() => __testy_validate(script, { x: 3 })).toThrow(ValidationError);
   });
 });
 ```
@@ -392,56 +439,33 @@ Testy uses test fixtures to provide consistent test data:
 
 #### DSL Fixtures
 
-Fixtures for testing the TestyDSL:
+Fixtures for testing the TestyDSL live in `@cmdr-dev/testy-test-fixtures` (`src/dsl/basic`, `src/dsl/context`, `src/dsl/errors`). Each module contains real DSL usage (functions calling a `createTesty()` instance) plus plain-data TestyAST-shaped samples:
 
 ```typescript
 // test-fixtures/src/dsl/basic/simple.ts
-export const simple = `
-  testy(x > 5);
-`;
+export const basicTesty = createTesty({ name: 'testy', enabled: true });
 
-// test-fixtures/src/dsl/basic/with-msg.ts
-export const withMsg = `
-  testy(x > 5)
-    .msg("Value must be greater than 5");
-`;
+export const numericValidation = () => {
+  basicTesty(10 > 5);
+};
+
+export const simpleDSL = {
+  basic: { expression: 'x > 5', loc: [1, 10] },
+  // ...
+};
 
 // test-fixtures/src/dsl/context/with-vars.ts
-export const withVars = `
-  testy(value > min)
-    .msg("Value #{value} must be greater than #{min}")
-    .with("value", x)
-    .with("min", 5);
-`;
-```
-
-#### AST Fixtures
-
-Fixtures for testing the TestyAST:
-
-```typescript
-// test-fixtures/src/ast/basic/simple.ts
-export const simple: TestyAST = {
-  validation: {
-    expression: "x > 5",
-    loc: [1, 10]
-  },
-  with: []
-};
-
-// test-fixtures/src/ast/basic/with-msg.ts
-export const withMsg: TestyAST = {
-  validation: {
-    expression: "x > 5",
-    loc: [1, 10]
-  },
-  msg: {
-    template: "Value must be greater than 5",
-    loc: [2, 5]
-  },
-  with: []
+export const messageWithContext = () => {
+  varTesty(x > min)
+    .msg("Value #{x} must be greater than #{min}")
+    .with("x", x)
+    .with("min", min);
 };
 ```
+
+#### End-to-End Helpers
+
+`@cmdr-dev/testy-test-integration` transforms DSL source with the real Babel plugin, evaluates the result, and returns the thrown `ValidationError` (e.g. `expectTransformEvalToThrowValidationError(source)` in `validation-testing.ts`). The formatter tests (`src/formatter/*-v2.test.ts`) use it to produce real `ValidationError`s and print the formatted output.
 
 ### Verification Techniques
 
@@ -452,7 +476,7 @@ Testy uses several techniques to verify the correctness of its implementation:
 Unit tests for individual functions and classes:
 
 ```typescript
-describe("formatMessage", () => {
+describe("formatMessage", () => {           // @cmdr-dev/testy-core utils
   it("should format a message with placeholders", () => {
     const template = "Value #{value} must be greater than #{min}";
     const context = { value: 3, min: 5 };
@@ -464,36 +488,32 @@ describe("formatMessage", () => {
 
 #### Integration Testing
 
-Integration tests for the complete transformation pipeline:
+Integration tests for the complete transformation pipeline (`@cmdr-dev/testy-test-integration`):
 
 ```typescript
 describe("Integration", () => {
   it("should transform and validate a simple expression", () => {
-    const source = `testy(x > 5)`;
-    const ast = parseJavascript(source);
-    const testyAST = parseTestyDSL(ast);
-    const nodes = buildExpressionNodes(testyAST.validation.expression);
-    const target = buildTestyTarget(testyAST, nodes, []);
-
     // Should pass
-    expect(__testy_validate(target, { x: 10 })).toBe(true);
+    expectTransformEvalToSucceed(`const x = 10; testy(x > 5);`);
 
     // Should fail
-    expect(() => __testy_validate(target, { x: 3 })).toThrow(ValidationError);
+    const error = expectTransformEvalToThrowValidationError(
+      `const x = 3; testy(x > 5).msg("x too small");`
+    );
+    expect(error.message).toBe("x too small");
   });
 });
 ```
 
 #### Snapshot Testing
 
-Snapshot tests for complex objects:
+*Planned / not yet used*: snapshot tests for complex objects:
 
 ```typescript
 describe("Snapshots", () => {
   it("should generate consistent AST", () => {
-    const source = `testy(x > 5)`;
-    const ast = parseJavascript(source);
-    const testyAST = parseTestyDSL(ast);
+    const path = findFirstCallExpression(`testy(x > 5)`);
+    const testyAST = babelToTestyAST(path!);
     expect(testyAST).toMatchSnapshot();
   });
 });
@@ -501,7 +521,7 @@ describe("Snapshots", () => {
 
 #### Property-Based Testing
 
-Property-based tests for invariants:
+*Planned / not yet used* (would require adding `fast-check`): property-based tests for invariants:
 
 ```typescript
 describe("Properties", () => {
@@ -515,7 +535,8 @@ describe("Properties", () => {
           nodes[id] = {
             code: `node${id}`,
             parent: i === 0 ? null : nodeIds[i - 1],
-            eval: () => null
+            nodeType: "Identifier",
+            meta: {}
           };
         }
 
@@ -541,7 +562,7 @@ Errors are classified into two main categories:
 - **User Errors**: Errors caused by incorrect usage of the Testy API
 - **Internal Errors**: Errors caused by issues within the Testy system
 
-This classification helps provide appropriate guidance to users and developers.
+This classification helps provide appropriate guidance to users and developers. `ValidationError` (a failed invariant) is in neither category; it extends `TestyError` directly.
 
 #### Error Context
 
@@ -549,13 +570,10 @@ Errors include detailed context information to aid in debugging:
 
 ```typescript
 throw new ValidationError(
-  formatErrorMessage(testyTarget, withContext),
-  testyTarget,
-  {
-    details: {
-      context: withContext
-    }
-  }
+  formatErrorMessage(testyScript, withContext),
+  testyScript,     // failedTarget
+  withContext,     // context
+  allResults       // node ID -> intermediate value
 );
 ```
 
@@ -575,10 +593,10 @@ try {
   // Wrap other errors
   const error = err instanceof Error ? err : new Error(String(err));
   throw new NodeEvaluationError(
-    `Failed to evaluate node: ${error.message}`,
+    `Failed to evaluate node ${id}`,
     {
       cause: error,
-      details: { nodeId, code, error }
+      details: { nodeId: id, originalError: error }
     }
   );
 }
@@ -590,86 +608,35 @@ Testy follows these best practices for performance optimization:
 
 #### Result Caching
 
-Results of expression evaluation are cached to avoid redundant computation:
+Results of expression evaluation are stored per node so each node is evaluated only once. Evaluation is bottom-up: node IDs are assigned in pre-order, so evaluating in descending ID order guarantees children are evaluated before their parents:
 
 ```typescript
-function evaluateNode(
-  nodeId: number,
-  nodes: Record<number, ExprNode>,
-  context: Record<string, any>,
-  results: Record<number, any>
-): any {
-  // Return cached result if available
-  if (nodeId in results) {
-    return results[nodeId];
-  }
+const results: Record<number, any> = {};
+const nodeIds = Object.keys(nodes).map(Number).sort((a, b) => b - a);
 
-  // ... evaluate the node ...
-
-  // Cache the result
-  results[nodeId] = result;
-  return result;
+for (const id of nodeIds) {
+  // Each evaluator reads its children's results from `results`
+  results[id] = nodes[id][EVAL](context, results);
 }
+
+return { result: results[rootId], results };
 ```
 
-#### Lazy Evaluation
+#### Build-Time Evaluator Generation
 
-Expressions are only evaluated when needed:
+Evaluators are generated as plain JavaScript by the Babel plugin (Layer 5), so no parsing or `eval` happens at runtime:
 
-```typescript
-function evaluateExpression(
-  nodes: Record<number, ExprNode>,
-  context: Record<string, any>
-): any {
-  // Find the root node
-  const rootId = findRootNode(nodes);
-
-  // Only evaluate from the root
-  return evaluateNode(rootId, nodes, context, {});
-}
+```javascript
+// testy(user.age >= minAge) becomes
+1: [null, null, (ctx, res) => res[2] >= res[4]],
+2: [1, [0, 8], (ctx, res) => res[3].age],
+3: [2, [0, 4], (ctx, res) => user],
+4: [1, [12, 6], (ctx, res) => minAge]
 ```
 
-#### Short-Circuit Evaluation
+#### Lazy and Short-Circuit Evaluation
 
-Logical operations use short-circuit evaluation to avoid unnecessary computation:
-
-```typescript
-function createLogicalEvaluator(
-  code: string,
-  nodeId: number,
-  nodes: Record<number, ExprNode>
-): (ctx: any, res: Record<number, any>) => any {
-  return (ctx, res) => {
-    // Find child nodes
-    const childIds = Object.entries(nodes)
-      .filter(([_, entry]) => entry.parent === nodeId)
-      .map(([id]) => Number(id));
-
-    if (childIds.length === 2) {
-      const [leftId, rightId] = childIds;
-      const operator = code.includes("&&") ? "&&" : "||";
-
-      // Short-circuit evaluation
-      if (operator === "&&") {
-        const leftResult = evaluateNode(leftId, nodes, ctx, res);
-        if (!leftResult) {
-          return false; // Short-circuit
-        }
-        return evaluateNode(rightId, nodes, ctx, res);
-      } else {
-        const leftResult = evaluateNode(leftId, nodes, ctx, res);
-        if (leftResult) {
-          return true; // Short-circuit
-        }
-        return evaluateNode(rightId, nodes, ctx, res);
-      }
-    }
-
-    // Fallback to full evaluation
-    return evaluateExpression(code, ctx, res);
-  };
-}
-```
+*Planned / not yet implemented.* All nodes of an expression are evaluated eagerly, including the right-hand operand of `&&` / `||`, so that the formatters can show every intermediate value. As a consequence, guard expressions such as `user && user.name` throw a `NodeEvaluationError` when `user` is `null`/`undefined` instead of short-circuiting. A future evaluator would need to skip the subtree of an operand that is not reached.
 
 ### Code Quality
 
@@ -685,6 +652,7 @@ interface TestyTarget {
     code: string;
     loc: [number, number];
     nodes: ExprNodes;
+    isContextArrow?: boolean;
   };
   msg?: {
     template: string;
@@ -695,6 +663,7 @@ interface TestyTarget {
     code: string;
     loc: [number, number];
     nodes: ExprNodes;
+    isContextArrow?: boolean;
   }>;
   throws?: {
     errorType: any;
@@ -709,16 +678,16 @@ interface TestyTarget {
 Testy uses immutable data structures where appropriate:
 
 ```typescript
-function buildWithContext(
-  testyTarget: TestyTarget,
+function buildWithContextAndResults(
+  testyScript: TestyScript,
   outerContext: Record<string, any>
-): Record<string, any> {
+): { context: Record<string, any>; results: Record<number, any> } {
   // Create a new context object instead of modifying the input
   const context = { ...outerContext };
 
   // ... build the context ...
 
-  return context;
+  return { context, results: allResults };
 }
 ```
 
@@ -731,10 +700,10 @@ function formatMessage(
   template: string,
   context: Record<string, any>
 ): string {
-  return template.replace(
-    /#{([^}]+)}/g,
-    (_, name) => String(context[name] ?? `<missing: ${name}>`)
-  );
+  return template.replace(/#{([^}]+)}/g, (_, name) => {
+    const value = context[name];
+    return value !== undefined ? String(value) : `<${name}>`;
+  });
 }
 ```
 

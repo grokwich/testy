@@ -2,7 +2,9 @@
 
 ## Overview
 
-The TestyTarget is the core data structure that represents a complete testy DSL. It combines the validation expression, message template, and associated expressions into a single, optimized structure for runtime evaluation.
+The TestyTarget is the core data structure that represents a complete testy DSL. It combines the validation expression, message template, and associated expressions into a single structure. It is produced at build time by the target builder (Layer 4) and then serialized by the script generator (Layer 5) into the compact TestyScript format that is passed to `__testy_validate()` at runtime.
+
+All types below are defined in `packages/core/src/layer1/types.ts` (`@cmdr-dev/testy-core`).
 
 ## Schema Definition
 
@@ -10,10 +12,10 @@ The TestyTarget is the core data structure that represents a complete testy DSL.
 interface TestyTarget {
   // Main validation expression
   validation: {
-    code: string;              // Source code of expression
+    code: string;              // Source code of expression (for a context arrow: the body only)
     loc: [number, number];     // [line, column]
-    nodes: ExprNodes;          // Expression nodes with evaluators
-    isContextArrow: boolean;   // Whether this is a context arrow function
+    nodes: ExprNodes;          // Expression nodes (no evaluators)
+    isContextArrow?: boolean;  // Whether this is a context arrow function
   };
   
   // Optional message template
@@ -27,9 +29,15 @@ interface TestyTarget {
     name: string;             // Variable name in context
     code: string;             // Source code of expression
     loc: [number, number];    // [line, column]
-    nodes: ExprNodes;         // Expression nodes with evaluators
-    isContextArrow: boolean;  // Whether this is a context arrow function
+    nodes: ExprNodes;         // Expression nodes (no evaluators)
+    isContextArrow?: boolean; // Whether this is a context arrow function
   }>;
+
+  // Optional expected error type
+  throws?: {
+    errorType: any;           // Expected error type (source text from the DSL, e.g. "TypeError")
+    loc?: [number, number];   // [line, column]
+  };
   
   // Runtime options
   enabled?: boolean;          // Whether validation is enabled
@@ -39,25 +47,34 @@ interface TestyTarget {
 interface ExprNode {
   code: string;              // Source code for this node
   parent: number | null;     // Parent node ID or null for root
-  eval: (ctx: any, res: any) => any;  // Node evaluator function
-  
-  // Enhanced node metadata (added in recent optimizations)
-  loc?: [number, number];    // Source location as [start_index, length]
+  loc?: [number, number];    // Source location as [start_index, length]; omitted for the root
+  absLoc?: {                 // Absolute location in the parsed expression
+    start: { line: number; column: number };
+    end: { line: number; column: number };
+  };
   nodeType: string;          // Type of the AST node
   meta: {                    // Node-specific metadata
-    operator?: string;       // For binary/logical expressions
-    property?: string;       // For member expressions
-    // Additional metadata based on node type
+    operator?: string;       // For binary/logical/unary expressions
+    property?: string;       // For non-computed member expressions
+    computed?: boolean;      // For member expressions
+    arguments?: number[];    // For call expressions
+    isMethodCall?: boolean;  // For method calls (obj.method())
+    methodName?: string;     // Method name for non-computed method calls
+    objectNodeId?: number;   // Object node ID for method calls
+    // Also declared: alternate, consequent, test, elements, properties, expressions
   };
+  babelExpr?: any;           // Babel AST node (build time only)
 }
 
 // Node collection type
 type ExprNodes = Record<number, ExprNode>;
 ```
 
+ExprNodes carry no evaluator functions. Evaluators only exist in the TestyScript, where the script generator emits them as JavaScript arrow functions (see [Expression Node Generator](./testy-expression-node-generator.md)).
+
 ## TestyScript: Optimized Runtime Format
 
-For runtime efficiency, TestyTarget is transformed into a more compact TestyScript format:
+For runtime efficiency, TestyTarget is transformed into a more compact TestyScript format. This is the object literal passed to `__testy_validate()` in the transformed code; `ValidationError.failedTarget` is a TestyScript.
 
 ```typescript
 interface TestyScript {
@@ -66,13 +83,6 @@ interface TestyScript {
     code: string;              // Source code of expression
     loc: [number, number];     // [line, column]
     nodes: TestyScriptNodes;   // Expression nodes in tuple format
-    isContextArrow: boolean;   // Whether this is a context arrow function
-  };
-  
-  // Optional message template
-  msg?: {
-    template: string;          // Message with #{var} placeholders
-    loc: [number, number];     // [line, column]
   };
   
   // Associated expressions
@@ -81,15 +91,26 @@ interface TestyScript {
     code: string;             // Source code of expression
     loc: [number, number];    // [line, column]
     nodes: TestyScriptNodes;  // Expression nodes in tuple format
-    isContextArrow: boolean;  // Whether this is a context arrow function
   }>;
+  
+  // Optional message template
+  msg?: {
+    template: string;          // Message with #{var} placeholders
+    loc: [number, number];     // [line, column]
+  };
+
+  // Optional expected error type
+  throws?: {
+    errorType: any;            // Emitted as a string literal, e.g. "TypeError"
+    loc?: [number, number];
+  };
   
   // Runtime options
   enabled?: boolean;          // Whether validation is enabled
 }
 
 // Compact tuple representation of an expression node
-// [parent, loc, eval]
+// [parent, loc, eval]  (indices exported as PARENT = 0, LOC = 1, EVAL = 2)
 type TestyScriptNode = [
   number | null,                      // Parent node ID or null for root
   [number, number] | null,            // Source location or null
@@ -100,43 +121,47 @@ type TestyScriptNode = [
 type TestyScriptNodes = Record<number, TestyScriptNode>;
 ```
 
+The TestyScript has no `isContextArrow` field: context-arrow handling is baked into the generated evaluators. `nodeType`, `meta`, `absLoc` and `babelExpr` are also dropped. The generator emits the properties in the order `testy`, `with`, `msg`, `throws`, `enabled`, omitting absent optional ones.
+
 ## Schema Components
 
 ### 1. Testy Target
 
-The main validation expression:
+The main validation expression (`testy(userAge > minAge)`):
 
 ```typescript
 {
   validation: {
     code: "userAge > minAge",
-    loc: [1, 7],
+    loc: [1, 6],
+    isContextArrow: false,
     nodes: {
-      "0": {
-        code: "userAge",
-        parent: 2,
-        nodeType: "Identifier",
-        meta: {},
-        eval: (ctx, res) => ctx.userAge !== undefined ? ctx.userAge : userAge
-      },
-      "1": {
-        code: "minAge",
-        parent: 2,
-        nodeType: "Identifier",
-        meta: {},
-        eval: (ctx, res) => ctx.minAge !== undefined ? ctx.minAge : minAge
-      },
-      "2": {
+      1: {
         code: "userAge > minAge",
         parent: null,
         nodeType: "BinaryExpression",
-        meta: { operator: ">" },
-        eval: (ctx, res) => res[0] > res[1]
+        meta: { operator: ">" }
+      },
+      2: {
+        code: "userAge",
+        parent: 1,
+        loc: [0, 7],
+        nodeType: "Identifier",
+        meta: {}
+      },
+      3: {
+        code: "minAge",
+        parent: 1,
+        loc: [10, 6],
+        nodeType: "Identifier",
+        meta: {}
       }
     }
   }
 }
 ```
+
+Node IDs start at 1 and are assigned top-down: the root gets the lowest ID and children follow in source order.
 
 ### 2. TestyScript Format
 
@@ -146,11 +171,11 @@ The same validation in the optimized TestyScript format:
 {
   testy: {
     code: "userAge > minAge",
-    loc: [1, 7],
+    loc: [1, 6],
     nodes: {
-      "0": [2, [0, 7], (ctx, res) => ctx.userAge !== undefined ? ctx.userAge : userAge],
-      "1": [2, [10, 6], (ctx, res) => ctx.minAge !== undefined ? ctx.minAge : minAge],
-      "2": [null, null, (ctx, res) => res[0] > res[1]]
+      1: [null, null, (ctx, res) => res[2] > res[3]],
+      2: [1, [0, 7], (ctx, res) => userAge],
+      3: [1, [10, 6], (ctx, res) => minAge]
     }
   }
 }
@@ -164,14 +189,14 @@ Optional error message template:
 {
   msg: {
     template: "User age #{age} must be at least #{required}",
-    loc: [2, 3]
+    loc: [2, 7]
   }
 }
 ```
 
 ### 4. With Expressions
 
-Associated expressions that provide context values:
+Associated expressions that provide context values. Node IDs continue from the validation expression:
 
 ```typescript
 {
@@ -179,28 +204,28 @@ Associated expressions that provide context values:
     {
       name: "age",
       code: "user.profile.age",
-      loc: [3, 3],
+      loc: [3, 15],
+      isContextArrow: false,
       nodes: {
-        "0": {
-          code: "user",
-          parent: 1,
-          nodeType: "Identifier",
-          meta: {},
-          eval: (ctx, res) => ctx.user !== undefined ? ctx.user : user
-        },
-        "1": {
-          code: "user.profile",
-          parent: 2,
-          nodeType: "MemberExpression",
-          meta: { property: "profile" },
-          eval: (ctx, res) => res[0].profile
-        },
-        "2": {
+        4: {
           code: "user.profile.age",
           parent: null,
           nodeType: "MemberExpression",
-          meta: { property: "age" },
-          eval: (ctx, res) => res[1].age
+          meta: { computed: false, property: "age" }
+        },
+        5: {
+          code: "user.profile",
+          parent: 4,
+          loc: [0, 12],
+          nodeType: "MemberExpression",
+          meta: { computed: false, property: "profile" }
+        },
+        6: {
+          code: "user",
+          parent: 5,
+          loc: [0, 4],
+          nodeType: "Identifier",
+          meta: {}
         }
       }
     }
@@ -212,12 +237,13 @@ Associated expressions that provide context values:
 
 ### 1. Node Properties
 
-- `code`: Original source code for debugging
-- `parent`: Parent node ID for evaluation order
-- `eval`: Evaluator function that computes node value
+- `code`: Source code for debugging and error reporting
+- `parent`: Parent node ID for evaluation order (`null` for the root)
 - `nodeType`: Type of the AST node (e.g., "BinaryExpression", "Identifier")
 - `meta`: Node-specific metadata based on node type
-- `loc`: Optional source location as [start_index, length]
+- `loc`: Optional source location as [start_index, length] relative to the expression (omitted for the root)
+- `absLoc`, `babelExpr`: Build-time helpers, not emitted into the TestyScript
+- Evaluator (`eval`): only in the TestyScript tuple, at index `EVAL` (2)
 
 ### 2. Node Types
 
@@ -226,21 +252,23 @@ Associated expressions that provide context values:
    {
      code: "x",
      parent: 1,
+     loc: [0, 1],
      nodeType: "Identifier",
-     meta: {},
-     eval: (ctx, res) => ctx.x !== undefined ? ctx.x : x
+     meta: {}
    }
+   // TestyScript: [1, [0, 1], (ctx, res) => x]
    ```
 
 2. **Member Access Nodes**
    ```typescript
    {
      code: "user.profile",
-     parent: 2,
+     parent: 1,
+     loc: [0, 12],
      nodeType: "MemberExpression",
-     meta: { property: "profile" },
-     eval: (ctx, res) => res[0].profile
+     meta: { computed: false, property: "profile" }
    }
+   // TestyScript: [1, [0, 12], (ctx, res) => res[3].profile]
    ```
 
 3. **Operation Nodes**
@@ -249,21 +277,23 @@ Associated expressions that provide context values:
      code: "x > 5",
      parent: null,
      nodeType: "BinaryExpression",
-     meta: { operator: ">" },
-     eval: (ctx, res) => res[0] > res[1]
+     meta: { operator: ">" }
    }
+   // TestyScript: [null, null, (ctx, res) => res[2] > res[3]]
    ```
 
 ## Source Locations
 
-All source locations use [line, column] tuples:
+Expression-level source locations (`validation.loc`, `msg.loc`, `with[i].loc`, `throws.loc`) use [line, column] tuples taken from the Babel AST of the source file: the line is 1-based, the column 0-based, pointing at the start of the corresponding DSL argument (the testy() argument, the msg() string, the with() value):
 
 ```typescript
 type SourceLocation = [number, number];  // [line, column]
 
-// Example
-loc: [1, 7]  // Line 1, column 7
+// Example: testy(x > 5) on line 1
+loc: [1, 6]  // Line 1, column 6 (the "x")
 ```
+
+Node-level `loc` values are `[start_index, length]` offsets within the expression's `code`.
 
 ## Runtime Options
 
@@ -271,105 +301,113 @@ Optional configuration flags:
 
 ```typescript
 {
-  enabled: true  // Whether validation is enabled
+  enabled: false  // Validation is skipped by __testy_validate
 }
 ```
+
+`enabled` is part of the schema and honored by the runtime, but the current DSL parser never sets it, so transformed code does not contain it.
 
 ## Complete Examples
 
 ### Example 1: Regular Expression
 
+Source:
+
+```typescript
+testy(userAge > minAge)
+  .msg("User age #{age} must be at least #{required}")
+  .with("age", user.profile.age)
+  .with("required", config.minAge);
+```
+
 #### TestyTarget Format
 
 ```typescript
 const testyTarget: TestyTarget = {
   validation: {
     code: "userAge > minAge",
-    loc: [1, 7],
+    loc: [1, 6],
     isContextArrow: false,
     nodes: {
-      "0": {
-        code: "userAge",
-        parent: 2,
-        nodeType: "Identifier",
-        meta: {},
-        eval: (ctx, res) => ctx.userAge !== undefined ? ctx.userAge : userAge
-      },
-      "1": {
-        code: "minAge",
-        parent: 2,
-        nodeType: "Identifier",
-        meta: {},
-        eval: (ctx, res) => ctx.minAge !== undefined ? ctx.minAge : minAge
-      },
-      "2": {
+      1: {
         code: "userAge > minAge",
         parent: null,
         nodeType: "BinaryExpression",
-        meta: { operator: ">" },
-        eval: (ctx, res) => res[0] > res[1]
+        meta: { operator: ">" }
+      },
+      2: {
+        code: "userAge",
+        parent: 1,
+        loc: [0, 7],
+        nodeType: "Identifier",
+        meta: {}
+      },
+      3: {
+        code: "minAge",
+        parent: 1,
+        loc: [10, 6],
+        nodeType: "Identifier",
+        meta: {}
       }
     }
   },
   
   msg: {
     template: "User age #{age} must be at least #{required}",
-    loc: [2, 3]
+    loc: [2, 7]
   },
   
   with: [
     {
       name: "age",
       code: "user.profile.age",
-      loc: [3, 3],
+      loc: [3, 15],
+      isContextArrow: false,
       nodes: {
-        "0": {
-          code: "user",
-          parent: 1,
-          nodeType: "Identifier",
-          meta: {},
-          eval: (ctx, res) => ctx.user !== undefined ? ctx.user : user
-        },
-        "1": {
-          code: "user.profile",
-          parent: 2,
-          nodeType: "MemberExpression",
-          meta: { property: "profile" },
-          eval: (ctx, res) => res[0].profile
-        },
-        "2": {
+        4: {
           code: "user.profile.age",
           parent: null,
           nodeType: "MemberExpression",
-          meta: { property: "age" },
-          eval: (ctx, res) => res[1].age
+          meta: { computed: false, property: "age" }
+        },
+        5: {
+          code: "user.profile",
+          parent: 4,
+          loc: [0, 12],
+          nodeType: "MemberExpression",
+          meta: { computed: false, property: "profile" }
+        },
+        6: {
+          code: "user",
+          parent: 5,
+          loc: [0, 4],
+          nodeType: "Identifier",
+          meta: {}
         }
       }
     },
     {
       name: "required",
       code: "config.minAge",
-      loc: [4, 3],
+      loc: [4, 20],
+      isContextArrow: false,
       nodes: {
-        "0": {
-          code: "config",
-          parent: 1,
-          nodeType: "Identifier",
-          meta: {},
-          eval: (ctx, res) => ctx.config !== undefined ? ctx.config : config
-        },
-        "1": {
+        7: {
           code: "config.minAge",
           parent: null,
           nodeType: "MemberExpression",
-          meta: { property: "minAge" },
-          eval: (ctx, res) => res[0].minAge
+          meta: { computed: false, property: "minAge" }
+        },
+        8: {
+          code: "config",
+          parent: 7,
+          loc: [0, 6],
+          nodeType: "Identifier",
+          meta: {}
         }
       }
     }
-  ],
-  
-  enabled: true
+  ]
 };
 ```
 
@@ -379,150 +417,137 @@ const testyTarget: TestyTarget = {
 const testyScript: TestyScript = {
   testy: {
     code: "userAge > minAge",
-    loc: [1, 7],
-    isContextArrow: false,
+    loc: [1, 6],
     nodes: {
-      "0": [2, [0, 7], (ctx, res) => ctx.userAge !== undefined ? ctx.userAge : userAge],
-      "1": [2, [10, 6], (ctx, res) => ctx.minAge !== undefined ? ctx.minAge : minAge],
-      "2": [null, null, (ctx, res) => res[0] > res[1]]
+      1: [null, null, (ctx, res) => res[2] > res[3]],
+      2: [1, [0, 7], (ctx, res) => userAge],
+      3: [1, [10, 6], (ctx, res) => minAge]
     }
-  },
-  
-  msg: {
-    template: "User age #{age} must be at least #{required}",
-    loc: [2, 3]
   },
   
   with: [
     {
       name: "age",
       code: "user.profile.age",
-      loc: [3, 3],
-      isContextArrow: false,
+      loc: [3, 15],
       nodes: {
-        "0": [1, [0, 4], (ctx, res) => ctx.user !== undefined ? ctx.user : user],
-        "1": [2, [0, 12], (ctx, res) => res[0].profile],
-        "2": [null, null, (ctx, res) => res[1].age]
+        4: [null, null, (ctx, res) => res[5].age],
+        5: [4, [0, 12], (ctx, res) => res[6].profile],
+        6: [5, [0, 4], (ctx, res) => user]
       }
     },
     {
       name: "required",
       code: "config.minAge",
-      loc: [4, 3],
-      isContextArrow: false,
+      loc: [4, 20],
       nodes: {
-        "0": [1, [0, 6], (ctx, res) => ctx.config !== undefined ? ctx.config : config],
-        "1": [null, null, (ctx, res) => res[0].minAge]
+        7: [null, null, (ctx, res) => res[8].minAge],
+        8: [7, [0, 6], (ctx, res) => config]
       }
     }
   ],
-  
-  enabled: true
+
+  msg: {
+    template: "User age #{age} must be at least #{required}",
+    loc: [2, 7]
+  }
 };
 ```
 
 ### Example 2: Context Arrow Function
 
+Source:
+
+```typescript
+testy(ctx => ctx.userAge > ctx.minAge)
+  .msg("User age #{age} must be at least #{required}")
+  .with("age", ctx => ctx.user.profile.age)
+  .with("required", 18);
+```
+
+For context arrows, `code` holds only the arrow body and no nodes are created for the `ctx` identifier itself.
+
 #### TestyTarget Format
 
 ```typescript
 const testyTarget: TestyTarget = {
   validation: {
-    code: "ctx => ctx.userAge > ctx.minAge",
-    loc: [1, 7],
+    code: "ctx.userAge > ctx.minAge",
+    loc: [1, 6],
     isContextArrow: true,
     nodes: {
-      "0": {
-        code: "ctx",
-        parent: 1,
-        nodeType: "Identifier",
-        meta: {},
-        eval: (ctx, res) => ctx
-      },
-      "1": {
-        code: "ctx.userAge",
-        parent: 3,
-        nodeType: "MemberExpression",
-        meta: { property: "userAge" },
-        eval: (ctx, res) => ctx.userAge
-      },
-      "2": {
-        code: "ctx.minAge",
-        parent: 3,
-        nodeType: "MemberExpression",
-        meta: { property: "minAge" },
-        eval: (ctx, res) => ctx.minAge
-      },
-      "3": {
+      1: {
         code: "ctx.userAge > ctx.minAge",
         parent: null,
         nodeType: "BinaryExpression",
-        meta: { operator: ">" },
-        eval: (ctx, res) => res[1] > res[2]
+        meta: { operator: ">" }
+      },
+      2: {
+        code: "ctx.userAge",
+        parent: 1,
+        loc: [0, 11],
+        nodeType: "MemberExpression",
+        meta: { computed: false, property: "userAge" }
+      },
+      3: {
+        code: "ctx.minAge",
+        parent: 1,
+        loc: [14, 10],
+        nodeType: "MemberExpression",
+        meta: { computed: false, property: "minAge" }
       }
     }
   },
   
   msg: {
     template: "User age #{age} must be at least #{required}",
-    loc: [2, 3]
+    loc: [2, 7]
   },
   
   with: [
     {
       name: "age",
-      code: "ctx => ctx.user.profile.age",
-      loc: [3, 3],
+      code: "ctx.user.profile.age",
+      loc: [3, 15],
       isContextArrow: true,
       nodes: {
-        "0": {
-          code: "ctx",
-          parent: 1,
-          nodeType: "Identifier",
-          meta: {},
-          eval: (ctx, res) => ctx
-        },
-        "1": {
-          code: "ctx.user",
-          parent: 2,
-          nodeType: "MemberExpression",
-          meta: { property: "user" },
-          eval: (ctx, res) => ctx.user
-        },
-        "2": {
-          code: "ctx.user.profile",
-          parent: 3,
-          nodeType: "MemberExpression",
-          meta: { property: "profile" },
-          eval: (ctx, res) => res[1].profile
-        },
-        "3": {
+        4: {
           code: "ctx.user.profile.age",
           parent: null,
           nodeType: "MemberExpression",
-          meta: { property: "age" },
-          eval: (ctx, res) => res[2].age
+          meta: { computed: false, property: "age" }
+        },
+        5: {
+          code: "ctx.user.profile",
+          parent: 4,
+          loc: [0, 16],
+          nodeType: "MemberExpression",
+          meta: { computed: false, property: "profile" }
+        },
+        6: {
+          code: "ctx.user",
+          parent: 5,
+          loc: [0, 8],
+          nodeType: "MemberExpression",
+          meta: { computed: false, property: "user" }
         }
       }
     },
     {
       name: "required",
       code: "18",
-      loc: [4, 3],
+      loc: [4, 20],
       isContextArrow: false,
       nodes: {
-        "0": {
+        7: {
           code: "18",
           parent: null,
           nodeType: "NumericLiteral",
-          meta: { value: 18 },
-          eval: (ctx, res) => 18
+          meta: {}
         }
       }
     }
-  ],
-  
-  enabled: true
+  ]
 };
 ```
 
@@ -531,47 +556,41 @@ const testyTarget: TestyTarget = {
 ```typescript
 const testyScript: TestyScript = {
   testy: {
-    code: "ctx => ctx.userAge > ctx.minAge",
-    loc: [1, 7],
-    isContextArrow: true,
+    code: "ctx.userAge > ctx.minAge",
+    loc: [1, 6],
     nodes: {
-      "0": [1, [0, 3], (ctx, res) => ctx],
-      "1": [3, [7, 10], (ctx, res) => ctx.userAge],
-      "2": [3, [20, 10], (ctx, res) => ctx.minAge],
-      "3": [null, null, (ctx, res) => res[1] > res[2]]
+      1: [null, null, (ctx, res) => res[2] > res[3]],
+      2: [1, [0, 11], (ctx, res) => ctx.userAge],
+      3: [1, [14, 10], (ctx, res) => ctx.minAge]
     }
-  },
-  
-  msg: {
-    template: "User age #{age} must be at least #{required}",
-    loc: [2, 3]
   },
   
   with: [
     {
       name: "age",
-      code: "ctx => ctx.user.profile.age",
-      loc: [3, 3],
-      isContextArrow: true,
+      code: "ctx.user.profile.age",
+      loc: [3, 15],
       nodes: {
-        "0": [1, [0, 3], (ctx, res) => ctx],
-        "1": [2, [7, 8], (ctx, res) => ctx.user],
-        "2": [3, [7, 16], (ctx, res) => res[1].profile],
-        "3": [null, null, (ctx, res) => res[2].age]
+        // Only the direct ctx.<name> access reads ctx; the rest walks the chain via res[...]
+        4: [null, null, (ctx, res) => res[5].age],
+        5: [4, [0, 16], (ctx, res) => res[6].profile],
+        6: [5, [0, 8], (ctx, res) => ctx.user]
       }
     },
     {
       name: "required",
       code: "18",
-      loc: [4, 3],
-      isContextArrow: false,
+      loc: [4, 20],
       nodes: {
-        "0": [null, null, (ctx, res) => 18]
+        7: [null, null, (ctx, res) => 18]
       }
     }
   ],
-  
-  enabled: true
+
+  msg: {
+    template: "User age #{age} must be at least #{required}",
+    loc: [2, 7]
+  }
 };
 ```
 
@@ -581,3 +600,5 @@ const testyScript: TestyScript = {
 - [TestyDSL Parser](./testy-dsl-parser.md)
 - [Expression Node Generator](./testy-expression-node-generator.md)
 - [Testy Target Builder](./testy-target-builder.md)
+- [Testy Target Schema Examples](./testy-target-schema-examples.md)
+- [Runtime Expression Verification](./testy-target-validation.md)

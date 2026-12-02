@@ -4,7 +4,7 @@ This document outlines the process of extracting information from testy DSL in t
 
 ## Overview
 
-The VeriryDSL parser visits Babel AST nodes to extract information for building the TestyAST:
+The TestyDSL parser visits Babel AST nodes to extract information for building the TestyAST:
 
 ```javascript
 testy(x > 5)
@@ -17,88 +17,91 @@ It converts these DSL call-chains into a unified data structure for later proces
 
 ## TestyAST Structure
 
+Defined in `packages/core/src/layer1/types.ts`:
+
 ```typescript
 interface TestyAST {
   validation: {
-    expression: string;    // Expression to verify
-    loc: [number, number]; // Source location [line, column]
-    isContextArrow: boolean; // Whether this is a context arrow function
+    expression: string;    // Expression to verify (for a context arrow: the arrow *body* only)
+    loc: [number, number]; // Source location [line (1-based), column (0-based)] of the testy() argument
+    isContextArrow?: boolean; // Whether this is a context arrow function (ctx => expr)
   };
   msg?: {
-    template: string;      // Message template
-    loc: [number, number]; // Source location
+    template: string;      // Message template with #{var} placeholders
+    loc: [number, number]; // Source location of the msg() string argument
   };
   with: Array<{
     name: string;          // Context variable name
-    expression: string;    // Value expression
-    loc: [number, number]; // Source location
-    isContextArrow: boolean; // Whether this is a context arrow function
+    expression: string;    // Value expression (for a context arrow: the arrow body only)
+    loc: [number, number]; // Source location of the value argument
+    isContextArrow?: boolean; // Whether this is a context arrow function
   }>;
   throws?: {
-    errorType: string;     // Error type to expect
+    errorType: any;        // Error type to expect (the parser stores the argument's source text)
     loc?: [number, number]; // Source location
   };
-  enabled?: boolean;       // Whether validation is enabled
+  enabled?: boolean;       // Whether validation is enabled (not set by the parser)
 }
 ```
 
 ## DSL Parsing Process
 
+Layer 2 lives in `packages/babel-plugin/src/layer2/`:
+
+- `ast-finder.ts`: `isTestyCall()`, `findTestyCalls()`, `initConfig()`, `resetBindingCache()` (call-site identification)
+- `babel-to-testy-ast.ts`: `babelToTestyAST()` (TestyAST extraction)
+
 ### 1. Entry Point
 
+The Babel plugin (`layer5/plugin.ts`) first checks `isTestyCall(path)` and then calls `babelToTestyAST(path)`. `babelToTestyAST` does not re-check the binding; it relies on the caller to have identified a Testy call.
+
 ```typescript
-function parseTestyDSL(path: NodePath): TestyAST | null {
+export function babelToTestyAST(path: NodePath<t.CallExpression>): TestyAST | null {
   try {
-    // Check if path is a valid testy call
-    if (!isValidTestyCall(path)) {
-      throw new UserError({
-        code: 'NOT_A_TESTY_CALL',
-        message: 'Not a testy() call',
-        details: { path: path.toString() }
-      });
-    }
-    
-    // Extract TestyAST
-    const testyAST = parseDSL(path);
-    
-    // Validate structure
-    validateTestyAST(testyAST);
-    
-    return testyAST;
-  } catch (error) {
-    // Handle errors according to type
-    if (error instanceof ValidationError) {
-      throw error; // Bubble up validation errors
-    } else if (error instanceof UserError) {
-      reportUserError(error);
+    // Basic sanity check - must be a call expression with a single argument
+    if (!path.isCallExpression() || path.node.arguments.length !== 1) {
       return null;
-    } else {
-      // Handle internal errors
-      let unexpectedError;
-      
-      if (error instanceof InternalError) {
-        unexpectedError = error;
+    }
+
+    const testyTarget = path.get('arguments')[0];
+
+    // Context arrow function (ctx => expr): keep only the body
+    let isContextArrow = false;
+    let expression = '';
+    if (t.isArrowFunctionExpression(testyTarget.node) &&
+        testyTarget.node.params.length === 1 &&
+        t.isIdentifier(testyTarget.node.params[0]) &&
+        testyTarget.node.params[0].name === 'ctx') {
+      isContextArrow = true;
+      if (t.isExpression(testyTarget.node.body)) {
+        expression = testyTarget.get('body').toString();
       } else {
-        unexpectedError = new DslParserError({
-          code: 'DSL_PARSING_FAILED',
-          message: 'Failed to parse testy DSL',
-          details: {
-            path: path.toString(),
-            originalError: error
-          }
-        });
+        throw new Error('Arrow function with block body not supported');
       }
-      
-      reportUnexpectedError(unexpectedError);
-      return null;
+    } else {
+      expression = testyTarget.toString();
     }
+
+    const testyAST: TestyAST = {
+      validation: { expression, loc: getLocation(testyTarget), isContextArrow },
+      with: []
+    };
+
+    // Find and process all DSL methods in the chain
+    processChainMethods(path, testyAST);
+
+    return testyAST;
+  } catch (err) {
+    // All errors are logged and turned into "not parsed"
+    logger.error(`Error transforming to TestyAST: ${err.message}`);
+    return null;
   }
 }
 ```
 
 ### 2. Identifying Testy Calls
 
-The system uses a sophisticated approach to identify Testy validation calls, supporting multiple usage patterns:
+The system uses a binding analysis to identify Testy validation calls, supporting multiple usage patterns (`packages/babel-plugin/src/layer2/ast-finder.ts`):
 
 ```typescript
 /**
@@ -121,7 +124,7 @@ function isTestyCall(path: NodePath): boolean {
   
   const name = callee.node.name;
   
-  // Lazily analyze bindings the first time we need them
+  // Lazily analyze bindings the first time we need them (cached per file)
   if (!testyBindings) {
     const program = path.scope.getProgramParent().path;
     testyBindings = analyzeTestyBindings(program);
@@ -130,42 +133,54 @@ function isTestyCall(path: NodePath): boolean {
   // Check if the name is in any of our identified sets
   return (
     testyBindings.officialFactories.has(name) ||
+    testyBindings.conventionalInstances.has(name) ||
     testyBindings.clientFactories.has(name) ||
     testyBindings.directImports.has(name)
   );
 }
 ```
 
+The binding cache is reset per file by `initConfig()` (called from the plugin's `Program.enter`) and by `findTestyCalls()`.
+
+When the plugin runs with `includeImports: false` (test/VM environments), it skips this analysis and uses a permissive name check instead (`looksLikeTestyCall` in `layer5/plugin.ts`: callee named `testy` or `assert`, or a member call `obj.testy(...)`).
+
 #### 2.1 Binding Analysis
 
-The system analyzes import declarations and variable assignments to identify Testy validation functions:
+The system analyzes ES module imports and CommonJS `require()` declarations to identify Testy validation functions (simplified; the ESM branch is shown):
 
 ```typescript
+const OFFICIAL_PACKAGES = ['@cmdr-dev/testy'];
+const OFFICIAL_FACTORY_NAME = 'createTesty';
+const CONVENTIONAL_INSTANCES = ['assert', 'testy'];
+
 /**
  * Analyze a program to identify all possible Testy function bindings.
  */
 function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
-  const officialFactories = new Set<string>();
-  const clientFactories = new Set<string>();
-  const directImports = new Set<string>();
+  const officialFactories = new Set<string>();      // Variables created via createTesty()
+  const conventionalInstances = new Set<string>();  // Pre-created instances (assert, testy)
+  const clientFactories = new Set<string>();        // Variables created via custom factories
+  const directImports = new Set<string>();          // Names directly imported from testies modules
+  const config = getBabelConfig();
   
   program.traverse({
     ImportDeclaration(path) {
       const source = path.node.source.value;
       
       // OFFICIAL PACKAGE HANDLING (non-configurable)
-      if (source.startsWith('@cmdr-dev/testy')) {
-        // Find createTesty imports
+      if (OFFICIAL_PACKAGES.some(pkg => source.startsWith(pkg))) {
         path.node.specifiers.forEach(specifier => {
           const importedName = t.isImportSpecifier(specifier) && t.isIdentifier(specifier.imported) 
             ? specifier.imported.name 
             : 'default';
+          const localName = specifier.local.name;
           
-          if (importedName === 'createTesty' || importedName === 'default') {
-            const localName = specifier.local.name;
-            
-            // Track factory usage
+          if (importedName === OFFICIAL_FACTORY_NAME || importedName === 'default') {
+            // Track variables assigned from createTesty(...)
             trackFactoryCalls(path, localName, officialFactories);
+          } else if (CONVENTIONAL_INSTANCES.includes(importedName)) {
+            // Pre-created instances are Testy functions themselves
+            conventionalInstances.add(localName);
           }
         });
       }
@@ -174,12 +189,8 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
       if (config.clientFactories.modulePatterns.some(pattern => source.includes(pattern))) {
         path.node.specifiers.forEach(specifier => {
           const localName = specifier.local.name;
-          
-          // Check if this import matches any of our factory function names
           if (config.clientFactories.functionNames.some(name => 
               localName === name || localName.includes(name))) {
-            
-            // Track usage of this client factory
             trackFactoryCalls(path, localName, clientFactories);
           }
         });
@@ -188,15 +199,23 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
       // DIRECT IMPORT HANDLING (configurable)
       if (config.directImports.modulePatterns.some(pattern => source.includes(pattern))) {
         path.node.specifiers.forEach(specifier => {
-          if (specifier.local) {
+          // If directImports.functionNames is non-empty, only imported names that equal or
+          // contain one of them are accepted; otherwise every import is accepted.
+          if (matchesFunctionNames(importedName)) {
             directImports.add(specifier.local.name);
           }
         });
       }
+    },
+
+    // CommonJS: const { createTesty, assert } = require('...') / const x = require('...')
+    VariableDeclarator(path) {
+      // Same three categories for require() calls with a string literal argument,
+      // supporting object destructuring and direct assignment.
     }
   });
   
-  return { officialFactories, clientFactories, directImports };
+  return { officialFactories, conventionalInstances, clientFactories, directImports };
 }
 ```
 
@@ -232,393 +251,219 @@ function trackFactoryCalls(
 
 #### 2.3 Configuration
 
-The system supports customizing client factory and direct import patterns through a configuration file:
+Client factory and direct import patterns come from the `babel` section of the unified Testy configuration (`getBabelConfig()` in `@cmdr-dev/testy-shared`). The defaults are defined in `packages/shared/src/default-config.ts`:
 
 ```typescript
-// Default configuration
-const DEFAULT_CONFIG = {
+// Default configuration (babel section)
+babel: {
   clientFactories: {
-    modulePatterns: ['/testy'],
-    functionNames: ['getTesty']
+    modulePatterns: ["testy", "testies"],
+    functionNames: ["getTesty"]
   },
   directImports: {
-    modulePatterns: ['testies']
+    modulePatterns: ["testy", "testies"],
+    functionNames: ["assert", "testy"]
   },
   debug: {
     logBindingResolution: false
   }
-};
-```
-
-Example `.testyrc.json` configuration:
-
-```json
-{
-  "clientFactories": {
-    "modulePatterns": ["/testy", "/validation"],
-    "functionNames": ["getTesty", "createValidator"]
-  },
-  "directImports": {
-    "modulePatterns": ["testies", "validators"]
-  },
-  "debug": {
-    "logBindingResolution": true
-  }
 }
 ```
 
+Module patterns are matched as substrings of the import source; function names match if the name equals or contains a configured name.
+
+Note: `getResolvedConfig()` (`packages/shared/src/config.ts`) currently builds the configuration from these defaults plus environment and runtime overrides only, and runtime overrides do not touch the `babel` section. Loading a project configuration file (see [Developer Configuration](./testy-developer-config.md)) is *planned / not yet implemented* in the shared config module, so the babel patterns above are effectively fixed.
+
 #### 2.4 Supported Usage Patterns
 
-The system supports three main usage patterns:
+The system supports four usage patterns (each via ESM `import` or CommonJS `require`):
 
 1. **Official Package Factory**:
    ```typescript
    import { createTesty } from '@cmdr-dev/testy';
-   const assert = createTesty();
+   const assert = createTesty({ name: 'assert', enabled: true });
    assert(x > 5);
    ```
 
-2. **Custom Factory Function**:
+2. **Official Package Conventional Instances**:
+   ```typescript
+   import { assert, testy } from '@cmdr-dev/testy';
+   assert(x > 5);
+   testy(x > 5);
+   ```
+
+3. **Custom Factory Function**:
    ```typescript
    import { getTesty } from './utils/testy';
    const verify = getTesty();
    verify(x > 5);
    ```
 
-3. **Direct Import**:
+4. **Direct Import** (with the default config the imported name must contain `assert` or `testy`):
    ```typescript
-   import { validate } from './my-testies';
-   validate(x > 5);
+   import { assert } from './my-testies';
+   assert(x > 5);
    ```
+
+Only calls whose callee is a plain identifier are recognized; member calls such as `testies.assert(x)` are not transformed.
 
 #### 2.5 Runtime Safety
 
-For calls that aren't properly transformed, a runtime error provides clear guidance:
+For calls that aren't properly transformed, the core package's `testy()` fallback (`packages/core/src/layer1/testy-dsl.ts`) throws a runtime error with guidance:
 
 ```typescript
-export function testy(predicateExpr: any): any {
-  // Get current module info
+export function testy(predicateExpr: any): TestyDSL {
+  // Get current module info from stack trace
   const stack = new Error().stack || '';
   const moduleMatch = stack.match(/at\s+(.+)\s+\((.+\.js):(\d+):(\d+)\)/);
   const modulePath = moduleMatch?.[2] || 'unknown';
+  const lineNumber = moduleMatch?.[3] || '?';
+  const columnNumber = moduleMatch?.[4] || '?';
   
-  // Only show error once per module
+  // Only show detailed error once per module
   if (!shownErrorModules.has(modulePath)) {
     shownErrorModules.add(modulePath);
     
     throw new Error(
       'Testy call not transformed! This runtime error means the Babel plugin ' +
       'did not transform this testy() call during build.\n\n' +
-      'Source location: ' + modulePath + '\n\n' +
-      'Make sure your calls follow one of the supported patterns...'
+      'Source location: ' + modulePath + ':' + lineNumber + ':' + columnNumber + '\n\n' +
+      'Possible causes: ...\n\n' +
+      'Make sure your calls follow one of these patterns: ...'
     );
   } else {
     // Simpler subsequent error for the same module
     throw new Error(
-      `Testy call not transformed at ${modulePath}`
+      `Testy call not transformed at ${modulePath}:${lineNumber}`
     );
   }
 }
 ```
 
+Instances created with `createTesty()` (including the conventional `assert`/`testy` instances of `@cmdr-dev/testy`) do not throw this error; when untransformed they fall back to `TestyDSLImpl`, which logs a warning and evaluates the already-computed predicate value with reduced capabilities.
+
 ### 3. TestyAST extraction
 
-```typescript
-function parseDSL(callExprPath: NodePath): TestyAST {
-  // Get testy expression
-  const args = callExprPath.get('arguments');
-  
-  if (!args.length) {
-    throw new UserError({
-      code: 'MISSING_TESTY_EXPRESSION',
-      message: 'Missing validation expression',
-      details: { path: callExprPath.toString() }
-    });
-  }
-  
-  // Check if this is a context arrow function
-  const isContextArrow = isContextArrowFunction(args[0]);
-  
-  // Create basic testyAST structure
-  const testyAST: TestyAST = {
-    validation: {
-      expression: args[0].toString(),
-      loc: getSourceLocation(args[0]),
-      isContextArrow
-    },
-    with: []
-  };
-  
-  // Find DSL methods
-  findDslMethods(callExprPath, testyAST);
-  
-  return testyAST;
-}
+`babelToTestyAST` (see Entry Point) creates the TestyAST from the single testy() argument. A context arrow function is recognized when the argument:
 
-/**
- * Determines if a node is a context arrow function.
- * A context arrow function must:
- * - Be an arrow function
- * - Have exactly one parameter
- * - The parameter must be named 'ctx'
- */
-function isContextArrowFunction(path: NodePath): boolean {
-  if (!path.isArrowFunctionExpression()) {
-    return false;
-  }
-  
-  const params = path.get('params');
-  
-  // Must have exactly one parameter
-  if (params.length !== 1) {
-    throw new UserError({
-      code: 'INVALID_CONTEXT_ARROW',
-      message: 'Context arrow functions must have exactly one parameter',
-      details: { path: path.toString() }
-    });
-  }
-  
-  // The parameter must be an identifier
-  const param = params[0];
-  if (!param.isIdentifier()) {
-    throw new UserError({
-      code: 'INVALID_CONTEXT_ARROW',
-      message: 'Context arrow function parameter must be an identifier',
-      details: { path: path.toString() }
-    });
-  }
-  
-  // The parameter must be named 'ctx'
-  if (param.node.name !== 'ctx') {
-    throw new UserError({
-      code: 'INVALID_CONTEXT_ARROW',
-      message: 'Context arrow function parameter must be named "ctx"',
-      details: { 
-        path: path.toString(),
-        paramName: param.node.name
-      }
-    });
-  }
-  
-  return true;
-}
-```
+- is an arrow function,
+- has exactly one parameter,
+- whose parameter is an identifier named `ctx`.
+
+Any other argument (including arrow functions with a different parameter) is treated as a regular expression and its full source text is used. For a context arrow, only the arrow **body** is stored in `expression` (e.g. `ctx.user.age > 18`), with `isContextArrow: true`; a block body throws `Arrow function with block body not supported`. Locations come from `getLocation(path)`, which returns `[loc.start.line, loc.start.column]` (or `[0, 0]` if unavailable).
 
 ### 4. TestyDSL Method Processing
 
 ```typescript
-function findDslMethods(rootPath: NodePath, testyAST: TestyAST): void {
-  let currentPath = rootPath;
-  
-  // Follow the call-chain
-  while (true) {
-    const parentPath = currentPath.parentPath;
-    
-    if (!parentPath || !parentPath.isCallExpression() || 
-        !isDslMethodCall(parentPath)) {
-      break;
+function processChainMethods(rootPath: NodePath, testyAST: TestyAST): void {
+  traverseCallChain(rootPath, (node: NodePath) => {
+    if (isDslMethod(node)) {
+      processChainMethod(node, testyAST);
     }
-    
-    processDslMethod(parentPath, testyAST);
-    currentPath = parentPath;
-  }
-}
-
-function processDslMethod(methodPath: NodePath, testyAST: TestyAST): void {
-  const callee = methodPath.get('callee');
-  
-  if (!callee.isMemberExpression()) {
-    return;
-  }
-  
-  const property = callee.get('property');
-  
-  if (!property.isIdentifier()) {
-    return;
-  }
-  
-  const methodName = property.node.name;
-  const args = methodPath.get('arguments');
-  
-  switch (methodName) {
-    case 'msg':
-      processMsgMethod(args, testyAST);
-      break;
-    case 'with':
-      processWithMethod(args, testyAST);
-      break;
-    case 'throws':
-      processThrowsMethod(args, testyAST);
-      break;
-  }
-}
-```
-
-### 5. Method-Specific Processing
-
-```typescript
-function processMsgMethod(args: NodePath[], testyAST: TestyAST): void {
-  if (args.length < 1 || !args[0].isStringLiteral()) {
-    throw new UserError({
-      code: 'INVALID_MSG_ARGS',
-      message: 'Message template must be a string',
-      details: { args: args.map(a => a.toString()) }
-    });
-  }
-  
-  testyAST.msg = {
-    template: args[0].node.value,
-    loc: getSourceLocation(args[0])
-  };
-}
-
-function processWithMethod(args: NodePath[], testyAST: TestyAST): void {
-  if (args.length < 2 || !args[0].isStringLiteral()) {
-    throw new UserError({
-      code: 'INVALID_WITH_ARGS',
-      message: 'With expressions must have name and expression',
-      details: { args: args.map(a => a.toString()) }
-    });
-  }
-  
-  const name = args[0].node.value;
-  
-  // Check for duplicate names
-  const duplicate = testyAST.with.find(w => w.name === name);
-  if (duplicate) {
-    throw new UserError({
-      code: 'DUPLICATE_WITH_NAME',
-      message: `Duplicate with name: ${name}`,
-      details: { 
-        name,
-        existing: duplicate,
-        newValue: args[1].toString()
-      }
-    });
-  }
-  
-  // Check if this is a context arrow function
-  const isContextArrow = isContextArrowFunction(args[1]);
-  
-  testyAST.with.push({
-    name,
-    expression: args[1].toString(),
-    loc: getSourceLocation(args[1]),
-    isContextArrow
   });
 }
 
-function processThrowsMethod(args: NodePath[], testyAST: TestyAST): void {
-  if (args.length < 1) {
-    throw new UserError({
-      code: 'INVALID_THROWS_ARGS',
-      message: 'Throws requires an error type',
-      details: { args: args.map(a => a.toString()) }
-    });
-  }
-  
-  testyAST.throws = {
-    errorType: args[0].toString(),
-    loc: getSourceLocation(args[0])
-  };
-}
-```
-
-### 6. TestyAST Validation
-
-```typescript
-function validateTestyAST(testyAST: TestyAST): void {
-  // testyAST is required
-  if (!testyAST.validation || !testyAST.validation.expression) {
-    throw new UserError({
-      code: 'MISSING_TESTY_EXPRESSION',
-      message: 'Missing validation expression',
-      details: { testyAST }
-    });
-  }
-  
-  // Template variables must be in with expressions
-  if (testyAST.msg) {
-    const templateVars = extractTemplateVariables(testyAST.msg.template);
-    
-    for (const variable of templateVars) {
-      const found = testyAST.with.some(w => w.name === variable);
-      
-      if (!found) {
-        throw new UserError({
-          code: 'MISSING_WITH_VARIABLE',
-          message: `Message template variable not found: ${variable}`,
-          details: { 
-            variable,
-            template: testyAST.msg.template,
-            withVariables: testyAST.with.map(w => w.name)
-          }
-        });
-      }
+// Walk up from the testy() call: DSL method calls are visited, any other parent
+// (e.g. the MemberExpression `.msg`) is skipped, and the walk stops at the
+// enclosing ExpressionStatement.
+function traverseCallChain(startPath: NodePath, visitor: (path: NodePath) => void): void {
+  let currentPath = startPath.parentPath;
+  while (currentPath) {
+    if (isDslMethod(currentPath)) {
+      visitor(currentPath);
+      currentPath = currentPath.parentPath;
+    } else if (currentPath.isExpressionStatement()) {
+      break;
+    } else {
+      currentPath = currentPath.parentPath;
     }
   }
 }
 
-function extractTemplateVariables(template: string): string[] {
-  const matches = template.match(/#{([^}]+)}/g) || [];
-  return matches.map(m => m.slice(2, -1));
+// A DSL method is a CallExpression whose callee is a MemberExpression with an
+// identifier property named 'msg', 'with' or 'throws'.
+function isDslMethod(path: NodePath): boolean;
+```
+
+Methods are visited in source order (innermost first), so `with` entries keep their chain order. There is no enforced method order; a repeated `.msg()` or `.throws()` overwrites the earlier one.
+
+### 5. Method-Specific Processing
+
+`processChainMethod` handles each method in a `switch`:
+
+```typescript
+switch (methodName) {
+  case 'msg':
+    if (args.length < 1 || !t.isStringLiteral(args[0].node)) {
+      throw new Error('msg() requires a string literal argument');
+    }
+    testyAST.msg = {
+      template: args[0].node.value,
+      loc: getLocation(args[0])
+    };
+    break;
+
+  case 'with':
+    if (args.length < 2 || !t.isStringLiteral(args[0].node)) {
+      throw new Error('with() requires a string name and value');
+    }
+    // Context arrow detection as for the validation expression (body only)
+    testyAST.with.push({
+      name: args[0].node.value,
+      expression: withExpression,
+      loc: getLocation(args[1]),
+      isContextArrow: withIsContextArrow
+    });
+    break;
+
+  case 'throws':
+    if (args.length < 1) {
+      throw new Error('throws() requires an error type argument');
+    }
+    testyAST.throws = {
+      errorType: args[0].toString(),   // source text, e.g. "TypeError"
+      loc: getLocation(args[0])
+    };
+    break;
 }
 ```
 
+These are plain `Error`s; they are caught by `babelToTestyAST`, logged, and the call is left untransformed.
+
+The recorded `throws` entry is carried through to the TestyScript (its `errorType` is emitted as a string literal), but the runtime `__testy_validate` does not act on it yet (*planned / not yet implemented*).
+
+*Planned / not yet implemented*: duplicate with() name detection (`.with("x", a).with("x", b)` is currently accepted; at runtime the later value wins).
+
+### 6. TestyAST Validation
+
+Layer 2 performs no separate TestyAST validation step. Structural checks (missing validation expression, template variables that must be valid identifiers and must match a with() name, with() ordering) are performed in Layer 4 by `validateInputs` / `validateFinalStructure` (`packages/babel-plugin/src/layer4/target-validator.ts`); see [Testy Target Builder](./testy-target-builder.md).
+
 ## Error Handling
 
-The source DSL parser follows Testy's three-tier error handling approach:
+The source DSL parser follows Testy's three-tier error handling approach, in a simplified form:
 
 ### 1. ValidationError
 
-Not typically thrown during parsing, but will be passed through if encountered.
+Not thrown during parsing.
 
 ### 2. UserError
 
-For developer mistakes in the DSL structure:
+Developer mistakes in the DSL structure are currently raised as plain `Error`s (not `UserError` subclasses) and reported through the logger:
 
 ```typescript
-// Missing validation expression
-throw new UserError({
-  code: 'MISSING_TESTY_EXPRESSION',
-  message: 'Missing validation expression',
-  details: { testySource }
-});
-
-// Invalid DSL method arguments
-throw new UserError({
-  code: 'INVALID_MSG_ARGS',
-  message: 'Message template must be a string',
-  details: { args: args.map(a => a.toString()) }
-});
-
-// Duplicate with names
-throw new UserError({
-  code: 'DUPLICATE_WITH_NAME',
-  message: `Duplicate with name: ${name}`,
-  details: { name, existing, newValue }
-});
+throw new Error('msg() requires a string literal argument');
+throw new Error('with() requires a string name and value');
+throw new Error('throws() requires an error type argument');
+throw new Error('Arrow function with block body not supported');
 ```
+
+Calls that don't match the single-argument shape return `null` without logging an error.
 
 ### 3. InternalError
 
-For bugs in the parser implementation:
+Unexpected failures (e.g. Babel traversal issues) are caught by the same `try/catch` in `babelToTestyAST` and logged as `Error transforming to TestyAST: ...`.
 
-```typescript
-// AST traversal errors
-throw new DslParserError({
-  code: 'BABEL_TRAVERSAL_FAILED',
-  message: 'Failed to traverse AST',
-  details: { node, originalError: error }
-});
-
-// Unexpected node types
-throw new DslParserError({
-  code: 'UNEXPECTED_NODE_TYPE',
-  message: `Unexpected node type: ${node.type}`,
-  details: { node, expectedType: 'CallExpression' }
-});
-```
+*Planned / not yet implemented*: reporting these as typed `DslSyntaxError` (user) and `DslParserError` (internal) errors; both classes already exist in `@cmdr-dev/testy-core`.
 
 ## Implementation Examples
 
@@ -631,35 +476,36 @@ testy(user.age > 18)
   .with("age", user.age)
   .with("min", 18);
 
-// Parsing process
-const callExprPath = findCall(babelAST);
-const testyAST = parseTestyDSL(callExprPath);
+// Parsing process (inside the plugin's CallExpression visitor)
+if (isTestyCall(path)) {
+  const testyAST = babelToTestyAST(path);
+}
 
 // Resulting TestyAST
 {
   validation: {
     expression: "user.age > 18",
-    loc: [1, 8],
+    loc: [1, 6],
     isContextArrow: false
-  },
-  msg: {
-    template: "User must be at least #{min} years old, but was #{age}",
-    loc: [2, 3]
   },
   with: [
     {
       name: "age",
       expression: "user.age",
-      loc: [3, 8],
+      loc: [3, 15],
       isContextArrow: false
     },
     {
       name: "min",
       expression: "18",
-      loc: [4, 7],
+      loc: [4, 15],
       isContextArrow: false
     }
-  ]
+  ],
+  msg: {
+    template: "User must be at least #{min} years old, but was #{age}",
+    loc: [2, 7]
+  }
 }
 ```
 
@@ -672,40 +518,37 @@ testy(ctx => ctx.user.age > 18)
   .with("age", ctx => ctx.user.age)
   .with("min", 18);
 
-// Parsing process
-const callExprPath = findCall(babelAST);
-const testyAST = parseTestyDSL(callExprPath);
-
-// Resulting TestyAST
+// Resulting TestyAST (arrow bodies only)
 {
   validation: {
-    expression: "ctx => ctx.user.age > 18",
-    loc: [1, 8],
+    expression: "ctx.user.age > 18",
+    loc: [1, 6],
     isContextArrow: true
-  },
-  msg: {
-    template: "User must be at least #{min} years old, but was #{age}",
-    loc: [2, 3]
   },
   with: [
     {
       name: "age",
-      expression: "ctx => ctx.user.age",
-      loc: [3, 8],
+      expression: "ctx.user.age",
+      loc: [3, 15],
       isContextArrow: true
     },
     {
       name: "min",
       expression: "18",
-      loc: [4, 7],
+      loc: [4, 15],
       isContextArrow: false
     }
-  ]
+  ],
+  msg: {
+    template: "User must be at least #{min} years old, but was #{age}",
+    loc: [2, 7]
+  }
 }
 ```
 
 ## See Also
 
 - [Layered Architecture](./testy-layered-architecture.md)
+- [Transformation Architecture](./testy-transformation-architecture.md)
 - [Expression Node Generator](./testy-expression-node-generator.md)
 - [Testy Target Schema](./testy-target-schema.md)

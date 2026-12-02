@@ -28,19 +28,19 @@ flowchart TD
 
 **Key Components**:
 - Type definitions (`TestyAST`, `ExprNode`, `TestyTarget`, `TestyScript`)
-- Utility functions
-- Factory methods
+- Error hierarchy (`TestyError`, `ValidationError`, `UserError`, `InternalError` and subclasses, `ErrorCodes`)
+- Utility functions and TestyScript tuple index constants (`PARENT`, `LOC`, `EVAL`)
+- Factory methods (`createTesty`, in `layer1/testy-dsl.ts`)
 
 **Packages**:
-- `@cmdr-dev/testy-core`
+- `@cmdr-dev/testy-core` (`layer1/` directory)
 
 **Documentation**:
 - [Core Schema Definitions](./testy-target-schema.md)
 - [Schema Examples](./testy-target-schema-examples.md)
 
 **Test Coverage**:
-- `L1-types.test.ts`: Type validations
-- `L1-utils.test.ts`: Utility functions
+- `core/src/tests/L1-types.test.ts`: Type validations
 
 ### Layer 2: DSL Parsing
 
@@ -51,8 +51,7 @@ flowchart TD
 
 **Key Components**:
 - TestyDSL parser (`babelToTestyAST`)
-- Babel AST traversal utilities
-- DSL cursor for navigation
+- Testy call and binding detection (`findTestyCalls`, `isTestyCall` in `ast-finder.ts`), driven by the `babel` configuration section
 
 **Packages**:
 - `@cmdr-dev/testy-babel-plugin` (`layer2/` directory)
@@ -70,12 +69,12 @@ Build expression nodes from TestyAST testy()/with() source expressions.
 A set of Expression Nodes are built for the testy() expression and each of the with() expressions.
 
 **Input**: `TestyAST` object  
-**Output**: Expression nodes with parent references.
+**Output**: Expression nodes with parent references (no evaluator functions yet; those are generated in Layer 5).
 
 **Key Components**:
-- Expression generator (`buildExpressionNodes`)
+- Expression generator (`buildExpressionNodes`, `ExprNodeGenerator`)
 - Parent-child relationship establishment
-- Evaluator function generation
+- Global ID sequencing: one `ExprNodeGenerator` is shared for the testy() expression and all with() expressions of a call, so node IDs are unique across the whole target
 
 **Packages**:
 - `@cmdr-dev/testy-babel-plugin` (`layer3/` directory)
@@ -94,8 +93,8 @@ A set of Expression Nodes are built for the testy() expression and each of the w
 **Output**: Complete `TestyTarget` with nodes, context, and metadata
 
 **Key Components**:
-- Target builder (`buildTestyTarget`)
-- Target validator for structure validation
+- Target builder (`compileTestyAST`, which runs Layer 3 and then `buildTestyTarget`)
+- Target validator for structure validation (e.g. message template variables must be defined via `with()`)
 - Error handling utilities
 - Source location tracking
 
@@ -116,10 +115,11 @@ A set of Expression Nodes are built for the testy() expression and each of the w
 **Output**: Optimized `TestyScript` with tuple-based node representation
 
 **Key Components**:
-- Script generator (`targetToScriptAST`)
+- Script generator (`targetToScriptAST`, `generateValidateCall`)
 - Tuple-based node representation
-- Optimized evaluator functions
+- Evaluator function generation (`(ctx, res) => ...`)
 - Compact location representation
+- The Babel plugin visitor (`layer5/plugin.ts`), which wires Layers 2-5 together and adds the runtime import
 
 **Packages**:
 - `@cmdr-dev/testy-babel-plugin` (`layer5/` directory)
@@ -129,7 +129,8 @@ A set of Expression Nodes are built for the testy() expression and each of the w
 - [Transformation Model](./testy-domain-transformation-model.md)
 
 **Test Coverage**:
-- `test-integration/src/L5-script-generator.test.ts`: Script generation
+- `babel-plugin/src/layer5/testy-script-generator.test.ts`: Script generation
+- `test-integration/src/integration.test.ts`, `end-to-end.test.ts`, `vm-execution.test.ts`: Full plugin pipeline
 
 ### Layer 6: Runtime Validation
 
@@ -142,8 +143,12 @@ A set of Expression Nodes are built for the testy() expression and each of the w
 - Runtime validation (`__testy_validate`)
 - Bottom-up evaluation process
 - Context management
-- Error message formatting
+- Error message formatting (template interpolation into `ValidationError.message`)
 - Error handling
+- Formatters (`DefaultFormatter`, `GraphFormatter`) that render a `ValidationError` for display
+- Reporters (`FailFastReporter`, `LogOnlyReporter`, `getDefaultReporter`)
+
+> Note: formatters and reporters are exported for explicit use; `__testy_validate` does not yet select a formatter/reporter from configuration (`format.formatter`, `mode`) or from `createTesty()` options. It always throws `ValidationError` on failure.
 
 **Packages**:
 - `@cmdr-dev/testy-runtime` (`layer6/` directory)
@@ -152,7 +157,8 @@ A set of Expression Nodes are built for the testy() expression and each of the w
 - [Runtime Validation](./testy-target-validation.md)
 
 **Test Coverage**:
-- `test-integration/src/L6-runtime.test.ts`: Runtime validation
+- `runtime/src/layer6/validation.test.ts`: Runtime validation
+- `test-integration/src/formatter/default-formatter-v2.test.ts`, `graph-formatter-v2.test.ts`: Formatters
 
 ## Package Structure
 
@@ -160,14 +166,15 @@ The Testy system is organized into several packages, each responsible for specif
 
 ```mermaid
 graph TD
-    Testy[@cmdr-dev/testy] --> A
-    Testy --> B
+    Testy[@cmdr-dev/testy] --> B
     Testy --> C
-    Testy --> E
+    Testy --> D
     A[babel-plugin] --> B[core]
     A --> D[shared]
+    B --> D
     C[runtime] --> B
     C --> D
+    G[cli] --> A
     E[test-integration] --> A
     E --> C
     E --> F[test-utils]
@@ -179,30 +186,37 @@ graph TD
 1. **@cmdr-dev/testy-core**:
    - Contains Layer 1 (Core Types)
    - Provides fundamental types and utilities used by all other packages
-   - No dependencies on other Testy packages
+   - Depends only on `@cmdr-dev/testy-shared` (logger, configuration)
 
 2. **@cmdr-dev/testy-babel-plugin**:
    - Contains Layers 2-5 (DSL Parsing through Script Generation)
    - Responsible for build-time transformations
-   - Depends on testy-core for types
+   - Depends on testy-core for types and testy-shared for logging/configuration
 
 3. **@cmdr-dev/testy-runtime**:
    - Contains Layer 6 (Runtime Validation)
-   - Provides runtime validation functionality
-   - Depends on testy-core for types
+   - Provides runtime validation, formatters and reporters
+   - Depends on testy-core for types and testy-shared for logging/colors
 
 4. **@cmdr-dev/testy-test-integration**:
-   - Contains tests for all layers
-   - Integration tests for the full pipeline
-   - Depends on all other packages
+   - Cross-package integration and end-to-end tests for the full pipeline (per-layer unit tests are co-located with each layer)
+   - Depends on core, shared, babel-plugin, runtime and test-utils
 
 5. **@cmdr-dev/testy-shared**:
-   - Shared utilities used by multiple packages
-   - Logging, error handling, etc.
+   - Not part of a layer; used by all layers
+   - Logging, unified configuration, color helpers
+   - No dependencies on other Testy packages
 
 6. **@cmdr-dev/testy**:
-   - Main package that re-exports functionality from other packages
+   - Main package that re-exports functionality from core, runtime and shared
+   - Provides the default `assert` and `testy` instances
    - Entry point for users
+
+7. **@cmdr-dev/testy-cli**:
+   - Command-line wrapper around the Babel plugin (Layers 2-5) for transforming files, plus `config init`
+
+8. **@cmdr-dev/testy-test-utils** / **@cmdr-dev/testy-test-fixtures**:
+   - Test helpers and DSL fixtures used by tests
 
 ## Transformation Flow Example
 
@@ -216,9 +230,9 @@ Here's an example of how a validation expression transforms through the layers:
 2. **After Layer 2 (DSL Parsing)**:
    ```js
    {
-     validation: { expression: "x > 5", loc: [1, 10] },
-     msg: { template: "Value #{x} must be greater than 5", loc: [1, 20] },
-     with: [{ name: "x", expression: "x", loc: [1, 30] }]
+     validation: { expression: "x > 5", loc: [1, 6] },
+     msg: { template: "Value #{x} must be greater than 5", loc: [1, 17] },
+     with: [{ name: "x", expression: "x", loc: [1, 64] }]
    }
    ```
 
@@ -227,27 +241,28 @@ Here's an example of how a validation expression transforms through the layers:
    {
      // TestyAST from Layer 2
      // Added expression nodes with parent-child relationships
+     // (simplified: real nodes also carry absLoc and the Babel node; child nodes carry loc [start, length])
+     // IDs are assigned pre-order (root first) and continue across the with() expressions
      nodes: {
-       1: { 
-         code: "x", 
-         parent: 2, 
-         nodeType: "Identifier",
-         meta: {},
-         eval: (ctx, res) => ctx.x !== undefined ? ctx.x : x 
-       },
        2: { 
-         code: "5", 
-         parent: 3, 
-         nodeType: "NumericLiteral",
-         meta: {},
-         eval: (ctx, res) => 5 
+         code: "x", 
+         parent: 1, 
+         loc: [0, 1],
+         nodeType: "Identifier",
+         meta: {}
        },
        3: { 
+         code: "5", 
+         parent: 1, 
+         loc: [4, 1],
+         nodeType: "NumericLiteral",
+         meta: {}
+       },
+       1: { 
          code: "x > 5", 
          parent: null, 
          nodeType: "BinaryExpression",
-         meta: { operator: ">" },
-         eval: (ctx, res) => res[1] > res[2] 
+         meta: { operator: ">" }
        }
      }
    }
@@ -258,46 +273,44 @@ Here's an example of how a validation expression transforms through the layers:
    {
      validation: {
        code: "x > 5",
-       loc: [1, 10],
+       loc: [1, 6],
        nodes: {
-         1: { 
-           code: "x", 
-           parent: 3, 
-           nodeType: "Identifier",
-           meta: {},
-           eval: (ctx, res) => ctx.x !== undefined ? ctx.x : x 
-         },
          2: { 
-           code: "5", 
-           parent: 3, 
-           nodeType: "NumericLiteral",
-           meta: {},
-           eval: (ctx, res) => 5 
+           code: "x", 
+           parent: 1, 
+           loc: [0, 1],
+           nodeType: "Identifier",
+           meta: {}
          },
          3: { 
+           code: "5", 
+           parent: 1, 
+           loc: [4, 1],
+           nodeType: "NumericLiteral",
+           meta: {}
+         },
+         1: { 
            code: "x > 5", 
            parent: null, 
            nodeType: "BinaryExpression",
-           meta: { operator: ">" },
-           eval: (ctx, res) => res[1] > res[2] 
+           meta: { operator: ">" }
          }
        }
      },
      msg: {
        template: "Value #{x} must be greater than 5",
-       loc: [1, 20]
+       loc: [1, 17]
      },
      with: [{
        name: "x",
        code: "x",
-       loc: [1, 30],
+       loc: [1, 64],
        nodes: {
-         1: { 
+         4: { 
            code: "x", 
            parent: null, 
            nodeType: "Identifier",
-           meta: {},
-           eval: (ctx, res) => ctx.x !== undefined ? ctx.x : x 
+           meta: {}
          }
        }
      }]
@@ -309,32 +322,34 @@ Here's an example of how a validation expression transforms through the layers:
    {
      testy: {
        code: "x > 5",
-       loc: [1, 10],
+       loc: [1, 6],
        nodes: {
-         "1": [3, [0, 1], (ctx, res) => ctx.x !== undefined ? ctx.x : x],
-         "2": [3, [4, 1], (ctx, res) => 5],
-         "3": [null, null, (ctx, res) => res[1] > res[2]]
+         "1": [null, null, (ctx, res) => res[2] > res[3]],
+         "2": [1, [0, 1], (ctx, res) => x],
+         "3": [1, [4, 1], (ctx, res) => 5]
        }
      },
      msg: {
        template: "Value #{x} must be greater than 5",
-       loc: [1, 20]
+       loc: [1, 17]
      },
      with: [{
        name: "x",
        code: "x",
-       loc: [1, 30],
+       loc: [1, 64],
        nodes: {
-         "1": [null, [0, 1], (ctx, res) => ctx.x !== undefined ? ctx.x : x]
+         "4": [null, null, (ctx, res) => x]
        }
      }]
    }
    ```
 
+   (Identifiers compile to closures over the surrounding scope; `with()` values are read through `ctx` only inside `ctx => ...` arrows.)
+
 6. **After Layer 6 (Runtime) - at execution time**:
-   - Evaluates nodes in bottom-up order using the tuple representation
-   - If false, formats error message with interpolated values
-   - Includes detailed context and evaluation steps in error
+   - Evaluates the `with` expressions first to build the context, then the testy nodes in bottom-up order using the tuple representation
+   - If false, throws a `ValidationError` whose message is the interpolated `msg` template
+   - The error carries `failedTarget`, `context` and per-node `results`, which `DefaultFormatter` / `GraphFormatter` render as evaluation steps
 
 7. **Final Transformed Code**:
    ```js
@@ -343,23 +358,23 @@ Here's an example of how a validation expression transforms through the layers:
    __testy_validate({
      testy: {
        code: "x > 5",
-       loc: [1, 10],
+       loc: [1, 6],
        nodes: {
-         "1": [3, [0, 1], (ctx, res) => ctx.x !== undefined ? ctx.x : x],
-         "2": [3, [4, 1], (ctx, res) => 5],
-         "3": [null, null, (ctx, res) => res[1] > res[2]]
+         "1": [null, null, (ctx, res) => res[2] > res[3]],
+         "2": [1, [0, 1], (ctx, res) => x],
+         "3": [1, [4, 1], (ctx, res) => 5]
        }
      },
      msg: {
        template: "Value #{x} must be greater than 5",
-       loc: [1, 20]
+       loc: [1, 17]
      },
      with: [{
        name: "x",
        code: "x",
-       loc: [1, 30],
+       loc: [1, 64],
        nodes: {
-         "1": [null, [0, 1], (ctx, res) => ctx.x !== undefined ? ctx.x : x]
+         "4": [null, null, (ctx, res) => x]
        }
      }]
    });
@@ -375,6 +390,7 @@ Each layer must be tested independently to ensure correct behavior before integr
    - Test factory methods
 
 2. **Layer 2 Tests**
+   - Test testy call/binding detection
    - Test DSL to TestyAST conversion
    - Test DSL parsing with different configurations
    - Test error handling during parsing
@@ -382,7 +398,7 @@ Each layer must be tested independently to ensure correct behavior before integr
 3. **Layer 3 Tests**
    - Test expression node generation
    - Test parent-child relationships
-   - Validate evaluator function creation
+   - Test global ID sequencing
 
 4. **Layer 4 Tests** 
    - Test complete TestyTarget assembly
@@ -392,12 +408,12 @@ Each layer must be tested independently to ensure correct behavior before integr
 5. **Layer 5 Tests**
    - Test TestyScript generation
    - Test tuple-based node representation
-   - Test optimized evaluator functions
+   - Test evaluator function generation
 
 6. **Layer 6 Tests**
    - Test runtime validation
    - Test context handling
-   - Test error formatting
+   - Test error formatting (`DefaultFormatter`, `GraphFormatter`, color handling)
    - Validate error reporting
 
 7. **Integration Tests**
@@ -413,7 +429,7 @@ Each layer depends on the outputs of previous layers, creating a clear dependenc
 |-------|-------------|------------|
 | Layer 1: Core Types | None | All layers |
 | Layer 2: DSL Parsing | Layer 1 | Layer 3, 4 |
-| Layer 3: Expression Generation | Layer 1, 2 | Layer 4 |
+| Layer 3: Expression Generation | Layer 1, 2 | Layer 4 (invoked by `compileTestyAST`) |
 | Layer 4: Target Builder | Layer 1, 2, 3 | Layer 5 |
 | Layer 5: Script Generator | Layer 1, 4 | Layer 6 |
 | Layer 6: Runtime | Layer 1, 5 | None |
@@ -427,7 +443,7 @@ The current implementation status by layer:
 - **Layer 3**: Complete
 - **Layer 4**: Complete
 - **Layer 5**: Complete
-- **Layer 6**: Complete
+- **Layer 6**: Complete for validation and formatting; automatic formatter/reporter selection and `mode` handling (`erased`, `disabled`, `report-fast`) are planned / not yet implemented
 
 ## Future Extensions
 
@@ -460,6 +476,6 @@ The layered architecture enables clean extension points at each layer:
 
 6. **Layer 6 Extensions**
    - Async validation support
-   - Custom formatters
+   - Configuration-driven formatter/reporter selection (`format.formatter`, `mode`, `createTesty({ formatter, reporter })`)
    - Performance monitoring
    - Validation recording

@@ -37,6 +37,7 @@ testy-cli transform src/ --no-imports --overwrite
 ### Available Commands
 
 - `transform` (alias: `t`) - Transform files containing Testy DSL
+- `config init` - Generate a Testy configuration file (`-f, --format <ts|js|json>`, `-o, --output <file>`, `--force`, `--minimal`)
 - `info` - Show information about Testy CLI
 - `watch` (alias: `w`) - Watch mode (coming soon)
 

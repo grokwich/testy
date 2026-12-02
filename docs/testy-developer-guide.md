@@ -24,7 +24,7 @@ Testy is a **Power Assert library** for JavaScript/TypeScript that enables **def
 - **Rich Debugging Context**: Detailed variable inspection when assertions fail
 - **Two-Tier System**: Production-safe and development-enhanced assertions
 - **Environment Flexibility**: Different assertion coverage per deployment stage
-- **Zero-to-Minimal Overhead**: Build-time optimization for production
+- **Zero-to-Minimal Overhead**: Build-time transformation into compact runtime calls (build-time erasure for production is planned)
 - **Design By Contract**: Preconditions, postconditions, and invariants
 
 ## Why Choose Testy?
@@ -51,7 +51,8 @@ assert(user.age >= 18)
 
 // Concise with powerful debugging
 assert(order.total > 0)
-    .msg("Order total must be positive: #{order.total}")
+    .msg("Order total must be positive: #{total}")
+    .with("total", order.total)
     .with("order", order);
 ```
 
@@ -90,18 +91,24 @@ function processOrder(order) {
 
 ### When It Fails
 
-If `order` is `null`, you get rich debugging output:
+If `order` has no `id` (e.g. `{ total: 5 }`), a `ValidationError` is thrown (message: `Order must exist with valid ID`). It carries the failed expression, the `with()` context and every intermediate value, which the runtime formatters render as rich debugging output, e.g. with `DefaultFormatter.format(error)`:
 ```
-AssertionError: Order must exist with valid ID
+FAILED: Order must exist with valid ID
+at <source location>
 
-Expression: order && order.id
-Result: false
+testy(order && order.id):
+1. order && order.id → undefined ✗
+2. order → {total: 5}
+3. order.id → undefined ✗
+4. order → {total: 5}
 
-Context:
-  order: null
-
-Source: processOrder.js:4:5
+with("order", order):
+1. order → {total: 5}
 ```
+
+> Known limitation: all sub-expressions are evaluated bottom-up without short-circuiting, so if `order` is `null`, evaluating `order.id` throws and the call fails with a `NodeEvaluationError` (an internal error) instead of a `ValidationError`.
+
+(`GraphFormatter.format(error)` shows the same as a colored tree. Formatters are applied explicitly for now; see [Configuration](#configuration).)
 
 ### Build Integration
 
@@ -149,9 +156,11 @@ testy(validateComplexBusinessRules(order))
 
 ### Environment-Based Configuration
 
-By default:
-- `assert()`: **Always enabled** (production-safe)
-- `testy()`: **Enabled in development**, **disabled in production**
+By default (built-in `production` environment, selected with `TESTY_ENV=production`):
+- `assert()`: **Always enabled** (production-safe; mode `report-fast` in production)
+- `testy()`: **Enabled in development**, **disabled in production** (mode `erased`)
+
+> **Planned / not yet implemented**: these modes are resolved by the configuration system, but transformed code does not act on them yet. The Babel plugin does not remove `testy()` calls and `__testy_validate` always throws on failure. See [Configuration Modes](./testy-developer-config.md#configuration-modes).
 
 ```javascript
 // Development: Both active
@@ -216,25 +225,29 @@ assert(users.length > 0)
 #### `.throws(ErrorType)`
 Expect a specific error type:
 ```javascript
-testy(() => parseConfig(invalidJson))
-    .throws(SyntaxError)
-    .msg("Should throw SyntaxError for invalid JSON");
+testy(parseConfig(invalidJson))
+    .msg("Should throw SyntaxError for invalid JSON")
+    .throws(SyntaxError);
 ```
+
+> **Planned / not yet implemented**: `.throws()` is parsed and emitted, but the runtime does not check it yet. Only `ctx => ...` arrow functions are treated specially; other function arguments are evaluated as plain values.
 
 ### Configuration Options
 
 When creating custom instances with `createTesty()`:
 
 ```javascript
-import { createTesty } from '@cmdr-dev/testy-core';
+import { createTesty } from '@cmdr-dev/testy';
 
 const myAssert = createTesty({
     name: 'my-assert',           // Instance name
     enabled: true,               // Whether assertions are active
-    formatter: customFormatter, // Custom error formatting
-    reporter: customReporter    // Custom error reporting
+    formatter: customFormatter, // Custom error formatting (planned, currently ignored)
+    reporter: customReporter    // Custom error reporting (planned, currently ignored)
 });
 ```
+
+`formatter` must implement `{ format(error: ValidationError): string }` and `reporter` `{ report(formattedMessage: string, error: ValidationError): void }` (the `Formatter` / `Reporter` interfaces).
 
 ### Default Instances
 
@@ -243,15 +256,21 @@ The `@cmdr-dev/testy` package provides pre-configured instances:
 ```javascript
 import { assert, testy } from '@cmdr-dev/testy';
 
-// Equivalent to:
+// Roughly equivalent to (packages/testy/src/defaults.ts):
 const assert = createTesty({ 
     name: 'assert', 
-    enabled: true 
+    get enabled() {   // resolved from configuration on each access
+        const config = getInstanceConfig('assert');
+        return config.enabled ?? (config.mode !== 'disabled' && config.mode !== 'erased');
+    }
 });
 
 const testy = createTesty({ 
     name: 'testy', 
-    enabled: process.env.NODE_ENV !== 'production' 
+    get enabled() {
+        const config = getInstanceConfig('testy');
+        return config.enabled ?? (config.mode !== 'disabled' && config.mode !== 'erased');
+    }
 });
 ```
 
@@ -275,14 +294,14 @@ Create a dedicated module for your application's assertions:
 
 ```javascript
 // src/validation/testy.js
-import { createTesty } from '@cmdr-dev/testy-core';
+import { createTesty } from '@cmdr-dev/testy';
 
 // Custom instances for this application
 export const assert = createTesty({
     name: 'assert',
     enabled: true,
-    formatter: myCustomFormatter,
-    reporter: sendToMonitoring
+    formatter: myCustomFormatter,   // planned, currently ignored
+    reporter: sendToMonitoring      // planned, currently ignored
 });
 
 export const testy = createTesty({
@@ -307,6 +326,8 @@ import { assert, testy } from '../validation/testy.js';
 // integration/api-client.js  
 import { apiAssert } from '../validation/testy.js';
 ```
+
+> **Detection rules**: the Babel plugin recognizes these imports because the module path contains `testy` (default `babel.directImports.modulePatterns`: `testy`, `testies`) and the imported name equals or contains `assert` or `testy` (case-sensitive). With the default configuration `assert` and `testy` are recognized, but `apiAssert` is **not** (it contains `Assert`, not `assert`); name domain instances accordingly (e.g. `api_assert`, `assertApi`) until the `babel` section becomes configurable. Inside a file, instances created with `createTesty` imported from an `@cmdr-dev/testy*` package are always recognized.
 
 ### Pattern 3: Domain-Specific Instances
 
@@ -350,11 +371,12 @@ module.exports = {
 };
 ```
 
-The plugin automatically reads your `.testy.json` configuration for:
+The plugin uses the `babel` section of Testy's configuration (currently always the built-in defaults; there is no `.testy.json` file) for:
 - Client factory detection patterns
 - Direct import detection patterns  
-- Environment-specific behavior
 - Debug settings
+
+Plugin options: `enabled`, `moduleFormat` (`'esm' | 'cjs' | 'auto'`) and `includeImports`; see [Plugin Options](./testy-developer-config.md#plugin-options).
 
 #### Environment-Specific Configuration
 
@@ -365,9 +387,8 @@ module.exports = function(api) {
     
     return {
         plugins: [
-            ['@cmdr-dev/testy-babel-plugin']
-            // Plugin reads .testy.json automatically
-            // Environment handling done through .testy.json environments section
+            ['@cmdr-dev/testy-babel-plugin', { enabled: true, moduleFormat: 'esm' }]
+            // Testy environments are selected at runtime (TESTY_ENV), not by the plugin
         ]
     };
 };
@@ -560,7 +581,7 @@ function processPayment(payment: Payment): PaymentResult {
         return processPaymentInternal(payment);
         
     } catch (error) {
-        if (error instanceof AssertionError) {
+        if (error instanceof ValidationError) {   // import { ValidationError } from '@cmdr-dev/testy'
             // Log assertion failures with context
             logger.error('Payment validation failed', {
                 error: error.message,
@@ -577,39 +598,44 @@ function processPayment(payment: Payment): PaymentResult {
 
 ### Configuration Examples
 
+> **Planned / not yet implemented**: `createTesty()` currently ignores `formatter` and `reporter`. The examples show the intended usage with the `Formatter` / `Reporter` interfaces.
+
 ```javascript
 // Advanced configuration examples
 const productionAssert = createTesty({
     name: 'production-assert',
     enabled: true,
-    formatter: (error) => {
+    formatter: {
         // Sanitize sensitive data for production logs
-        return `Validation failed: ${error.message}`;
+        format: (error) => `Validation failed: ${error.message}`
     },
-    reporter: (error) => {
+    reporter: {
         // Send to monitoring service
-        monitoringService.reportError(error);
+        report: (formattedMessage, error) => monitoringService.reportError(formattedMessage, error)
     }
 });
 
 const developmentTesty = createTesty({
     name: 'development-testy',
     enabled: process.env.NODE_ENV === 'development',
-    formatter: (error) => {
-        // Rich formatting for development
-        return `
-${error.message}
-
-Expression: ${error.expression}
-Context: ${JSON.stringify(error.context, null, 2)}
-Stack: ${error.stack}
-        `;
-    },
-    reporter: (error) => {
-        // Log to console in development
-        console.error(error.message);
-    }
+    formatter: GraphFormatter,     // from '@cmdr-dev/testy': rich tree output
+    reporter: FailFastReporter     // from '@cmdr-dev/testy': console.error + throw
 });
+```
+
+What works today is formatting an error explicitly:
+
+```javascript
+import { GraphFormatter, ValidationError } from '@cmdr-dev/testy';
+
+try {
+    runCheckout(order);
+} catch (error) {
+    if (error instanceof ValidationError) {
+        console.error(GraphFormatter.format(error));
+    }
+    throw error;
+}
 ```
 
 ---
@@ -620,7 +646,7 @@ Testy uses a unified configuration system that supports environment-specific set
 
 For complete configuration documentation, see the **[Testy Configuration Guide](./testy-developer-config.md)**, which covers:
 
-- **Quick Start**: Bootstrap `.testy.json` configuration
+- **Quick Start**: Generating a config file and applying it with `overrideTestyConfig()`
 - **Environment Configuration**: Production vs development settings
 - **Build Integration**: Babel and CLI tool setup
 - **Runtime Configuration**: Dynamic instance management
@@ -628,33 +654,25 @@ For complete configuration documentation, see the **[Testy Configuration Guide](
 
 ### Basic Configuration
 
-Create a `.testy.json` file in your project root:
+Testy needs no configuration file (there is no `.testy.json`). Defaults live in `packages/shared/src/default-config.ts`; select an environment with `TESTY_ENV` and adjust runtime settings programmatically:
 
-```json
-{
-  "runtime": {
-    "instances": {
-      "assert": { "enabled": true },
-      "testy": { "enabled": true }
+```javascript
+import { overrideTestyConfig } from '@cmdr-dev/testy';
+
+overrideTestyConfig({
+    format: {
+        colors: 'auto',      // 'auto' (default): colors only on capable terminals; true: always; false: never
+        formatter: 'graph'   // 'default' | 'graph'
     }
-  },
-  "environments": {
-    "production": {
-      "instances": {
-        "testy": { "enabled": false }
-      }
-    }
-  }
-}
+});
 ```
 
-This ensures `assert()` stays enabled in production for critical safety checks, while `testy()` is disabled for performance.
+The built-in `production` environment keeps `assert()` enabled for critical safety checks while marking `testy()` as `erased` (mode enforcement in transformed code is planned).
 
 ## Next Steps
 
 - **Get Started**: Install Testy and try the quick start examples
 - **Configuration**: Review the [Configuration Guide](./testy-developer-config.md) for setup details
-- **Read More**: Check out the [Power Assert Demo](../packages/demo-bug-detection/) for realistic examples
 - **Integration**: Set up Babel plugin or CLI tool for your build process
 - **Patterns**: Adopt the shared module pattern for team consistency
 

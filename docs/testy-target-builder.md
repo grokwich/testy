@@ -2,17 +2,60 @@
 
 ## Overview
 
-The testy target builder combines a TestyAST with expression nodes to produce the final TestyTarget structure. This is the last transformation step before runtime validation.
+The testy target builder (Layer 4, `packages/babel-plugin/src/layer4/`) combines a TestyAST with expression nodes to produce the final TestyTarget structure. It is the last step that works on plain data; the script generator (Layer 5) then serializes the TestyTarget into the `__testy_validate(<TestyScript>)` call that is evaluated at runtime.
+
+Files:
+
+- `target-builder.ts`: `compileTestyAST()`, `buildTestyTarget()`
+- `target-validator.ts`: `validateInputs()`, `validateFinalStructure()`, `findRootNode()`, `extractTemplateVariables()`
+- `error-handling.ts`: `handleBuilderError()`, `createPlaceholderExpression()`, `TestyBuilderError`
 
 ## Builder Process
 
 ### Entry Point
 
+The Babel plugin calls `compileTestyAST(testyAST, true)`. It generates the expression nodes for the validation expression and every with() expression using **one** `ExprNodeGenerator` (so node IDs are unique across the whole chain) and then delegates to `buildTestyTarget`:
+
 ```typescript
-function buildTestyTarget(
+export function compileTestyAST(
+  testyAST: TestyAST,
+  suppressErrors: boolean = false
+): TestyTarget {
+  try {
+    const generator = new ExprNodeGenerator();
+
+    const { nodes: testyNodes } = generator.generateNodes(
+      testyAST.validation.expression,
+      { isContextArrow: testyAST.validation.isContextArrow }
+    );
+
+    const withNodes = testyAST.with.map(w =>
+      generator.generateNodes(w.expression, { isContextArrow: w.isContextArrow }).nodes
+    );
+
+    return buildTestyTarget(testyAST, testyNodes, withNodes, suppressErrors);
+  } catch (err) {
+    // With suppressErrors, fall through to buildTestyTarget with empty nodes,
+    // which logs an error and returns a placeholder target
+    if (suppressErrors) {
+      return buildTestyTarget(testyAST, {}, [], true);
+    }
+    if (err instanceof TestyError) throw err;
+    throw new TransformationError(`Failed to compile TestyAST: ${error.message}`, {
+      cause: error, details: { testyAST, originalError: error }
+    });
+  }
+}
+```
+
+`buildTestyTarget` assembles the structure:
+
+```typescript
+export function buildTestyTarget(
   TestyAST: TestyAST,
-  testyExprNodes: ExprNodes,
-  withExprNodes: ExprNodes[]
+  testyExprNodes: Record<number, any>,
+  withExprNodes: Record<number, any>[],
+  suppressErrors: boolean = false
 ): TestyTarget {
   try {
     // Validate inputs
@@ -23,7 +66,8 @@ function buildTestyTarget(
       validation: {
         code: TestyAST.validation.expression,
         loc: TestyAST.validation.loc,
-        nodes: testyExprNodes
+        nodes: testyExprNodes,
+        isContextArrow: TestyAST.validation.isContextArrow
       },
       with: []
     };
@@ -42,7 +86,8 @@ function buildTestyTarget(
         name: withItem.name,
         code: withItem.expression,
         loc: withItem.loc,
-        nodes: withExprNodes[index]
+        nodes: withExprNodes[index],
+        isContextArrow: withItem.isContextArrow
       });
     });
     
@@ -63,12 +108,9 @@ function buildTestyTarget(
     validateFinalStructure(testyTarget);
     
     return testyTarget;
-  } catch (error) {
-    // Handle errors based on type
-    handleBuilderError(error, TestyAST);
-    
-    // Return a placeholder expression that will pass validation
-    return createPlaceholderExpression();
+  } catch (err) {
+    // Rethrows, or (with suppressErrors) logs and returns a placeholder
+    return handleBuilderError(err, TestyAST, suppressErrors);
   }
 }
 ```
@@ -81,39 +123,35 @@ function validateInputs(
   testyExprNodes: ExprNodes,
   withExprNodes: ExprNodes[]
 ): void {
-  // Testy ASTs is required
+  // Testy AST is required
   if (!TestyAST.validation || !TestyAST.validation.expression) {
-    throw new UserError({
-      code: 'MISSING_TESTY_EXPRESSION',
-      message: 'Missing validation expression',
-      details: { TestyAST }
-    });
+    throw new DslSyntaxError(
+      'Missing validation expression',
+      { details: { TestyAST } }
+    );
   }
   
-  // Testy Expression nodes are required
+  // Testy expression nodes are required
   if (!testyExprNodes || Object.keys(testyExprNodes).length === 0) {
-    throw new InternalError({
-      code: 'MISSING_TESTY_NODES',
-      message: 'Missing testy expression nodes',
-      details: { 
-        TestyAST,
-        testyExprNodes
-      }
-    });
+    throw new TransformationError(
+      'Missing testy expression nodes',
+      { details: { TestyAST, testyExprNodes } }
+    );
   }
   
   // With expression nodes must match with expressions
   if (TestyAST.with.length !== withExprNodes.length) {
-    throw new InternalError({
-      code: 'WITH_NODES_MISMATCH',
-      message: 'With expression nodes count mismatch',
-      details: {
-        sourceWithCount: TestyAST.with.length,
-        nodesWithCount: withExprNodes.length,
-        TestyAST,
-        withExprNodes
+    throw new TransformationError(
+      'With expression nodes count mismatch',
+      {
+        details: {
+          sourceWithCount: TestyAST.with.length,
+          nodesWithCount: withExprNodes.length,
+          TestyAST,
+          withExprNodes
+        }
       }
-    });
+    );
   }
 }
 ```
@@ -122,29 +160,7 @@ function validateInputs(
 
 ```typescript
 function validateFinalStructure(testyTarget: TestyTarget): void {
-  // Testy Target must have a root node
-  const testyRootNode = findRootNode(testyTarget.validation.nodes);
-  if (!testyRootNode) {
-    throw new InternalError({
-      code: 'MISSING_TESTY_ROOT',
-      message: 'Testy Target missing root node',
-      details: { testyTarget }
-    });
-  }
-  
-  // Each with expression must have a root node
-  testyTarget.with.forEach((withExpr, index) => {
-    const withRootNode = findRootNode(withExpr.nodes);
-    if (!withRootNode) {
-      throw new InternalError({
-        code: 'MISSING_WITH_ROOT',
-        message: `With expression ${index} missing root node`,
-        details: { withExpr }
-      });
-    }
-  });
-  
-  // Template variables must match with expression names
+  // Template variables must be valid identifiers and match with expression names
   if (testyTarget.msg) {
     const templateVars = extractTemplateVariables(testyTarget.msg.template);
     
@@ -152,233 +168,188 @@ function validateFinalStructure(testyTarget: TestyTarget): void {
       const found = testyTarget.with.some(w => w.name === variable);
       
       if (!found) {
-        throw new UserError({
-          code: 'MISSING_TEMPLATE_VARIABLE',
-          message: `Message template variable not found: ${variable}`,
-          details: { 
-            variable,
-            template: testyTarget.msg.template,
-            withVariables: testyTarget.with.map(w => w.name)
+        throw new ContextError(
+          `Message template variable not found: ${variable}`,
+          {
+            details: { 
+              variable,
+              template: testyTarget.msg.template,
+              withVariables: testyTarget.with.map(w => w.name)
+            }
           }
-        });
+        );
       }
     }
   }
   
-  // All nodes must have evaluators
+  // All nodes must have the required properties
   validateAllNodesHaveEvaluators(testyTarget);
   
-  // Check for cycles
-  checkForNodeCycles(testyTarget);
+  // Root nodes must exist; with() may only reference earlier with()s
+  validateExpressionStructure(testyTarget);
 }
 ```
 
-### Node Evaluator Validation
+### Template Variable Extraction
+
+```typescript
+export function extractTemplateVariables(template: string): string[] {
+  const matches = template.match(/#{([^}]+)}/g) || [];
+  const variables = matches.map(match => match.substring(2, match.length - 1));
+
+  // Each variable must be a valid JavaScript identifier
+  const identifierRegex = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/;
+  for (const variable of variables) {
+    if (!identifierRegex.test(variable)) {
+      throw new DslSyntaxError(
+        `Template variable '${variable}' must be a valid identifier. Use .with("${variable.replace(/\./g, '_')}", ${variable}) to alias complex expressions.`,
+        { details: { variable, template, suggestion } }
+      );
+    }
+  }
+  return variables;
+}
+```
+
+### Node Structure Validation
+
+Despite its name, `validateAllNodesHaveEvaluators` does not look for evaluators (TestyTarget nodes have none; evaluators are generated in Layer 5). It checks that every node has a `code` and a defined `parent`:
 
 ```typescript
 function validateAllNodesHaveEvaluators(testyTarget: TestyTarget): void {
   // Check testy expression nodes
   Object.entries(testyTarget.validation.nodes).forEach(([id, node]) => {
-    if (!node.eval) {
-      throw new InternalError({
-        code: 'MISSING_EVALUATOR',
-        message: `Missing evaluator for node ${id}`,
-        details: { nodeId: id, node }
-      });
+    if (!node.code || node.parent === undefined) {
+      throw new NodeEvaluationError(
+        `Invalid node structure for node ${id}`,
+        { details: { nodeId: id, node } }
+      );
     }
   });
   
   // Check with expression nodes
   testyTarget.with.forEach(withExpr => {
     Object.entries(withExpr.nodes).forEach(([id, node]) => {
-      if (!node.eval) {
-        throw new InternalError({
-          code: 'MISSING_EVALUATOR',
-          message: `Missing evaluator for with node ${id}`,
-          details: { 
-            withName: withExpr.name,
-            nodeId: id,
-            node
-          }
-        });
+      if (!node.code || node.parent === undefined) {
+        throw new NodeEvaluationError(
+          `Invalid node structure for with node ${id}`,
+          { details: { withName: withExpr.name, nodeId: id, node } }
+        );
       }
     });
   });
 }
 ```
 
-### Cycle Detection
+### Root Nodes and with() Reference Ordering
 
 ```typescript
-function checkForNodeCycles(testyTarget: TestyTarget): void {
-  // Check testy expression nodes
-  checkNodesForCycles(testyTarget.validation.nodes);
-  
-  // Check with expression nodes
+function validateExpressionStructure(testyTarget: TestyTarget): void {
+  // Validation expression must have a root node (parent === null)
+  if (!findRootNode(testyTarget.validation.nodes)) {
+    throw new BadValidationExpressionError('Testy expression missing', { details: { testyTarget } });
+  }
+
+  // Each with() expression must have a root node
   testyTarget.with.forEach(withExpr => {
-    checkNodesForCycles(withExpr.nodes);
+    if (!findRootNode(withExpr.nodes)) {
+      throw new BadValidationExpressionError(`With expression ${withExpr.name} missing`, { details: { testyTarget } });
+    }
   });
+
+  validateWithReferences(testyTarget);
 }
 
-function checkNodesForCycles(nodes: ExprNodes): void {
-  const visited = new Set<number>();
-  const path = new Set<number>();
-  
-  for (const nodeId of Object.keys(nodes).map(Number)) {
-    if (!visited.has(nodeId)) {
-      detectCycle(nodeId, nodes, visited, path);
-    }
+/**
+ * A with() expression may only reference with() variables defined before it.
+ * This topological ordering prevents cycles between with() expressions.
+ */
+function validateWithReferences(testyTarget: TestyTarget): void {
+  // Only context arrows can read other with() values, via `ctx.<name>`.
+  // For each such reference to a with() at position j >= i (itself or a later one):
+  if (otherWithPos !== undefined && otherWithPos >= i) {
+    throw new ContextError(
+      `with('${withExpr.name}') references '${otherWithName}' which is defined later in the chain`,
+      { details: { withExpr, referencedName: otherWithName, position: i, referencedPosition: otherWithPos } }
+    );
   }
-}
-
-function detectCycle(
-  nodeId: number,
-  nodes: ExprNodes,
-  visited: Set<number>,
-  path: Set<number>
-): void {
-  visited.add(nodeId);
-  path.add(nodeId);
-  
-  const node = nodes[nodeId];
-  const parentId = node.parent;
-  
-  if (parentId !== null) {
-    if (!visited.has(parentId)) {
-      detectCycle(parentId, nodes, visited, path);
-    } else if (path.has(parentId)) {
-      throw new InternalError({
-        code: 'CYCLE_DETECTED',
-        message: `Cycle detected at node ${nodeId}`,
-        details: { 
-          nodeId,
-          parentId,
-          node,
-          nodes
-        }
-      });
-    }
-  }
-  
-  path.delete(nodeId);
 }
 ```
 
+Only `ctx.<name>` references inside a context-arrow `with()` are considered, because a plain `with()` expression is evaluated in the lexical scope and cannot see other `with()` values. For example `.with("total", ctx => ctx.price * 2).with("price", 10)` is rejected, while `.with("age", user.age).with("a", 1)` is fine.
+
+*Planned / not yet implemented*: parent-chain cycle detection on expression nodes. Nodes produced by the generator are acyclic by construction (parents always have lower IDs), so no node-level cycle check is performed.
+
 ## Error Handling
 
-The testy target builder follows Testy's three-tier error handling approach:
+The testy target builder follows Testy's three-tier error handling approach. Error constructors take `(message, { cause?, details? })`; each class has a fixed code from `ErrorCodes`.
 
 ### 1. ValidationError
 
-Not typically thrown during building, but will be passed through if encountered.
+Not thrown during building.
 
 ### 2. UserError
 
 For developer mistakes in the testy DSL structure:
 
-```typescript
-// Missing template variables
-throw new UserError({
-  code: 'MISSING_TEMPLATE_VARIABLE',
-  message: `Message template variable not found: ${variable}`,
-  details: { 
-    variable,
-    template: testyTarget.msg.template,
-    withVariables: testyTarget.with.map(w => w.name)
-  }
-});
-
-// Invalid validation expressions
-throw new UserError({
-  code: 'MISSING_TESTY_EXPRESSION',
-  message: 'Missing validation expression',
-  details: { TestyAST }
-});
-```
+| Class | Message |
+|-------|---------|
+| `DslSyntaxError` | `Missing validation expression` |
+| `DslSyntaxError` | `Template variable '<var>' must be a valid identifier. Use .with("<var_alias>", <var>) to alias complex expressions.` |
+| `ContextError` | `Message template variable not found: <var>` |
+| `ContextError` | `with('<name>') references '<other>' which is defined later in the chain` |
 
 ### 3. InternalError
 
 For bugs in the builder implementation:
 
-```typescript
-// Missing nodes for expressions
-throw new InternalError({
-  code: 'MISSING_TESTY_NODES',
-  message: 'Missing testy expression nodes',
-  details: { 
-    TestyAST,
-    testyExprNodes
-  }
-});
-
-// Node reference issues
-throw new InternalError({
-  code: 'MISSING_EVALUATOR',
-  message: `Missing evaluator for node ${id}`,
-  details: { nodeId: id, node }
-});
-
-// Cycle detection
-throw new InternalError({
-  code: 'CYCLE_DETECTED',
-  message: `Cycle detected at node ${nodeId}`,
-  details: { 
-    nodeId,
-    parentId,
-    node,
-    nodes
-  }
-});
-```
+| Class | Message |
+|-------|---------|
+| `TransformationError` | `Missing testy expression nodes` |
+| `TransformationError` | `With expression nodes count mismatch` |
+| `TransformationError` | `Failed to compile TestyAST: <message>` (`compileTestyAST`, wrapping non-Testy errors) |
+| `NodeEvaluationError` | `Invalid node structure for node <id>` / `Invalid node structure for with node <id>` |
+| `BadValidationExpressionError` | `Testy expression missing` / `With expression <name> missing` |
+| `TestyBuilderError` (extends `TransformationError`) | `Failed to generate TestyTarget: <message>` (`handleBuilderError`, wrapping non-Testy errors) |
 
 ### Error Handling Strategy
 
 ```typescript
-function handleBuilderError(error, TestyAST) {
-  // Primary validation errors bubble up
-  if (error instanceof ValidationError) {
-    throw error;
-  }
-
-  // User errors are reported but don't throw
-  if (error instanceof UserError) {
-    reportUserError(error);
-    return;
-  }
-
-  // Handle unexpected errors
-  let unexpectedError;
-  
-  if (error instanceof InternalError) {
-    unexpectedError = error;
-  } else {
-    // Wrap unknown errors
-    unexpectedError = new BuilderError({
-      code: 'BUILDER_FAILED',
-      message: 'An unexpected error occurred during expression building',
-      details: {
-        originalError: error,
-        TestyAST
-      }
+export function handleBuilderError(
+  error: unknown,
+  TestyAST: TestyAST,
+  suppressErrors: boolean
+): TestyTarget {
+  if (!suppressErrors) {
+    // Rethrow TestyErrors; wrap anything else
+    if (error instanceof TestyError) throw error;
+    throw new TestyBuilderError(`Failed to generate TestyTarget: ${wrappedError.message}`, wrappedError, {
+      TestyAST,
+      originalError: wrappedError
     });
   }
 
-  // Report the unexpected error but don't throw
-  reportUnexpectedError(unexpectedError);
+  // User errors are logged but don't throw
+  if (error instanceof ContextError || error instanceof DslSyntaxError || error instanceof ExpressionSyntaxError) {
+    logger.error('Testy Usage Error:', { message, code: 'USER_ERROR', details });
+  } else {
+    // Everything else is logged as an internal error
+    // (non-TestyErrors are wrapped in UnexpectedError)
+    logger.error('Testy Internal Error:', { message, code, details, stack });
+  }
+
+  // Return a placeholder expression that will pass validation
+  return createPlaceholderExpression();
 }
 
-function createPlaceholderExpression(): TestyTarget {
+export function createPlaceholderExpression(): TestyTarget {
   // Create a minimal expression that will pass validation
   return {
     validation: {
       code: 'true',
       loc: [0, 0],
       nodes: {
-        "0": {
-          code: 'true',
-          parent: null,
-          eval: () => true
-        }
+        0: createExprNode('true', null)   // { code: 'true', parent: null, nodeType, meta: {} }
       }
     },
     with: []
@@ -386,66 +357,83 @@ function createPlaceholderExpression(): TestyTarget {
 }
 ```
 
+Because the plugin always calls `compileTestyAST(testyAST, true)`, any builder error turns the testy() chain into this always-passing placeholder; the error is only visible in the build log. When node generation itself fails inside `compileTestyAST`, the original error is logged (via `handleBuilderError`) before the placeholder is emitted.
+
 ## Implementation Example
 
 ```typescript
-// Input
+// Original source
+testy(user.age >= minAge)
+  .msg("User age #{age} must be at least #{min}")
+  .with("age", user.age)
+  .with("min", minAge);
+
+// Input (TestyAST from Layer 2)
 const TestyAST = {
   validation: {
     expression: "user.age >= minAge",
-    loc: [1, 8]
+    loc: [1, 6],
+    isContextArrow: false
   },
   msg: {
     template: "User age #{age} must be at least #{min}",
-    loc: [2, 3]
+    loc: [2, 7]
   },
   with: [
     {
       name: "age",
       expression: "user.age",
-      loc: [3, 8]
+      loc: [3, 15],
+      isContextArrow: false
     },
     {
       name: "min",
       expression: "minAge",
-      loc: [4, 7]
+      loc: [4, 15],
+      isContextArrow: false
     }
   ]
 };
 
-const testyExprNodes = { ... };  // Generated nodes for testy expression
-const withExprNodes = [{ ... }, { ... }];  // Generated nodes for with expressions
+// Build testy target (generates nodes with one shared generator)
+const testyTarget = compileTestyAST(TestyAST);
 
-// Build testy target
-const testyTarget = buildTestyTarget(
-  TestyAST,
-  testyExprNodes,
-  withExprNodes
-);
-
-// Result
+// Result (node bodies abbreviated; absLoc/babelExpr omitted)
 {
   validation: {
     code: "user.age >= minAge",
-    loc: [1, 8],
-    nodes: { ... }
+    loc: [1, 6],
+    isContextArrow: false,
+    nodes: {
+      1: { code: "user.age >= minAge", parent: null, nodeType: "BinaryExpression", meta: { operator: ">=" } },
+      2: { code: "user.age", parent: 1, loc: [0, 8], nodeType: "MemberExpression", meta: { computed: false, property: "age" } },
+      3: { code: "user", parent: 2, loc: [0, 4], nodeType: "Identifier", meta: {} },
+      4: { code: "minAge", parent: 1, loc: [12, 6], nodeType: "Identifier", meta: {} }
+    }
   },
   msg: {
     template: "User age #{age} must be at least #{min}",
-    loc: [2, 3]
+    loc: [2, 7]
   },
   with: [
     {
       name: "age",
       code: "user.age",
-      loc: [3, 8],
-      nodes: { ... }
+      loc: [3, 15],
+      isContextArrow: false,
+      nodes: {
+        5: { code: "user.age", parent: null, nodeType: "MemberExpression", meta: { computed: false, property: "age" } },
+        6: { code: "user", parent: 5, loc: [0, 4], nodeType: "Identifier", meta: {} }
+      }
     },
     {
       name: "min",
       code: "minAge",
-      loc: [4, 7],
-      nodes: { ... }
+      loc: [4, 15],
+      isContextArrow: false,
+      nodes: {
+        7: { code: "minAge", parent: null, nodeType: "Identifier", meta: {} }
+      }
     }
   ]
 }
@@ -454,6 +442,6 @@ const testyTarget = buildTestyTarget(
 ## See Also
 
 - [Transformation Architecture](./testy-transformation-architecture.md)
-- [TestyDSL Parser](./testy-testy-dsl-parser.md) 
+- [TestyDSL Parser](./testy-dsl-parser.md) 
 - [Expression Node Generator](./testy-expression-node-generator.md)
 - [Testy Target Schema](./testy-target-schema.md)
