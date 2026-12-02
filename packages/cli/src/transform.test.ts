@@ -189,4 +189,28 @@ testy(true).msg("Test ${fileName}");
             await expect(fs.access(path.join(outDir, 'sub', 'a.js'))).resolves.toBeUndefined();
         });
     });
+
+    it('keeps original line numbers in transformed output', async () => {
+        const inputFile = path.join(TEST_DIR, 'lines.js');
+        const outputFile = path.join(TEST_DIR, 'out', 'lines.js');
+        await fs.writeFile(inputFile, [
+            "import { testy } from '@cmdr-dev/testy';",
+            "",
+            "const x = 1;",
+            "",
+            "",
+            "testy(x > 5).msg('x must exceed 5');"
+        ].join('\n'));
+
+        await transformFile(inputFile, { input: [inputFile], outputDir: path.join(TEST_DIR, 'out'), preserveStructure: false });
+        const lines = (await fs.readFile(outputFile, 'utf-8')).split('\n');
+        expect(lines[5]).toContain('__testy_validate(');
+    });
+
+    it('counts files that only use assert() as transformed', async () => {
+        const inputFile = path.join(TEST_DIR, 'assert-only.js');
+        await fs.writeFile(inputFile, "import { assert } from '@cmdr-dev/testy';\nassert(1 > 0);\n");
+        const result = await transformFile(inputFile, { input: [inputFile], outputDir: path.join(TEST_DIR, 'out'), preserveStructure: false });
+        expect(result.hadTestyDSL).toBe(true);
+    });
 });

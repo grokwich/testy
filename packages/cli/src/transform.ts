@@ -187,7 +187,9 @@ export async function transformFile(
                 strictMode: false
             },
             generatorOpts: {
-                retainLines: false,
+                // Keep original line numbers so stack traces and Testy failure locations
+                // in the transformed files point at the same lines as the source
+                retainLines: true,
                 compact: false
             },
             sourceMaps: false,
@@ -205,16 +207,9 @@ export async function transformFile(
         const transformedCode = transformResult.code;
         result.transformedSize = Buffer.byteLength(transformedCode, 'utf-8');
 
-        // Check if any transformation actually occurred (had Testy DSL)
-        // More sophisticated check: look for __testy_validate calls in the transformed code
-        // but ignore just the import statements that the plugin always adds
-        const hasTestyValidateCalls = transformedCode.includes('__testy_validate({');
-        const originalHadTestyCalls = originalCode.includes('testy(');
-
-        // Only consider it a meaningful transformation if:
-        // 1. The original had testy() calls AND the transformed has __testy_validate({}) calls
-        // 2. OR there's a significant size increase indicating real transformation
-        result.hadTestyDSL = hasTestyValidateCalls && originalHadTestyCalls;
+        // The plugin reports how many Testy calls it compiled or erased in this file
+        const testyMetadata = (transformResult.metadata as { testy?: { transformed: number; erased: number } } | undefined)?.testy;
+        result.hadTestyDSL = (testyMetadata?.transformed ?? 0) + (testyMetadata?.erased ?? 0) > 0;
 
         if (!config.dryRun) {
             // Ensure output directory exists

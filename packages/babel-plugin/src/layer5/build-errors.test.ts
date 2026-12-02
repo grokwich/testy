@@ -32,6 +32,11 @@ describe('L5: usage errors fail the build', () => {
         expect(() => transform(`testy(ctx => { return ctx.a; }).with("a", 1);`)).toThrow(/block body/);
     });
 
+    it('rejects an arrow whose parameter is not named ctx', () => {
+        expect(() => transform(`testy(c => c.a > 0).with("a", 1);`)).toThrow(/parameter named ctx.*"c"/);
+        expect(() => transform(`testy(ctx => ctx.ok).with("ok", x => x);`)).toThrow(/parameter named ctx.*"x"/);
+    });
+
     it('reports the source location in a code frame', () => {
         try {
             transform(`const x = 1;\ntesty(x > 5).msg("#{missing}");`);

@@ -43,6 +43,7 @@ export function babelToTestyAST(path: NodePath<t.CallExpression>): TestyAST {
         let isContextArrow = false;
         let expression = '';
 
+        assertContextArrowShape(testyTarget.node);
         if (t.isArrowFunctionExpression(testyTarget.node) &&
             testyTarget.node.params.length === 1 &&
             t.isIdentifier(testyTarget.node.params[0]) &&
@@ -232,6 +233,7 @@ function processChainMethod(path: NodePath, testyAST: TestyAST): void {
                 let withExpression: string;
                 const withValueArg = args[1];
 
+                assertContextArrowShape(withValueArg.node);
                 if (t.isArrowFunctionExpression(withValueArg.node) &&
                     withValueArg.node.params.length === 1 &&
                     t.isIdentifier(withValueArg.node.params[0]) &&
@@ -289,4 +291,17 @@ function getLocation(path: NodePath): [number, number] {
     }
 
     return [loc.start.line, loc.start.column];
+}
+
+/**
+ * Arrows are only meaningful as context arrows (`ctx => ...`). Any other arrow would compile
+ * but fail at runtime, so reject it at build time with a clear message.
+ */
+function assertContextArrowShape(node: t.Node): void {
+    if (!t.isArrowFunctionExpression(node)) return;
+    const [param] = node.params;
+    if (node.params.length !== 1 || !t.isIdentifier(param) || param.name !== 'ctx') {
+        const got = node.params.length === 1 && t.isIdentifier(param) ? `"${param.name}"` : `${node.params.length} parameter(s)`;
+        throw new Error(`Context arrows must take a single parameter named ctx (ctx => ...), got ${got}`);
+    }
 }

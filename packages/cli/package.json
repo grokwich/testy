@@ -17,7 +17,7 @@
         "build": "tsc -b && chmod +x bin/testy-cli.js",
         "test": "vitest run",
         "test:watch": "vitest",
-        "clean": "rm -rf dist",
+        "clean": "rm -rf dist coverage reports && rm -f tsconfig.tsbuildinfo",
         "lint": "eslint src"
     },
     "dependencies": {
@@ -29,7 +29,7 @@
         "chalk": "^5.3.0"
     },
     "devDependencies": {
-        "@types/node": "^20.8.0",
+        "@types/node": "^22.0.0",
         "typescript": "^5.2.0",
         "vitest": "^1.6.0"
     },

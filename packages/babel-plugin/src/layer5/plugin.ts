@@ -174,6 +174,7 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
     // Runtime import for the current file, inserted on exit only if something was transformed
     let pendingImport: t.Statement | null = null;
     let transformedCount = 0;
+    let erasedCount = 0;
 
     return {
         name: 'babel-plugin-testy',
@@ -188,6 +189,7 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                     testyEvaluatorIdentifier = t.identifier('__testy_validate');
                     pendingImport = null;
                     transformedCount = 0;
+                    erasedCount = 0;
 
                     // Only add imports if includeImports is true (default)
                     if (options.includeImports === false) {
@@ -266,7 +268,11 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                     pendingImport = importNode;
                 },
 
-                exit(path: any) {
+                exit(path: any, state: any) {
+                    // Tools such as testy-cli read what was done from the file metadata
+                    if (state?.file?.metadata) {
+                        state.file.metadata.testy = { transformed: transformedCount, erased: erasedCount };
+                    }
                     if (pendingImport && transformedCount > 0) {
                         path.unshiftContainer('body', pendingImport);
                         logger.debug(`Added import for __testy_validate (${transformedCount} call(s) transformed)`);
@@ -339,6 +345,7 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                         } else {
                             chainEnd.replaceWith(t.booleanLiteral(true));
                         }
+                        erasedCount++;
                         logger.debug(`Erased ${calleeName}() call (mode 'erased')`);
                         return;
                     }
@@ -355,9 +362,14 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                     transformedCount++;
                     const chainEnd = getChainEndPath(path);
                     const parent = chainEnd.parentPath;
+                    // Keep the source position so generated code (retainLines, source maps)
+                    // and stack traces point at the original testy() line
+                    testyCall.loc = path.node.loc;
                     if (parent && parent.isExpressionStatement()) {
                         logger.debug('Replacing entire expression statement');
-                        parent.replaceWith(t.expressionStatement(testyCall));
+                        const statement = t.expressionStatement(testyCall);
+                        statement.loc = parent.node.loc;
+                        parent.replaceWith(statement);
                     } else {
                         logger.debug('Chain is part of a larger expression, replacing only the chain');
                         chainEnd.replaceWith(testyCall);

@@ -14,7 +14,6 @@
         "build": "tsc -b",
         "test": "vitest run",
         "test:gen": "vitest layer5/testy-script-generator.test.ts",
-        "test:gen2": "vitest layer5/testy-script-generator.test.ts -t \"minimal DSL transform result\"",
         "test:coverage": "vitest run --coverage",
         "clean": "rm -rf dist coverage reports && rm -f tsconfig.tsbuildinfo",
         "lint": "eslint src"
@@ -30,7 +29,8 @@
     "devDependencies": {
         "@babel/generator": "^7.27.1",
         "@cmdr-dev/testy-runtime": "workspace:*",
-        "@cmdr-dev/testy-test-utils": "workspace:*"
+        "@cmdr-dev/testy-test-utils": "workspace:*",
+        "@types/babel__generator": "^7.27.0"
     },
     "peerDependencies": {
         "@babel/core": "^7.0.0"

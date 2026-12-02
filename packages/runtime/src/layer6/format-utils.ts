@@ -188,16 +188,6 @@ export function formatDumpValue(name: string, value: any): string {
 }
 
 /**
- * Format context expression (mock - would be more sophisticated)
- */
-export function formatContextExpression(value: any): string {
-    if (value !== null && typeof value === 'object' && value.constructor && value.constructor.name !== 'Object') {
-        return `${value.constructor.name}()`;
-    }
-    return 'expression';
-}
-
-/**
  * Format context value line with colors
  */
 export function formatContextValueColored(key: string, value: any, dumpSection: string[], colors: any): string {
@@ -213,6 +203,43 @@ export function formatContextValueColored(key: string, value: any, dumpSection: 
  */
 export function isFalsy(value: any): boolean {
     return value === false || value === null || value === undefined || value === 0 || value === '';
+}
+
+/**
+ * Node ids to mark as failures: the falsy root, and each falsy sub-expression whose value
+ * caused its parent to fail. A `false` comparison under a failing `&&` is marked, and so is a
+ * `null` operand that a failing `&&` returned; an incidental `0` in `count === 0` is not.
+ */
+export function findFailureNodes(
+    nodes: Record<string | number, [number | null, ...unknown[]]>,
+    results: Record<number, any>
+): Set<number> {
+    const failures = new Set<number>();
+    const children = new Map<number | null, number[]>();
+    for (const [idStr, [parentId]] of Object.entries(nodes)) {
+        const list = children.get(parentId) ?? [];
+        list.push(Number(idStr));
+        children.set(parentId, list);
+    }
+    const visit = (id: number, parentFailed: boolean, parentValue: any): void => {
+        const evaluated = id in results;
+        const value = results[id];
+        const failed = evaluated && parentFailed && isFalsy(value) &&
+            (value === false || Object.is(value, parentValue));
+        if (failed) failures.add(id);
+        for (const child of children.get(id) ?? []) {
+            visit(child, failed, value);
+        }
+    };
+    for (const root of children.get(null) ?? []) {
+        // A root has no parent: it fails whenever it is falsy
+        const value = results[root];
+        if (root in results && isFalsy(value)) failures.add(root);
+        for (const child of children.get(root) ?? []) {
+            visit(child, failures.has(root), value);
+        }
+    }
+    return failures;
 }
 
 /**
@@ -254,4 +281,35 @@ export function extractExpressionFromLocation(sourceCode: string, loc: [number, 
     }
 
     return sourceCode.substring(start, start + length);
+}
+
+/**
+ * Name of the Testy instance that made the failed call (`assert`, `testy`, a createTesty() name),
+ * for the report header. Calls compiled without an instance reference fall back to `testy`.
+ */
+export function getCallName(error: { failedTarget?: any }): string {
+    const name = error.failedTarget?.instance?.config?.name;
+    return typeof name === 'string' && name !== '' ? name : 'testy';
+}
+
+/**
+ * Whether a node is a literal whose value is already visible in its code (`0`, `"USD"`, `true`).
+ */
+export function isLiteralStep(expression: string, value: any): boolean {
+    if (!expression) return false;
+
+    // Handle string literals with quotes
+    if (typeof value === 'string') {
+        return expression === `"${value}"` || expression === `'${value}'`;
+    }
+
+    // Handle other literals
+    return expression === String(value);
+}
+
+/**
+ * Remove repeated DUMP entries (the same value reached through several sub-expressions).
+ */
+export function uniqueDumpEntries(dumpSection: string[]): string[] {
+    return [...new Set(dumpSection)];
 }

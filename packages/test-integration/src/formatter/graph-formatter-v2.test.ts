@@ -112,9 +112,9 @@ describe('GraphFormatter V2', () => {
 
             expect(result).toContain('FAILED: User Charlie (age 17) must be at least 18');
             expect(result).toContain('testy(ctx.userAge >= ctx.minAge)');
-            expect(result).toContain('with("userName", expression):');
-            expect(result).toContain('with("userAge", expression):');
-            expect(result).toContain('with("minAge", expression):');
+            expect(result).toContain('with("userName", user.name):');
+            expect(result).toContain('with("userAge", user.age):');
+            expect(result).toContain('with("minAge", config.minAge):');
         });
     });
 
@@ -195,10 +195,10 @@ describe('GraphFormatter V2', () => {
 
             expect(result).toContain('FAILED: Validation failed for David (age 16, enabled: false)');
             expect(result).toContain('testy(ctx.userAge >= ctx.minAge && ctx.configEnabled)');
-            expect(result).toContain('with("userName", expression):');
-            expect(result).toContain('with("userAge", expression):');
-            expect(result).toContain('with("minAge", expression):');
-            expect(result).toContain('with("configEnabled", expression):');
+            expect(result).toContain('with("userName", user.name):');
+            expect(result).toContain('with("userAge", user.age):');
+            expect(result).toContain('with("minAge", config.minAge):');
+            expect(result).toContain('with("configEnabled", config.enabled):');
         });
 
         it('should format chained with clauses with tree visualization', () => {
@@ -219,9 +219,9 @@ describe('GraphFormatter V2', () => {
 
             expect(result).toContain('FAILED: User theme dark must be allowed and notifications false must match requirement true');
             expect(result).toContain('testy(ctx.themeAllowed && ctx.notificationsMatch)');
-            expect(result).toContain('with("userTheme", expression):');
-            expect(result).toContain('with("themeAllowed", expression):');
-            expect(result).toContain('with("notificationsMatch", expression):');
+            expect(result).toContain('with("userTheme", user.profile.settings.theme):');
+            expect(result).toContain('with("themeAllowed", config.allowedThemes.includes(ctx.userTheme)):');
+            expect(result).toContain('with("notificationsMatch", ctx.userNotifications === ctx.requiredNotifications):');
         });
 
         it('should trigger DUMP section for large objects', () => {
@@ -298,10 +298,10 @@ describe('GraphFormatter V2', () => {
             expect(result).toContain('❌');
 
             // Should show with clauses
-            expect(result).toContain('with("userName", expression):');
-            expect(result).toContain('with("ageValid", expression):');
-            expect(result).toContain('with("statusValid", expression):');
-            expect(result).toContain('with("verified", expression):');
+            expect(result).toContain('with("userName", user.name):');
+            expect(result).toContain('with("ageValid", user.age >= config.minAge):');
+            expect(result).toContain('with("statusValid", user.status === config.requiredStatus):');
+            expect(result).toContain('with("verified", user.verified):');
         });
     });
 
@@ -426,7 +426,7 @@ describe('GraphFormatter V2', () => {
             const result = GraphFormatter.format(error);
 
             expect(result).toContain('FAILED: Text must contain only letters: Hello, World! @#$%^&*()');
-            expect(result).toContain('with("text", expression):');
+            expect(result).toContain('with("text", text):');
         });
 
         it('should handle null and undefined values', () => {
@@ -478,10 +478,10 @@ describe('GraphFormatter V2', () => {
             expect(plainResult).toContain('❌');
 
             // Should show with() clauses
-            expect(plainResult).toContain('with("userName", expression):');
-            expect(plainResult).toContain('with("userAge", expression):');
-            expect(plainResult).toContain('with("minAge", expression):');
-            expect(plainResult).toContain('with("statusValid", expression):');
+            expect(plainResult).toContain('with("userName", user.name):');
+            expect(plainResult).toContain('with("userAge", user.age):');
+            expect(plainResult).toContain('with("minAge", config.minAge):');
+            expect(plainResult).toContain('with("statusValid", user.status === config.requiredStatus):');
         });
     });
 });

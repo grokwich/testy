@@ -352,7 +352,7 @@ function reportUnexpectedError(error: InternalError): void {
 function getErrorGuidance(error: UserError): string {
     switch (error.code) {
         case ErrorCodes.DSL_SYNTAX_USER_ERROR:
-            return 'Check the order of your chain methods. The correct order is: testy() → msg() → with() → throws()';
+            return 'Check the Testy call: testy() takes exactly one expression (or a ctx => expression arrow), msg() a string literal, and with() a string name plus a value.';
         case ErrorCodes.EXPRESSION_SYNTAX_USER_ERROR:
             return 'The expression contains syntax errors. Check for missing parentheses, operators, or typos.';
         case ErrorCodes.CONTEXT_USER_ERROR:

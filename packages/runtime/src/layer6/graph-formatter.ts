@@ -9,10 +9,13 @@ import {
     formatStackTraceLocation,
     formatValue,
     formatDumpValue,
-    formatContextExpression,
     formatContextValueColored,
     extractExpressionFromLocation,
-    isFalsy
+    getCallName,
+    isFalsy,
+    findFailureNodes,
+    isLiteralStep,
+    uniqueDumpEntries
 } from './format-utils.js';
 
 interface ExpressionNode {
@@ -53,7 +56,7 @@ export const GraphFormatter: Formatter = {
 
         // Main expression tree
         if (error.failedTarget?.testy?.code) {
-            const functionName = 'testy';
+            const functionName = getCallName(error);
             const expression = error.failedTarget.testy.code;
 
             // Add failure indicator directly to the function call
@@ -85,10 +88,10 @@ export const GraphFormatter: Formatter = {
 
         // Context/with() sections
         if (Object.keys(error.context).length > 0) {
-            lines.push('');
             for (const [key, value] of Object.entries(error.context)) {
+                const withCode = error.failedTarget?.with?.find(w => w.name === key)?.code ?? key;
                 lines.push('');
-                lines.push(`with("${key}", ${formatContextExpression(value)}):`);
+                lines.push(`with("${key}", ${withCode}):`);
                 lines.push(colors.gray(' └─ ') + formatContextValueColored(key, value, dumpSection, colors));
             }
         }
@@ -97,7 +100,7 @@ export const GraphFormatter: Formatter = {
         if (dumpSection.length > 0) {
             lines.push('');
             lines.push('DUMP:');
-            lines.push(...dumpSection);
+            lines.push(...uniqueDumpEntries(dumpSection));
         }
 
         const finalReport = lines.join('\n');
@@ -113,6 +116,7 @@ export const GraphFormatter: Formatter = {
 function buildTreeFromTestyScript(testyScript: any, results: Record<number, any>): ExpressionNode {
     const nodes = testyScript.testy.nodes;
     const nodeMap = new Map<number, ExpressionNode>();
+    const failures = findFailureNodes(nodes, results);
 
     // Create all nodes first
     for (const [nodeIdStr, nodeData] of Object.entries(nodes)) {
@@ -127,7 +131,7 @@ function buildTreeFromTestyScript(testyScript: any, results: Record<number, any>
             expression,
             value,
             children: [],
-            isFailure: !notEvaluated && isFalsy(value),
+            isFailure: failures.has(nodeId),
             nodeId,
             notEvaluated
         };
@@ -187,6 +191,11 @@ function renderExpressionTree(node: ExpressionNode, dumpSection: string[], depth
     const baseIndent = '    '; // Base indentation for first level
     const childIndent = '       '; // Additional indentation for each level
     const indent = baseIndent + childIndent.repeat(Math.max(0, depth - 1));
+
+    // Literals (`0`, `"USD"`, `-1`) add nothing: their value is already in the code
+    if (!node.notEvaluated && isLiteralStep(node.expression, node.value)) {
+        return lines;
+    }
 
     // Short-circuited operand: show it once, without its (also skipped) sub-expressions
     if (node.notEvaluated) {

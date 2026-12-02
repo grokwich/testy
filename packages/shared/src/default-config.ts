@@ -36,12 +36,6 @@ export const defaultTestyConfig: UnifiedTestyConfig = {
     }
   },
 
-  // CLI tool configuration
-  cli: {
-    defaultExtensions: [".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"],
-    defaultModuleFormat: "auto"
-  },
-
   // Environment-specific instance overrides
   environments: {
     production: {

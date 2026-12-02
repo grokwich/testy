@@ -37,7 +37,7 @@ describe('Unified Testy Configuration System', () => {
             expect(config.runtime.format?.colors).toBe('auto');
             expect(config.runtime.format?.formatter).toBe('default');
             expect(config.babel.debug.logBindingResolution).toBe(false);
-            expect(config.cli.defaultModuleFormat).toBe('auto');
+            expect(config).not.toHaveProperty('cli');
         });
     });
 

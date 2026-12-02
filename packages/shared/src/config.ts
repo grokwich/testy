@@ -52,10 +52,6 @@ export interface TestyBuildConfig {
             logBindingResolution: boolean;
         };
     };
-    cli: {
-        defaultExtensions: string[];
-        defaultModuleFormat: 'esm' | 'cjs' | 'auto';
-    };
 }
 
 // Keys of an environment entry that override runtime settings; every other key names an instance

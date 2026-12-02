@@ -138,4 +138,45 @@ describe('Runtime configuration', () => {
         expect(out).not.toContain('b > 0');
         expect(out).toContain('c > 0');
     });
+
+    it('report headers name the calling instance, hide literals and dedupe DUMP', () => {
+        const reports: string[] = [];
+        const reporter = { report: (formatted: string) => { reports.push(formatted); } };
+        overrideTestyConfig({ format: { formatter: 'graph' } });
+
+        run(`
+            import { createTesty } from '@cmdr-dev/testy';
+            const assert = createTesty({ name: 'assert', reporter });
+            const order = { id: "A-1", items: [{ sku: "KB", qty: 1 }], total: 0 };
+            assert(order.total > 0 && order.items.length > 0).with("id", order.id);
+        `, { reporter });
+
+        const report = reports[0];
+        expect(report).toContain('assert(order.total > 0 && order.items.length > 0)');
+        expect(report).not.toContain('└─ 0 = 0');
+        expect(report).toContain('with("id", order.id):');
+        expect(report.match(/^order = \{/gm) ?? []).toHaveLength(1);
+    });
+
+    it('marks only the sub-expressions that made the check fail', () => {
+        const reports: string[] = [];
+        const reporter = { report: (formatted: string) => { reports.push(formatted); } };
+        overrideTestyConfig({ format: { formatter: 'graph', colors: false } });
+
+        run(`
+            import { createTesty } from '@cmdr-dev/testy';
+            const check = createTesty({ name: 'check', reporter });
+            const items = []; const user = null;
+            check(items.length === 0 && user && user.active);
+            check(items.length > -1 && items.length > 0);
+        `, { reporter });
+
+        const [nullUser, emptyItems] = reports;
+        expect(nullUser).toMatch(/items\.length === 0 = true$/m);
+        expect(nullUser).toMatch(/items\.length = 0$/m);
+        expect(nullUser).toMatch(/user = null ❌$/m);
+        expect(emptyItems).toMatch(/items\.length > 0 = false ❌$/m);
+        expect(emptyItems).not.toMatch(/items\.length = 0 ❌/);
+        expect(emptyItems).not.toContain('-1 = -1');
+    });
 });

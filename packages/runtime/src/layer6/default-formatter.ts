@@ -9,7 +9,10 @@ import {
     formatMessageWithVariables,
     formatStackTraceLocation,
     formatValue,
-    isFalsy
+    getCallName,
+    findFailureNodes,
+    isLiteralStep,
+    uniqueDumpEntries
 } from './format-utils.js';
 import { getLogger } from '@cmdr-dev/testy-shared';
 
@@ -46,7 +49,7 @@ export const DefaultFormatter: Formatter = {
 
         // Main expression steps
         if (error.failedTarget?.testy?.code) {
-            const functionName = 'testy';
+            const functionName = getCallName(error);
             const expression = error.failedTarget.testy.code;
 
             lines.push(`${functionName}(${expression}):`);
@@ -80,7 +83,7 @@ export const DefaultFormatter: Formatter = {
 
                 // Show steps for this with clause if it has nodes
                 if (withClause.nodes && Object.keys(withClause.nodes).length > 0) {
-                    const contextSteps = buildStepsFromNodes(withClause.code, withClause.nodes, error.results);
+                    const contextSteps = buildStepsFromNodes(withClause.code, withClause.nodes, error.results, false);
                     for (let i = 0; i < contextSteps.length; i++) {
                         const step = contextSteps[i];
                         const stepLine = formatStep(i + 1, step, dumpSection);
@@ -117,7 +120,7 @@ export const DefaultFormatter: Formatter = {
         if (dumpSection.length > 0) {
             lines.push('');
             lines.push('DUMP:');
-            lines.push(...dumpSection);
+            lines.push(...uniqueDumpEntries(dumpSection));
         }
 
         const finalReport = lines.join('\n');
@@ -137,8 +140,15 @@ function buildStepsFromTestyScript(testyScript: any, results: Record<number, any
 /**
  * Build sequential steps from node structures
  */
-function buildStepsFromNodes(sourceCode: string, nodes: Record<string, any>, results: Record<number, any>): ExpressionNode[] {
+function buildStepsFromNodes(
+    sourceCode: string,
+    nodes: Record<string, any>,
+    results: Record<number, any>,
+    markFailures = true
+): ExpressionNode[] {
     const steps: ExpressionNode[] = [];
+    // with() values are not checks: only the testy() expression marks failures
+    const failures = markFailures ? findFailureNodes(nodes, results) : new Set<number>();
 
     // Sort nodes by ID to process in order
     const sortedNodeIds = Object.keys(nodes)
@@ -156,7 +166,7 @@ function buildStepsFromNodes(sourceCode: string, nodes: Record<string, any>, res
             expression: rootExpression,
             value: rootValue,
             nodeId: rootNodeId,
-            isFailure: isFalsy(rootValue)
+            isFailure: failures.has(rootNodeId)
         });
     }
 
@@ -201,28 +211,13 @@ function buildStepsFromNodes(sourceCode: string, nodes: Record<string, any>, res
             expression,
             value,
             nodeId,
-            isFailure: isFalsy(value)
+            isFailure: failures.has(nodeId)
         };
 
         steps.push(step);
     }
 
     return steps;
-}
-
-/**
- * Check if a step is a literal (expression matches the value)
- */
-function isLiteralStep(expression: string, value: any): boolean {
-    if (!expression) return false;
-
-    // Handle string literals with quotes
-    if (typeof value === 'string') {
-        return expression === `"${value}"` || expression === `'${value}'`;
-    }
-
-    // Handle other literals
-    return expression === String(value);
 }
 
 /**
