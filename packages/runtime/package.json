@@ -15,14 +15,11 @@
         "test": "vitest run",
         "test:coverage": "vitest run --coverage",
         "clean": "rm -rf dist coverage reports && rm -f tsconfig.tsbuildinfo",
-        "demo:format": "npx tsx src/tests/Formatter.demo.ts"
+        "lint": "eslint src"
     },
     "dependencies": {
         "@cmdr-dev/testy-core": "workspace:*",
         "@cmdr-dev/testy-shared": "workspace:*",
         "chalk": "^5.4.1"
-    },
-    "devDependencies": {
-        "@types/chalk": "^2.2.4"
     }
 }

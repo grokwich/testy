@@ -1,5 +1,6 @@
 {
     "name": "@cmdr-dev/testy-test-utils",
+    "private": true,
     "version": "0.1.0",
     "type": "module",
     "main": "./dist/index.js",
@@ -12,9 +13,11 @@
     },
     "scripts": {
         "build": "tsc",
-        "test": "vitest",
+        "test": "vitest run",
+        "test:watch": "vitest",
         "test:coverage": "vitest run --coverage",
-        "clean": "rm -rf dist coverage reports && rm -f tsconfig.tsbuildinfo"
+        "clean": "rm -rf dist coverage reports && rm -f tsconfig.tsbuildinfo",
+        "lint": "eslint src"
     },
     "dependencies": {
         "@babel/parser": "^7.27.2",

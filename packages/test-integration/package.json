@@ -16,7 +16,8 @@
         "test": "vitest run",
         "test:minimal": "vitest integration.test.ts --run -t \"minimal DSL transform result\"",
         "test:coverage": "vitest run --coverage",
-        "clean": "rm -rf dist coverage reports && rm -f tsconfig.tsbuildinfo"
+        "clean": "rm -rf dist coverage reports && rm -f tsconfig.tsbuildinfo",
+        "lint": "eslint src"
     },
     "devDependencies": {
         "@cmdr-dev/testy-core": "workspace:*",

@@ -17,7 +17,8 @@
     },
     "scripts": {
         "build": "tsc -b",
-        "clean": "rm -rf dist && rm -f tsconfig.tsbuildinfo"
+        "clean": "rm -rf dist && rm -f tsconfig.tsbuildinfo",
+        "lint": "eslint src"
     },
     "dependencies": {
         "@cmdr-dev/testy-core": "workspace:*"

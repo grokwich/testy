@@ -3,9 +3,12 @@
     "references": [
         { "path": "packages/shared" },
         { "path": "packages/core" },
+        { "path": "packages/runtime" },
         { "path": "packages/test-utils" },
+        { "path": "packages/test-fixtures" },
         { "path": "packages/babel-plugin" },
         { "path": "packages/test-integration" },
-        { "path": "packages/testy" }
+        { "path": "packages/testy" },
+        { "path": "packages/cli" }
     ]
 }

@@ -1,11 +1,24 @@
 digraph G {
-  "test-utils" -> "core";
+  // Generated from packages/*/package.json (dependencies + devDependencies)
   "babel-plugin" -> "core";
+  "babel-plugin" -> "runtime";
   "babel-plugin" -> "shared";
+  "babel-plugin" -> "test-utils";
+  "cli" -> "babel-plugin";
+  "cli" -> "core";
+  "cli" -> "shared";
   "core" -> "shared";
-  "test-integration" -> "core";
+  "runtime" -> "core";
+  "runtime" -> "shared";
+  "test-fixtures" -> "core";
   "test-integration" -> "babel-plugin";
+  "test-integration" -> "core";
+  "test-integration" -> "runtime";
+  "test-integration" -> "shared";
+  "test-integration" -> "test-utils";
+  "test-utils" -> "core";
+  "test-utils" -> "shared";
   "testy" -> "core";
-  "testy" -> "babel-plugin";
+  "testy" -> "runtime";
   "testy" -> "shared";
 }

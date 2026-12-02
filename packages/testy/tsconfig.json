@@ -9,7 +9,7 @@
     },
     "references": [
         { "path": "../core" },
-        { "path": "../babel-plugin" },
+        { "path": "../runtime" },
         { "path": "../shared" }
     ],
     "include": ["src/**/*"],

@@ -12,9 +12,11 @@
     },
     "scripts": {
         "build": "tsc -b",
-        "test": "vitest",
+        "test": "vitest run",
+        "test:watch": "vitest",
         "test:coverage": "vitest run --coverage",
-        "clean": "rm -rf dist coverage reports && rm -f tsconfig.tsbuildinfo"
+        "clean": "rm -rf dist coverage reports && rm -f tsconfig.tsbuildinfo",
+        "lint": "eslint src"
     },
     "dependencies": {
         "chalk": "^5.3.0"
