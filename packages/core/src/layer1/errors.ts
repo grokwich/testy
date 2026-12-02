@@ -113,6 +113,12 @@ export class ValidationError extends TestyError {
         this.failedTarget = failedTarget;
         this.context = {...context};
         this.results = {...results};
+
+        // Keep the data readable but out of the default console dump of an uncaught error,
+        // which would otherwise print every node table and evaluator
+        for (const key of ['details', 'failedTarget', 'context', 'results'] as const) {
+            Object.defineProperty(this, key, { value: this[key], enumerable: false, writable: true, configurable: true });
+        }
     }
 }
 

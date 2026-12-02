@@ -16,9 +16,9 @@ import {
     UnexpectedError,
     UserError,
     ValidationError
-} from "@cmdr-dev/testy-core";
-import type { Formatter, TestyConfig } from "@cmdr-dev/testy-core";
-import { getLogger, getInstanceConfig, getRuntimeConfig } from '@cmdr-dev/testy-shared';
+} from "@grokwich/testy-core";
+import type { Formatter, TestyConfig } from "@grokwich/testy-core";
+import { getLogger, getInstanceConfig, getRuntimeConfig } from '@grokwich/testy-shared';
 import { DefaultFormatter } from './default-formatter.js';
 import { GraphFormatter } from './graph-formatter.js';
 import { LogOnlyReporter } from './reporters.js';
@@ -213,7 +213,7 @@ function evaluateScriptNodesWithResults(
     }
 
     if (rootId === null) {
-        logger.error('No root node found in expression', { nodes });
+        logger.debug('No root node found in expression', { nodes });
         throw new BadValidationExpressionError(
             'No root node found in expression', { details: { nodes } }
         );
@@ -244,7 +244,7 @@ function evaluateScriptNodesWithResults(
             // Access the eval function at index 2 of the tuple
             const evalFn = nodes[id][EVAL];
             if (typeof evalFn !== 'function') {
-                logger.error(`Node ${id} has invalid eval function:`, nodes[id]);
+                logger.debug(`Node ${id} has invalid eval function:`, nodes[id]);
                 throw new Error(`Node ${id} has invalid eval function`);
             }
 
@@ -255,7 +255,8 @@ function evaluateScriptNodesWithResults(
         } catch (err: unknown) {
             // Wrap non-TestyError exceptions; errors from nested nodes are already wrapped
             if (!(err instanceof TestyError)) {
-                logger.error(`Error evaluating node ${id}:`, err as Record<string, any>);
+                // Thrown to the caller with the original error as `cause`; logging it too would duplicate it
+                logger.debug(`Error evaluating node ${id}:`, err as Record<string, any>);
                 const error = err instanceof Error ? err : new Error(String(err));
                 throw new NodeEvaluationError(`Failed to evaluate node ${id}`, {
                     cause: error,
@@ -371,15 +372,29 @@ function reportFailure(
     mode: string | undefined
 ): boolean {
     const reporter = instanceConfig?.reporter ?? (mode === 'report-fast' ? LogOnlyReporter : undefined);
-
-    // Default fail-fast behavior: throw the error itself
-    if (!reporter) {
-        throw error;
-    }
-
     const formatter: Formatter = instanceConfig?.formatter ??
         (getRuntimeConfig().format?.formatter === 'graph' ? GraphFormatter : DefaultFormatter);
 
+    // Default fail-fast behavior: throw the error itself, with the failure report in its stack
+    // (between the message and the frames), so an uncaught failure or a test runner shows it
+    if (!reporter) {
+        addReportToStack(error, formatter.format(error));
+        throw error;
+    }
+
     reporter.report(formatter.format(error), error);
     return false;
+}
+
+/**
+ * Insert the formatted report into the error's stack, before the first stack frame.
+ * The report is computed first: formatters read the call location from the original stack.
+ */
+function addReportToStack(error: ValidationError, report: string): void {
+    const stack = error.stack;
+    if (!stack) return;
+    const lines = stack.split('\n');
+    const firstFrame = lines.findIndex(line => /^\s+at /.test(line));
+    if (firstFrame === -1) return;
+    error.stack = [...lines.slice(0, firstFrame), '', report, '', ...lines.slice(firstFrame)].join('\n');
 }

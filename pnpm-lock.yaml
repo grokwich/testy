@@ -62,17 +62,17 @@ importers:
 
   examples/checkout:
     dependencies:
-      '@cmdr-dev/testy':
+      '@grokwich/testy':
         specifier: workspace:*
         version: link:../../packages/testy
-      '@cmdr-dev/testy-runtime':
+      '@grokwich/testy-runtime':
         specifier: workspace:*
         version: link:../../packages/runtime
-      '@cmdr-dev/testy-shared':
+      '@grokwich/testy-shared':
         specifier: workspace:*
         version: link:../../packages/shared
     devDependencies:
-      '@cmdr-dev/testy-cli':
+      '@grokwich/testy-cli':
         specifier: workspace:*
         version: link:../../packages/cli
 
@@ -93,35 +93,29 @@ importers:
       '@babel/types':
         specifier: ^7.27.1
         version: 7.27.1
-      '@cmdr-dev/testy-core':
+      '@grokwich/testy-core':
         specifier: workspace:*
         version: link:../core
-      '@cmdr-dev/testy-shared':
+      '@grokwich/testy-shared':
         specifier: workspace:*
         version: link:../shared
     devDependencies:
-      '@babel/generator':
-        specifier: ^7.27.1
-        version: 7.27.1
-      '@cmdr-dev/testy-runtime':
+      '@grokwich/testy-runtime':
         specifier: workspace:*
         version: link:../runtime
-      '@cmdr-dev/testy-test-utils':
+      '@grokwich/testy-test-utils':
         specifier: workspace:*
         version: link:../test-utils
-      '@types/babel__generator':
-        specifier: ^7.27.0
-        version: 7.27.0
 
   packages/cli:
     dependencies:
       '@babel/core':
         specifier: ^7.23.0
         version: 7.27.1
-      '@cmdr-dev/testy-babel-plugin':
+      '@grokwich/testy-babel-plugin':
         specifier: workspace:^
         version: link:../babel-plugin
-      '@cmdr-dev/testy-shared':
+      '@grokwich/testy-shared':
         specifier: workspace:^
         version: link:../shared
       chalk:
@@ -146,16 +140,16 @@ importers:
 
   packages/core:
     dependencies:
-      '@cmdr-dev/testy-shared':
+      '@grokwich/testy-shared':
         specifier: workspace:*
         version: link:../shared
 
   packages/runtime:
     dependencies:
-      '@cmdr-dev/testy-core':
+      '@grokwich/testy-core':
         specifier: workspace:*
         version: link:../core
-      '@cmdr-dev/testy-shared':
+      '@grokwich/testy-shared':
         specifier: workspace:*
         version: link:../shared
 
@@ -173,19 +167,19 @@ importers:
       '@babel/types':
         specifier: ^7.27.1
         version: 7.27.1
-      '@cmdr-dev/testy-babel-plugin':
+      '@grokwich/testy-babel-plugin':
         specifier: workspace:*
         version: link:../babel-plugin
-      '@cmdr-dev/testy-core':
+      '@grokwich/testy-core':
         specifier: workspace:*
         version: link:../core
-      '@cmdr-dev/testy-runtime':
+      '@grokwich/testy-runtime':
         specifier: workspace:*
         version: link:../runtime
-      '@cmdr-dev/testy-shared':
+      '@grokwich/testy-shared':
         specifier: workspace:*
         version: link:../shared
-      '@cmdr-dev/testy-test-utils':
+      '@grokwich/testy-test-utils':
         specifier: workspace:*
         version: link:../test-utils
       '@types/babel__core':
@@ -203,19 +197,19 @@ importers:
       '@babel/types':
         specifier: ^7.27.1
         version: 7.27.1
-      '@cmdr-dev/testy-shared':
+      '@grokwich/testy-shared':
         specifier: workspace:*
         version: link:../shared
 
   packages/testy:
     dependencies:
-      '@cmdr-dev/testy-core':
+      '@grokwich/testy-core':
         specifier: workspace:*
         version: link:../core
-      '@cmdr-dev/testy-runtime':
+      '@grokwich/testy-runtime':
         specifier: workspace:*
         version: link:../runtime
-      '@cmdr-dev/testy-shared':
+      '@grokwich/testy-shared':
         specifier: workspace:*
         version: link:../shared
 

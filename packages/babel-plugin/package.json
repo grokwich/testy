@@ -1,5 +1,5 @@
 {
-    "name": "@cmdr-dev/testy-babel-plugin",
+    "name": "@grokwich/testy-babel-plugin",
     "version": "0.1.0",
     "license": "MIT",
     "repository": {
@@ -29,14 +29,12 @@
         "@babel/parser": "^7.27.2",
         "@babel/traverse": "^7.27.1",
         "@babel/types": "^7.27.1",
-        "@cmdr-dev/testy-core": "workspace:*",
-        "@cmdr-dev/testy-shared": "workspace:*"
+        "@grokwich/testy-core": "workspace:*",
+        "@grokwich/testy-shared": "workspace:*"
     },
     "devDependencies": {
-        "@babel/generator": "^7.27.1",
-        "@cmdr-dev/testy-runtime": "workspace:*",
-        "@cmdr-dev/testy-test-utils": "workspace:*",
-        "@types/babel__generator": "^7.27.0"
+        "@grokwich/testy-runtime": "workspace:*",
+        "@grokwich/testy-test-utils": "workspace:*"
     },
     "peerDependencies": {
         "@babel/core": "^7.0.0"

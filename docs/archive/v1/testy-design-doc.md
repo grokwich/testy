@@ -39,10 +39,10 @@ Testy aims to solve several common problems in assertion libraries:
 
 ```bash
 # Install the main package
-npm install @cmdr-dev/testy
+npm install @grokwich/testy
 
 # For TypeScript type definitions
-npm install @types/cmdr-dev__testy --save-dev
+npm install @types/grokwich__testy --save-dev
 ```
 
 ### Babel Plugin Setup
@@ -53,7 +53,7 @@ For projects using Babel:
 // babel.config.js
 module.exports = {
   plugins: [
-    '@cmdr-dev/testy-babel-plugin'
+    '@grokwich/testy-babel-plugin'
   ]
 };
 ```
@@ -64,7 +64,7 @@ For projects without Babel or as a post-build step:
 
 ```bash
 # Install globally
-npm install -g @cmdr-dev/testy
+npm install -g @grokwich/testy
 
 # Transform JavaScript files (post-build)
 testy transform 'dist/**/*.js'
@@ -111,14 +111,14 @@ testy/
 
 ### Package Names and Structure
 
-- `@cmdr-dev/testy` - Main package that users install
+- `@grokwich/testy` - Main package that users install
 - Internal packages (not published independently):
-  - `@cmdr-dev/testy-core`
-  - `@cmdr-dev/testy-matchers`
-  - `@cmdr-dev/testy-babel-plugin` 
-  - `@cmdr-dev/testy-cli`
+  - `@grokwich/testy-core`
+  - `@grokwich/testy-matchers`
+  - `@grokwich/testy-babel-plugin` 
+  - `@grokwich/testy-cli`
 
-### Package: `@cmdr-dev/testy-core`
+### Package: `@grokwich/testy-core`
 
 **Responsibilities:**
 - Core verification function implementation
@@ -128,7 +128,7 @@ testy/
 
 **Key Files:**
 ```
-@cmdr-dev/testy-core/
+@grokwich/testy-core/
 ├── src/
 │   ├── verify.ts          // Main verification function
 │   ├── config.ts          // Configuration options
@@ -137,7 +137,7 @@ testy/
 │   └── errors.ts          // Error handling
 ```
 
-### Package: `@cmdr-dev/testy-matchers`
+### Package: `@grokwich/testy-matchers`
 
 **Responsibilities:**
 - Extended verification capabilities (matches, throws, etc.)
@@ -146,7 +146,7 @@ testy/
 
 **Key Files:**
 ```
-@cmdr-dev/testy-matchers/
+@grokwich/testy-matchers/
 ├── src/
 │   ├── index.ts           // Main exports
 │   ├── string.ts          // String matchers
@@ -156,7 +156,7 @@ testy/
 │   └── type-matchers.ts   // Type verification
 ```
 
-### Package: `@cmdr-dev/testy-babel-plugin`
+### Package: `@grokwich/testy-babel-plugin`
 
 **Responsibilities:**
 - Recursive AST transformation for Power Assert
@@ -166,7 +166,7 @@ testy/
 
 **Key Files:**
 ```
-@cmdr-dev/testy-babel-plugin/
+@grokwich/testy-babel-plugin/
 ├── src/
 │   ├── index.ts                // Plugin entry point
 │   ├── transform.ts            // AST transformation core
@@ -184,7 +184,7 @@ testy/
 │   └── reporting.ts            // Reporting metadata generation
 ```
 
-### Package: `@cmdr-dev/testy-cli`
+### Package: `@grokwich/testy-cli`
 
 **Responsibilities:**
 - Command-line tools for post-build transformation
@@ -193,7 +193,7 @@ testy/
 
 **Key Files:**
 ```
-@cmdr-dev/testy-cli/
+@grokwich/testy-cli/
 ├── src/
 │   ├── index.ts           // CLI entry point
 │   ├── commands/          // CLI commands
@@ -202,7 +202,7 @@ testy/
 │   └── config.ts          // CLI configuration
 ```
 
-### Package: `@cmdr-dev/testy`
+### Package: `@grokwich/testy`
 
 **Responsibilities:**
 - Main package entry point
@@ -211,7 +211,7 @@ testy/
 
 **Key Files:**
 ```
-@cmdr-dev/testy/
+@grokwich/testy/
 ├── src/
 │   ├── index.ts           // Main entry point
 │   ├── core.ts            // Re-exports from core
@@ -384,7 +384,7 @@ The simplest approach using the extension registry:
 
 ```typescript
 // dateMatchers.ts
-import { VerifyExtension, VerifyChain, registerExtension } from '@cmdr-dev/testy';
+import { VerifyExtension, VerifyChain, registerExtension } from '@grokwich/testy';
 
 // Define extension interface for better type hints
 export interface DateVerifyChain<T extends Date> extends VerifyChain<T> {
@@ -430,7 +430,7 @@ For domain-specific classes, you can create specialized verifications that work 
 
 ```typescript
 // user-verify.ts
-import { VerifyChain, registerExtension, VerifyExtension } from '@cmdr-dev/testy';
+import { VerifyChain, registerExtension, VerifyExtension } from '@grokwich/testy';
 
 // Define a User class
 class User {
@@ -498,7 +498,7 @@ const userVerifyExtension: VerifyExtension<User> = {
 registerExtension(userVerifyExtension);
 
 // Type augmentation for automatic type inference
-declare module '@cmdr-dev/testy' {
+declare module '@grokwich/testy' {
   interface TypedVerifyChain<T> {
     T extends User ? UserVerifyChain<T> : VerifyChain<T>;
   }
@@ -510,7 +510,7 @@ export { User };
 
 Usage:
 ```typescript
-import { verify } from '@cmdr-dev/testy';
+import { verify } from '@grokwich/testy';
 import { User } from './user-verify';
 
 // Create a user
@@ -540,7 +540,7 @@ This approach provides seamless typing with no explicit casts required:
 
 ```typescript
 // dateMatchers.ts
-import { VerifyChain } from '@cmdr-dev/testy';
+import { VerifyChain } from '@grokwich/testy';
 
 // Define the extension methods
 export interface DateVerifyChain<T extends Date> extends VerifyChain<T> {
@@ -550,7 +550,7 @@ export interface DateVerifyChain<T extends Date> extends VerifyChain<T> {
 }
 
 // Augment the module declaration to add Date handling
-declare module '@cmdr-dev/testy' {
+declare module '@grokwich/testy' {
   // Add Date-specific condition to TypedVerifyChain
   interface TypedVerifyChain<T> {
     T extends Date ? DateVerifyChain<T> : VerifyChain<T>;
@@ -563,7 +563,7 @@ declare module '@cmdr-dev/testy' {
 
 Usage:
 ```typescript
-import { verify } from '@cmdr-dev/testy';
+import { verify } from '@grokwich/testy';
 import './dateMatchers'; // Import extension for side effects
 
 function verifyDateRange(date: Date): void {
@@ -602,7 +602,7 @@ function checkDateRange(date: Date): void {
 Another approach is to extend the verify function itself:
 
 ```typescript
-import { verify as baseVerify, VerifyChain } from '@cmdr-dev/testy';
+import { verify as baseVerify, VerifyChain } from '@grokwich/testy';
 
 // Create a specialized verify function
 export function verify<T>(value: T): T extends Date ? DateVerifyChain<T> : VerifyChain<T> {
@@ -638,7 +638,7 @@ The extension mechanism can be used for many domains:
 ### Basic Verification
 
 ```typescript
-import { verify } from '@cmdr-dev/testy';
+import { verify } from '@grokwich/testy';
 
 function validateUser(user) {
   verify(user.name.length > 0).msg(`User name cannot be empty`);
@@ -649,7 +649,7 @@ function validateUser(user) {
 ### Named Verification Functions
 
 ```typescript
-import { createVerify } from '@cmdr-dev/testy';
+import { createVerify } from '@grokwich/testy';
 
 const assert = createVerify({ name: 'assert', enabled: true });
 const expect = createVerify({ name: 'expect', enabled: true });
@@ -668,7 +668,7 @@ testy(() => complexValidation()).with('details', getValidationDetails());
 ### Fluent API with Chaining
 
 ```typescript
-import { verify } from '@cmdr-dev/testy';
+import { verify } from '@grokwich/testy';
 
 verify(response.status)
   .context('API Authentication')
@@ -737,7 +737,7 @@ Testy is designed for use in both testing and production environments:
 Use the factory function with environment-specific configuration:
 
 ```typescript
-import { createVerify } from '@cmdr-dev/testy';
+import { createVerify } from '@grokwich/testy';
 
 // Disabled in production, preserving zero runtime cost
 const testy = createVerify({
@@ -897,7 +897,7 @@ The CLI tool provides a convenient way to apply the Babel transformation to proj
 
 ```bash
 # Transform JavaScript files (post-build)
-npx @cmdr-dev/testy transform 'dist/**/*.js'
+npx @grokwich/testy transform 'dist/**/*.js'
 ```
 
 This command will:
@@ -908,16 +908,16 @@ This command will:
 The CLI offers several configuration options:
 ```bash
 # Get help
-npx @cmdr-dev/testy --help
+npx @grokwich/testy --help
 
 # Specify output directory (instead of in-place)
-npx @cmdr-dev/testy transform 'dist/**/*.js' --outDir build
+npx @grokwich/testy transform 'dist/**/*.js' --outDir build
 
 # Preserve original files
-npx @cmdr-dev/testy transform 'dist/**/*.js' --keep-originals
+npx @grokwich/testy transform 'dist/**/*.js' --keep-originals
 
 # Enable verbose logging
-npx @cmdr-dev/testy transform 'dist/**/*.js' --verbose
+npx @grokwich/testy transform 'dist/**/*.js' --verbose
 ```
 
 ## Handling Edge Cases
@@ -956,7 +956,7 @@ For domain-specific classes, you can create specialized verifications that work 
 
 ```typescript
 // user-verify.ts
-import { VerifyChain, registerExtension, VerifyExtension } from '@cmdr-dev/testy';
+import { VerifyChain, registerExtension, VerifyExtension } from '@grokwich/testy';
 
 // Define a User class
 class User {
@@ -1024,7 +1024,7 @@ const userVerifyExtension: VerifyExtension<User> = {
 registerExtension(userVerifyExtension);
 
 // Type augmentation for automatic type inference
-declare module '@cmdr-dev/testy' {
+declare module '@grokwich/testy' {
   interface TypedVerifyChain<T> {
     T extends User ? UserVerifyChain<T> : VerifyChain<T>;
   }
@@ -1036,7 +1036,7 @@ export { User };
 
 Usage:
 ```typescript
-import { verify } from '@cmdr-dev/testy';
+import { verify } from '@grokwich/testy';
 import { User } from './user-verify';
 
 // Create a user
@@ -1145,7 +1145,7 @@ Testy is designed for use in both testing and production environments:
 Use the factory function with environment-specific configuration:
 
 ```typescript
-import { createVerify } from '@cmdr-dev/testy';
+import { createVerify } from '@grokwich/testy';
 
 // Disabled in production, preserving zero runtime cost
 const testy = createVerify({
@@ -1272,19 +1272,19 @@ Strategies to minimize impact:
 
 ## Distribution Strategy
 
-Testy is published to npm under the `@cmdr-dev` organization namespace:
+Testy is published to npm under the `@grokwich` organization namespace:
 
 1. Main package:
-   - `@cmdr-dev/testy` - Comprehensive package with all functionality
+   - `@grokwich/testy` - Comprehensive package with all functionality
 
 2. Internal packages (not published separately):
-   - `@cmdr-dev/testy-core`
-   - `@cmdr-dev/testy-matchers`
-   - `@cmdr-dev/testy-babel-plugin`
-   - `@cmdr-dev/testy-cli`
+   - `@grokwich/testy-core`
+   - `@grokwich/testy-matchers`
+   - `@grokwich/testy-babel-plugin`
+   - `@grokwich/testy-cli`
 
 This approach provides:
-- Simple installation experience for users: `npm install @cmdr-dev/testy`
+- Simple installation experience for users: `npm install @grokwich/testy`
 - Clean internal code organization
 - Easy maintenance and evolution of the codebase
 
@@ -1359,7 +1359,7 @@ The simplest approach using the extension registry:
 
 ```typescript
 // dateMatchers.ts
-import { VerifyExtension, VerifyChain, registerExtension } from '@cmdr-dev/testy';
+import { VerifyExtension, VerifyChain, registerExtension } from '@grokwich/testy';
 
 // Define extension interface for better type hints
 export interface DateVerifyChain<T extends Date> extends VerifyChain<T> {
@@ -1405,7 +1405,7 @@ For domain-specific classes, you can create specialized verifications that work 
 
 ```typescript
 // user-verify.ts
-import { VerifyChain, registerExtension, VerifyExtension } from '@cmdr-dev/testy';
+import { VerifyChain, registerExtension, VerifyExtension } from '@grokwich/testy';
 
 // Define a User class
 class User {
@@ -1473,7 +1473,7 @@ const userVerifyExtension: VerifyExtension<User> = {
 registerExtension(userVerifyExtension);
 
 // Type augmentation for automatic type inference
-declare module '@cmdr-dev/testy' {
+declare module '@grokwich/testy' {
   interface TypedVerifyChain<T> {
     T extends User ? UserVerifyChain<T> : VerifyChain<T>;
   }
@@ -1485,7 +1485,7 @@ export { User };
 
 Usage:
 ```typescript
-import { verify } from '@cmdr-dev/testy';
+import { verify } from '@grokwich/testy';
 import { User } from './user-verify';
 
 // Create a user
@@ -1515,7 +1515,7 @@ This approach provides seamless typing with no explicit casts required:
 
 ```typescript
 // dateMatchers.ts
-import { VerifyChain } from '@cmdr-dev/testy';
+import { VerifyChain } from '@grokwich/testy';
 
 // Define the extension methods
 export interface DateVerifyChain<T extends Date> extends VerifyChain<T> {
@@ -1525,7 +1525,7 @@ export interface DateVerifyChain<T extends Date> extends VerifyChain<T> {
 }
 
 // Augment the module declaration to add Date handling
-declare module '@cmdr-dev/testy' {
+declare module '@grokwich/testy' {
   // Add Date-specific condition to TypedVerifyChain
   interface TypedVerifyChain<T> {
     T extends Date ? DateVerifyChain<T> : VerifyChain<T>;
@@ -1538,7 +1538,7 @@ declare module '@cmdr-dev/testy' {
 
 Usage:
 ```typescript
-import { verify } from '@cmdr-dev/testy';
+import { verify } from '@grokwich/testy';
 import './dateMatchers'; // Import extension for side effects
 
 function verifyDateRange(date: Date): void {
@@ -1577,7 +1577,7 @@ function checkDateRange(date: Date): void {
 Another approach is to extend the verify function itself:
 
 ```typescript
-import { verify as baseVerify, VerifyChain } from '@cmdr-dev/testy';
+import { verify as baseVerify, VerifyChain } from '@grokwich/testy';
 
 // Create a specialized verify function
 export function verify<T>(value: T): T extends Date ? DateVerifyChain<T> : VerifyChain<T> {
@@ -1635,10 +1635,10 @@ When this verification fails, Testy will automatically interpolate the values fr
 
 ```bash
 # Install the main package
-npm install @cmdr-dev/testy
+npm install @grokwich/testy
 
 # For TypeScript type definitions
-npm install @types/cmdr-dev__testy --save-dev
+npm install @types/grokwich__testy --save-dev
 ```
 
 ### Babel Plugin Setup
@@ -1649,7 +1649,7 @@ For projects using Babel:
 // babel.config.js
 module.exports = {
   plugins: [
-    '@cmdr-dev/testy-babel-plugin'
+    '@grokwich/testy-babel-plugin'
   ]
 };
 ```
@@ -1660,7 +1660,7 @@ For projects without Babel or as a post-build step:
 
 ```bash
 # Install globally
-npm install -g @cmdr-dev/testy
+npm install -g @grokwich/testy
 
 # Transform JavaScript files (post-build)
 testy transform 'dist/**/*.js'
@@ -1733,14 +1733,14 @@ testy/
 
 ### Package Names and Structure
 
-- `@cmdr-dev/testy` - Main package that users install
+- `@grokwich/testy` - Main package that users install
 - Internal packages (not published independently):
-  - `@cmdr-dev/testy-core`
-  - `@cmdr-dev/testy-matchers`
-  - `@cmdr-dev/testy-babel-plugin` 
-  - `@cmdr-dev/testy-cli`
+  - `@grokwich/testy-core`
+  - `@grokwich/testy-matchers`
+  - `@grokwich/testy-babel-plugin` 
+  - `@grokwich/testy-cli`
 
-### Package: `@cmdr-dev/testy-core`
+### Package: `@grokwich/testy-core`
 
 **Responsibilities:**
 - Core verification function implementation
@@ -1750,7 +1750,7 @@ testy/
 
 **Key Files:**
 ```
-@cmdr-dev/testy-core/
+@grokwich/testy-core/
 ├── src/
 │   ├── verify.ts          // Main verification function
 │   ├── config.ts          // Configuration options
@@ -1759,7 +1759,7 @@ testy/
 │   └── errors.ts          // Error handling
 ```
 
-### Package: `@cmdr-dev/testy-matchers`
+### Package: `@grokwich/testy-matchers`
 
 **Responsibilities:**
 - Extended verification capabilities (matches, throws, etc.)
@@ -1768,7 +1768,7 @@ testy/
 
 **Key Files:**
 ```
-@cmdr-dev/testy-matchers/
+@grokwich/testy-matchers/
 ├── src/
 │   ├── index.ts           // Main exports
 │   ├── string.ts          // String matchers
@@ -1778,7 +1778,7 @@ testy/
 │   └── type-matchers.ts   // Type verification
 ```
 
-### Package: `@cmdr-dev/testy-babel-plugin`
+### Package: `@grokwich/testy-babel-plugin`
 
 **Responsibilities:**
 - Recursive AST transformation for Power Assert
@@ -1788,7 +1788,7 @@ testy/
 
 **Key Files:**
 ```
-@cmdr-dev/testy-babel-plugin/
+@grokwich/testy-babel-plugin/
 ├── src/
 │   ├── index.ts                // Plugin entry point
 │   ├── transform.ts            // AST transformation core
@@ -1806,7 +1806,7 @@ testy/
 │   └── reporting.ts            // Reporting metadata generation
 ```
 
-### Package: `@cmdr-dev/testy-cli`
+### Package: `@grokwich/testy-cli`
 
 **Responsibilities:**
 - Command-line tools for post-build transformation
@@ -1815,7 +1815,7 @@ testy/
 
 **Key Files:**
 ```
-@cmdr-dev/testy-cli/
+@grokwich/testy-cli/
 ├── src/
 │   ├── index.ts           // CLI entry point
 │   ├── commands/          // CLI commands
@@ -1824,7 +1824,7 @@ testy/
 │   └── config.ts          // CLI configuration
 ```
 
-### Package: `@cmdr-dev/testy`
+### Package: `@grokwich/testy`
 
 **Responsibilities:**
 - Main package entry point
@@ -1833,7 +1833,7 @@ testy/
 
 **Key Files:**
 ```
-@cmdr-dev/testy/
+@grokwich/testy/
 ├── src/
 │   ├── index.ts           // Main entry point
 │   ├── core.ts            // Re-exports from core
@@ -2111,7 +2111,7 @@ The CLI tool provides a convenient way to apply the Babel transformation to proj
 
 ```bash
 # Transform JavaScript files (post-build)
-npx @cmdr-dev/testy transform 'dist/**/*.js'
+npx @grokwich/testy transform 'dist/**/*.js'
 ```
 
 This command will:
@@ -2122,16 +2122,16 @@ This command will:
 The CLI offers several configuration options:
 ```bash
 # Get help
-npx @cmdr-dev/testy --help
+npx @grokwich/testy --help
 
 # Specify output directory (instead of in-place)
-npx @cmdr-dev/testy transform 'dist/**/*.js' --outDir build
+npx @grokwich/testy transform 'dist/**/*.js' --outDir build
 
 # Preserve original files
-npx @cmdr-dev/testy transform 'dist/**/*.js' --keep-originals
+npx @grokwich/testy transform 'dist/**/*.js' --keep-originals
 
 # Enable verbose logging
-npx @cmdr-dev/testy transform 'dist/**/*.js' --verbose
+npx @grokwich/testy transform 'dist/**/*.js' --verbose
 ```
 
 ## Error Reporting
@@ -2207,7 +2207,7 @@ The recursive AST transformation approach enables several powerful improvements 
 ### Basic Verification
 
 ```typescript
-import { verify } from '@cmdr-dev/testy';
+import { verify } from '@grokwich/testy';
 
 function validateUser(user) {
   verify(user.name.length > 0).msg(`User name cannot be empty`);
@@ -2218,7 +2218,7 @@ function validateUser(user) {
 ### Named Verification Functions
 
 ```typescript
-import { createVerify } from '@cmdr-dev/testy';
+import { createVerify } from '@grokwich/testy';
 
 const assert = createVerify({ name: 'assert', enabled: true });
 const expect = createVerify({ name: 'expect', enabled: true });
@@ -2237,7 +2237,7 @@ testy(() => complexValidation()).with('details', getValidationDetails());
 ### Fluent API with Chaining
 
 ```typescript
-import { verify } from '@cmdr-dev/testy';
+import { verify } from '@grokwich/testy';
 
 verify(response.status)
   .context('API Authentication')
@@ -2299,19 +2299,19 @@ verify(user).satisfies(u => {
 
 ## Distribution Strategy
 
-Testy is published to npm under the `@cmdr-dev` organization namespace:
+Testy is published to npm under the `@grokwich` organization namespace:
 
 1. Main package:
-   - `@cmdr-dev/testy` - Comprehensive package with all functionality
+   - `@grokwich/testy` - Comprehensive package with all functionality
 
 2. Internal packages (not published separately):
-   - `@cmdr-dev/testy-core`
-   - `@cmdr-dev/testy-matchers`
-   - `@cmdr-dev/testy-babel-plugin`
-   - `@cmdr-dev/testy-cli`
+   - `@grokwich/testy-core`
+   - `@grokwich/testy-matchers`
+   - `@grokwich/testy-babel-plugin`
+   - `@grokwich/testy-cli`
 
 This approach provides:
-- Simple installation experience for users: `npm install @cmdr-dev/testy`
+- Simple installation experience for users: `npm install @grokwich/testy`
 - Clean internal code organization
 - Easy maintenance and evolution of the codebase
 

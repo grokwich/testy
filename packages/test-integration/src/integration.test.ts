@@ -31,8 +31,6 @@ describe('Testy Babel Plugin Integration', () => {
         const transformedCode = result?.code || '';
 
         // Log the transformed code for debugging
-        console.log('TRANSFORMED CODE:');
-        console.log(transformedCode);
 
         expect(transformedCode).toContain('__testy_validate(');
 
@@ -69,8 +67,6 @@ describe('Testy Babel Plugin Integration', () => {
         const transformedCode = result?.code || '';
 
         // Log the transformed code for debugging
-        console.log('TRANSFORMED CODE:');
-        console.log(transformedCode);
 
         expect(transformedCode).toContain('__testy_validate(');
 

@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { assert, testy, createTesty } from './index.js';
 
-describe('@cmdr-dev/testy package', () => {
+describe('@grokwich/testy package', () => {
     describe('default instances', () => {
         it('should export assert instance with correct configuration', () => {
             expect(assert).toBeDefined();

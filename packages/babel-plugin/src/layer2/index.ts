@@ -9,5 +9,5 @@ export { isTestyCall, initConfig, resetBindingCache } from './ast-finder.js';
 export { babelToTestyAST, getChainEndPath } from './babel-to-testy-ast.js';
 
 // Re-export types that might be needed by other layers
-import { TestyAST } from '@cmdr-dev/testy-core';
+import { TestyAST } from '@grokwich/testy-core';
 export type { TestyAST };

@@ -31,7 +31,7 @@ describe('Transform Module', () => {
 
             // Create test input file
             const inputCode = `
-import { testy } from '@cmdr-dev/testy';
+import { testy } from '@grokwich/testy';
 
 function test() {
     testy(true).msg("Test message");
@@ -64,7 +64,7 @@ function test() {
             // Check that transformed code contains __testy_validate
             const transformedCode = await fs.readFile(result.outputFile, 'utf-8');
             expect(transformedCode).toContain('__testy_validate');
-            expect(transformedCode).toContain('import { __testy_validate } from "@cmdr-dev/testy-runtime"');
+            expect(transformedCode).toContain('import { __testy_validate } from "@grokwich/testy-runtime"');
         });
 
         it('should handle files without Testy DSL', async () => {
@@ -102,7 +102,7 @@ function regularFunction() {
             const inputFile = path.join(TEST_DIR, 'dry-run.js');
 
             const inputCode = `
-import { testy } from '@cmdr-dev/testy';
+import { testy } from '@grokwich/testy';
 testy(true);
             `.trim();
 
@@ -133,7 +133,7 @@ testy(true);
             for (const fileName of files) {
                 const filePath = path.join(TEST_DIR, fileName);
                 const content = `
-import { testy } from '@cmdr-dev/testy';
+import { testy } from '@grokwich/testy';
 testy(true).msg("Test ${fileName}");
                 `.trim();
                 await fs.writeFile(filePath, content);
@@ -194,7 +194,7 @@ testy(true).msg("Test ${fileName}");
         const inputFile = path.join(TEST_DIR, 'lines.js');
         const outputFile = path.join(TEST_DIR, 'out', 'lines.js');
         await fs.writeFile(inputFile, [
-            "import { testy } from '@cmdr-dev/testy';",
+            "import { testy } from '@grokwich/testy';",
             "",
             "const x = 1;",
             "",
@@ -209,7 +209,7 @@ testy(true).msg("Test ${fileName}");
 
     it('counts files that only use assert() as transformed', async () => {
         const inputFile = path.join(TEST_DIR, 'assert-only.js');
-        await fs.writeFile(inputFile, "import { assert } from '@cmdr-dev/testy';\nassert(1 > 0);\n");
+        await fs.writeFile(inputFile, "import { assert } from '@grokwich/testy';\nassert(1 > 0);\n");
         const result = await transformFile(inputFile, { input: [inputFile], outputDir: path.join(TEST_DIR, 'out'), preserveStructure: false });
         expect(result.hadTestyDSL).toBe(true);
     });

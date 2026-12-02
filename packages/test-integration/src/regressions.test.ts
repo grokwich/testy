@@ -2,7 +2,7 @@
  * Regression tests for transform/runtime bugs fixed during the 2026-12 cleanup.
  */
 
-import { DefaultFormatter } from '@cmdr-dev/testy-runtime';
+import { DefaultFormatter } from '@grokwich/testy-runtime';
 import { describe, expect, it } from 'vitest';
 import { expectTransformEvalToSucceed, expectTransformEvalToThrowValidationError } from './validation-testing.js';
 

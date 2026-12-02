@@ -23,7 +23,7 @@ describe('L2: exact Testy call matching', () => {
 
         expect(matchesModulePattern('./testy-helpers', patterns)).toBe(false);
         expect(matchesModulePattern('./my-testies', patterns)).toBe(false);
-        expect(matchesModulePattern('@cmdr-dev/testy-runtime', patterns)).toBe(false);
+        expect(matchesModulePattern('@grokwich/testy-runtime', patterns)).toBe(false);
         expect(matchesModulePattern('./contesty', patterns)).toBe(false);
     });
 
@@ -46,7 +46,7 @@ describe('L2: exact Testy call matching', () => {
     });
 
     it('still recognizes the official package', () => {
-        const out = transform(`import { assert } from '@cmdr-dev/testy';\nassert(x > 5);`);
+        const out = transform(`import { assert } from '@grokwich/testy';\nassert(x > 5);`);
         expect(out).toContain('__testy_validate(');
     });
 });

@@ -6,10 +6,10 @@
 
 ```bash
 # Install the main package
-npm install @cmdr-dev/testy
+npm install @grokwich/testy
 
 # For TypeScript type definitions
-npm install @types/cmdr-dev__testy --save-dev
+npm install @types/grokwich__testy --save-dev
 ```
 
 ### Babel Plugin Setup
@@ -20,7 +20,7 @@ For projects using Babel:
 // babel.config.js
 module.exports = {
   plugins: [
-    '@cmdr-dev/testy-babel-plugin'
+    '@grokwich/testy-babel-plugin'
   ]
 };
 ```
@@ -31,7 +31,7 @@ For projects without Babel or as a post-build step:
 
 ```bash
 # Install globally
-npm install -g @cmdr-dev/testy
+npm install -g @grokwich/testy
 
 # Transform JavaScript files (post-build)
 testy transform 'dist/**/*.js'
@@ -161,7 +161,7 @@ Testy provides flexible ways to create and manage verification instances:
 The simplest approach is to create verification instances directly:
 
 ```typescript
-import { createVerify } from '@cmdr-dev/testy';
+import { createVerify } from '@grokwich/testy';
 
 // Create a custom verification instance
 const verify = createVerify({
@@ -178,7 +178,7 @@ verify(condition).msg('Verification failed');
 For more complex applications, you can use the registry system to manage named instances:
 
 ```typescript
-import { getVerify, registerVerify, createVerify } from '@cmdr-dev/testy';
+import { getVerify, registerVerify, createVerify } from '@grokwich/testy';
 
 // Get or create an instance with default configuration
 const assert = getVerify('assert');
@@ -205,7 +205,7 @@ unregisterVerify('debug');
 The library provides convenience functions that use lazy initialization with sensible defaults:
 
 ```typescript
-import { assert, testy } from '@cmdr-dev/testy';
+import { assert, testy } from '@grokwich/testy';
 
 // Uses default configuration first time it's called
 assert(condition).msg('Critical error');
@@ -219,7 +219,7 @@ testy(complexCheck).msg('Development-time check');
 For debugging or testing scenarios, you can reconfigure instances at runtime:
 
 ```typescript
-import { registerVerify, createVerify } from '@cmdr-dev/testy';
+import { registerVerify, createVerify } from '@grokwich/testy';
 
 // Replace the 'testy' instance with a debug configuration
 registerVerify('testy', createVerify({
@@ -254,7 +254,7 @@ registerVerify('testy', createVerify({
 ### Basic Verification
 
 ```typescript
-import { verify } from '@cmdr-dev/testy';
+import { verify } from '@grokwich/testy';
 
 function validateUser(user) {
   verify(user.name.length > 0)
@@ -268,7 +268,7 @@ function validateUser(user) {
 ### Named Verification Functions
 
 ```typescript
-import { createVerify } from '@cmdr-dev/testy';
+import { createVerify } from '@grokwich/testy';
 
 // Create custom instances
 const assert = createVerify({ name: 'assert', enabled: true });
@@ -292,7 +292,7 @@ verify(complexValidation())
 ### Fluent API with Chaining
 
 ```typescript
-import { verify } from '@cmdr-dev/testy';
+import { verify } from '@grokwich/testy';
 
 verify(response.status >= 200 && response.status < 300)
   .msg('API returned error status #{status}')
@@ -474,7 +474,7 @@ Testy is designed for use in both testing and production environments:
 ### Disabled Verifications in Production
 
 ```typescript
-import { createVerify } from '@cmdr-dev/testy';
+import { createVerify } from '@grokwich/testy';
 
 // Disabled in production
 const testy = createVerify({
@@ -517,7 +517,7 @@ Remember that all expressions are automatically transformed to be lazily evaluat
 Testy uses chalk for colored error output. The color scheme can be customized:
 
 ```typescript
-import { createVerify } from '@cmdr-dev/testy';
+import { createVerify } from '@grokwich/testy';
 import chalk from 'chalk';
 
 // Configure custom colors

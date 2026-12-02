@@ -2,7 +2,7 @@
  * Shared formatting utilities for Testy error formatters
  */
 
-import type { ValidationError } from '@cmdr-dev/testy-core';
+import type { ValidationError } from '@grokwich/testy-core';
 import { extractTestyCallLocation } from './stack-trace-utils.js';
 
 export interface ValueInfo {

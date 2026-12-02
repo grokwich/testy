@@ -7,7 +7,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { getLogger, defaultTestyConfig } from '@cmdr-dev/testy-shared';
+import { getLogger, defaultTestyConfig } from '@grokwich/testy-shared';
 
 const logger = getLogger('testy-cli:config');
 
@@ -38,7 +38,7 @@ function generateTypeScriptConfig(options: ConfigGeneratorOptions): string {
  * Import this configuration and apply it in your application entry point:
  *
  *   import config from './testy.config.js';
- *   import { overrideTestyConfig } from '@cmdr-dev/testy-shared';
+ *   import { overrideTestyConfig } from '@grokwich/testy-shared';
  *
  *   overrideTestyConfig(config.runtime);
  *
@@ -55,7 +55,7 @@ function generateTypeScriptConfig(options: ConfigGeneratorOptions): string {
  * - 'graph'      - Visual graph-based formatter with expression tree
  */
 
-import type { UnifiedTestyConfig } from '@cmdr-dev/testy-shared';
+import type { UnifiedTestyConfig } from '@grokwich/testy-shared';
 
 const config = ${JSON.stringify(config, null, 2)} satisfies ${options.minimal ? "Pick<UnifiedTestyConfig, 'runtime'>" : 'UnifiedTestyConfig'};
 
@@ -80,7 +80,7 @@ function generateJavaScriptConfig(options: ConfigGeneratorOptions): string {
  * Import this configuration and apply it in your application entry point:
  *
  *   import config from './testy.config.js';
- *   import { overrideTestyConfig } from '@cmdr-dev/testy-shared';
+ *   import { overrideTestyConfig } from '@grokwich/testy-shared';
  *
  *   overrideTestyConfig(config.runtime);
  *

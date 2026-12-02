@@ -239,7 +239,7 @@ pnpm init
 **packages/core/package.json**:
 ```json
 {
-  "name": "@cmdr-dev/testy-core",
+  "name": "@grokwich/testy-core",
   "version": "0.0.1",
   "type": "module",
   "main": "./dist/index.js",

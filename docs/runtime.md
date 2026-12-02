@@ -1,6 +1,6 @@
 # Runtime
 
-This document describes what happens when a compiled Testy check runs: how `__testy_validate` decides whether to run the check, how it evaluates the expression, and what it does when the check fails. The code lives in `@cmdr-dev/testy-runtime` (`packages/runtime/src/layer6/`); the error classes live in `@cmdr-dev/testy-core` (`packages/core/src/layer1/errors.ts`).
+This document describes what happens when a compiled Testy check runs: how `__testy_validate` decides whether to run the check, how it evaluates the expression, and what it does when the check fails. The code lives in `@grokwich/testy-runtime` (`packages/runtime/src/layer6/`); the error classes live in `@grokwich/testy-core` (`packages/core/src/layer1/errors.ts`).
 
 Related documents:
 
@@ -191,7 +191,7 @@ return false;
 |---------------------|------|--------|
 | set | any enabled mode | formatted, passed to the instance reporter, returns `false` (unless the reporter throws) |
 | not set | `report-fast` | formatted, printed to stderr by `LogOnlyReporter`, returns `false` |
-| not set | `fail-fast` (default) | the `ValidationError` is thrown, unformatted |
+| not set | `fail-fast` (default) | the `ValidationError` is thrown, with the formatted report in its `stack` |
 
 Formatter selection, used only when a reporter applies:
 
@@ -199,7 +199,7 @@ Formatter selection, used only when a reporter applies:
 2. `GraphFormatter` if the runtime setting `format.formatter` is `'graph'` (the built-in `local` environment sets it)
 3. `DefaultFormatter` otherwise
 
-In `fail-fast` mode nothing is printed by Testy. The caller, a test runner, or a top-level handler sees the thrown `ValidationError` and can format it with `DefaultFormatter.format(err)` or `GraphFormatter.format(err)`.
+In `fail-fast` mode nothing is printed by Testy. The thrown `ValidationError` carries the formatted report in its `stack`, so Node's uncaught-error output and test runners show it. A caller that catches the error can also format it with `DefaultFormatter.format(err)` or `GraphFormatter.format(err)`.
 
 Real run in `report-fast` mode:
 
@@ -231,7 +231,7 @@ interface Reporter {
 }
 ```
 
-`@cmdr-dev/testy-runtime` exports three helpers (`layer6/reporters.ts`):
+`@grokwich/testy-runtime` exports three helpers (`layer6/reporters.ts`):
 
 | Export | Behavior |
 |--------|----------|
@@ -276,7 +276,7 @@ The report header uses the instance name (`checkout(...)`); see [Failure output]
 
 ## Errors raised at runtime
 
-All Testy errors extend `TestyError` (`code: ErrorCode`, `details?: Record<string, any>`, standard `cause`). `UserError` and `InternalError` are abstract groups. The type guards `isTestyError()`, `isUserError()` and `isInternalError()` are exported from `@cmdr-dev/testy-core`.
+All Testy errors extend `TestyError` (`code: ErrorCode`, `details?: Record<string, any>`, standard `cause`). `UserError` and `InternalError` are abstract groups. The type guards `isTestyError()`, `isUserError()` and `isInternalError()` are exported from `@grokwich/testy-core`.
 
 | Error | `code` | Raised when | Handling in `__testy_validate` |
 |-------|--------|-------------|--------------------------------|

@@ -329,7 +329,7 @@ The location is the position of the `__testy_validate(...)` call in the code tha
 
 ## Colors
 
-Only `GraphFormatter` uses colors. They go through the `colors` helper of `@cmdr-dev/testy-shared`, which reads the runtime setting `format.colors` on every call:
+Only `GraphFormatter` uses colors. They go through the `colors` helper of `@grokwich/testy-shared`, which reads the runtime setting `format.colors` on every call:
 
 | `format.colors` | Behavior |
 |-----------------|----------|
@@ -353,16 +353,16 @@ Color usage in `GraphFormatter`:
 
 ## When output is produced
 
-By default (mode `fail-fast`, no instance reporter), `__testy_validate` throws the `ValidationError` without formatting it. A report is produced only when a reporter applies. The formatter is then selected in this order:
+By default (mode `fail-fast`, no instance reporter), `__testy_validate` prints nothing and throws the `ValidationError`; its `stack` carries the formatted report between the message and the stack frames, so an uncaught failure or a test runner shows the report. When a reporter applies, the report goes to the reporter instead. In both cases the formatter is selected in this order:
 
 1. the instance `formatter`: `createTesty({ name: 'checkout', formatter: GraphFormatter, reporter })`
 2. `GraphFormatter` when `format.formatter` is `'graph'` (the built-in `local` environment sets this)
 3. `DefaultFormatter`
 
-The instance `formatter` is only used together with a reporter (an instance `reporter`, or mode `report-fast`). To format a thrown error yourself:
+The data fields of a `ValidationError` (`failedTarget`, `results`, `context`, `details`) are readable but not enumerable, so Node does not dump the node tables when it prints an uncaught error. To format a caught error yourself:
 
 ```js
-import { DefaultFormatter, GraphFormatter, ValidationError } from '@cmdr-dev/testy';
+import { DefaultFormatter, GraphFormatter, ValidationError } from '@grokwich/testy';
 
 try {
   placeOrder(cart);
@@ -381,7 +381,7 @@ See [Runtime](./runtime.md#failure-handling) for the full decision table.
 A formatter is any object with `format(error: ValidationError): string`:
 
 ```ts
-import type { Formatter } from '@cmdr-dev/testy';
+import type { Formatter } from '@grokwich/testy';
 
 export const OneLineFormatter: Formatter = {
   format(error) {

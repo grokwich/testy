@@ -1,5 +1,5 @@
 {
-    "name": "@cmdr-dev/testy-example-checkout",
+    "name": "@grokwich/testy-example-checkout",
     "version": "0.1.0",
     "license": "MIT",
     "private": true,
@@ -9,11 +9,11 @@
         "demo": "testy-cli transform 'src/**/*.js' --output dist --overwrite > /dev/null && node dist/main.js"
     },
     "dependencies": {
-        "@cmdr-dev/testy": "workspace:*",
-        "@cmdr-dev/testy-runtime": "workspace:*",
-        "@cmdr-dev/testy-shared": "workspace:*"
+        "@grokwich/testy": "workspace:*",
+        "@grokwich/testy-runtime": "workspace:*",
+        "@grokwich/testy-shared": "workspace:*"
     },
     "devDependencies": {
-        "@cmdr-dev/testy-cli": "workspace:*"
+        "@grokwich/testy-cli": "workspace:*"
     }
 }

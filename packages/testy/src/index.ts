@@ -1,5 +1,5 @@
 /**
- * Main entry point for the @cmdr-dev/testy package.
+ * Main entry point for the @grokwich/testy package.
  *
  * This package re-exports the public API from internal packages
  * and provides conventional default instances for quick start.
@@ -18,13 +18,13 @@ export {
     TestyAST,
     Formatter,
     Reporter
-} from '@cmdr-dev/testy-core';
+} from '@grokwich/testy-core';
 
 // Export shared utilities
-export * from '@cmdr-dev/testy-shared';
+export * from '@grokwich/testy-shared';
 
 // Re-export runtime functions (for convenience and compatibility)
-export * from '@cmdr-dev/testy-runtime';
+export * from '@grokwich/testy-runtime';
 
 // Export conventional default instances
 export { assert, testy } from './defaults.js';

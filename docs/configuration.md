@@ -106,7 +106,7 @@ Selects the formatter the runtime uses when it reports a failure (an instance `r
 | `'default'` (default) | `DefaultFormatter`: numbered list of sub-expressions, plain text |
 | `'graph'` | `GraphFormatter`: expression tree, optionally colored |
 
-In `fail-fast` mode the error is thrown unformatted, and this setting has no effect. See [failure-output.md](./failure-output.md) for both formats.
+In `fail-fast` mode it formats the report that is placed in the thrown error's `stack`. See [failure-output.md](./failure-output.md) for both formats.
 
 ## Environments
 
@@ -178,11 +178,11 @@ getInstanceConfig('audit');    // { mode: 'report-fast', enabled: true }
 
 A check runs only if all of these hold: the instance's resolved mode is not `disabled` or `erased`, and its `enabled` is true. So `enabled: true` cannot re-enable an instance whose mode is `disabled`.
 
-The instances `assert` and `testy` exported by `@cmdr-dev/testy` are created with `createTesty({ name: 'assert' })` and `createTesty({ name: 'testy' })` with a live `enabled` getter. Creating your own instance with the same name gives it the same environment behavior, including build-time erasure.
+The instances `assert` and `testy` exported by `@grokwich/testy` are created with `createTesty({ name: 'assert' })` and `createTesty({ name: 'testy' })` with a live `enabled` getter. Creating your own instance with the same name gives it the same environment behavior, including build-time erasure.
 
 ## Configuration API
 
-All functions are exported by `@cmdr-dev/testy` (and by the internal `@cmdr-dev/testy-shared`). Configuration state is module-global: one per loaded copy of the package.
+All functions are exported by `@grokwich/testy` (and by the internal `@grokwich/testy-shared`). Configuration state is module-global: one per loaded copy of the package.
 
 | Function | Description |
 |---|---|
@@ -201,7 +201,7 @@ All functions are exported by `@cmdr-dev/testy` (and by the internal `@cmdr-dev/
 Example:
 
 ```javascript
-import { initTesty, overrideTestyConfig, getInstanceConfig, getRuntimeConfig } from '@cmdr-dev/testy';
+import { initTesty, overrideTestyConfig, getInstanceConfig, getRuntimeConfig } from '@grokwich/testy';
 
 initTesty({ environment: process.env.TESTY_ENV });
 overrideTestyConfig({ format: { colors: false } });
@@ -226,7 +226,7 @@ The registry is informational: `getInstanceConfig()` returns a result for any na
 ```javascript
 // application entry point, before any check runs
 import config from './testy.config.js';
-import { overrideTestyConfig } from '@cmdr-dev/testy';
+import { overrideTestyConfig } from '@grokwich/testy';
 
 overrideTestyConfig(config.runtime);
 ```
@@ -250,7 +250,7 @@ The build-time instance name is resolved from the callee's binding:
 
 | Callee | Name used for erasure |
 |---|---|
-| `import { testy as check } from '@cmdr-dev/testy'` | `testy` (the imported name) |
+| `import { testy as check } from '@grokwich/testy'` | `testy` (the imported name) |
 | `const check = createTesty({ name: 'audit' })` | `audit` |
 | `const check = createTesty()` | `default` |
 | `const check = getTesty({ name: 'audit' })` (any factory call with a literal `name`) | `audit` |
@@ -266,15 +266,15 @@ The plugin analyzes each file's imports and variable declarations. It does not f
 
 ### Official packages (fixed)
 
-Imports from `@cmdr-dev/testy` or `@cmdr-dev/testy-core`, or a subpath of either, are always recognized:
+Imports from `@grokwich/testy` or `@grokwich/testy-core`, or a subpath of either, are always recognized:
 
 | Binding | Recognized calls |
 |---|---|
-| `import { assert, testy } from '@cmdr-dev/testy'` (aliases allowed) | `assert(...)`, `testy(...)` |
-| `const { assert } = require('@cmdr-dev/testy')` | `assert(...)` |
+| `import { assert, testy } from '@grokwich/testy'` (aliases allowed) | `assert(...)`, `testy(...)` |
+| `const { assert } = require('@grokwich/testy')` | `assert(...)` |
 | `const check = createTesty(...)` with `createTesty` from an official package | `check(...)` |
 
-Other packages, including `@cmdr-dev/testy-runtime`, are not official sources.
+Other packages, including `@grokwich/testy-runtime`, are not official sources.
 
 ### `babel.directImports`
 
@@ -308,7 +308,7 @@ A module pattern matches an import source exactly, never by substring. It matche
 - the file name without extension: `./lib/testy.js`, `../testy.ts`
 - the folder of an `index` module: `./testy/index`
 
-`./testy-helpers`, `./my-testies` and `@cmdr-dev/testy-runtime` do not match.
+`./testy-helpers`, `./my-testies` and `@grokwich/testy-runtime` do not match.
 
 ### `babel.debug.logBindingResolution`
 
@@ -322,7 +322,7 @@ Changing `babel` settings is *planned / not yet implemented*.
 // babel.config.js
 module.exports = {
     plugins: [
-        ['@cmdr-dev/testy-babel-plugin', {
+        ['@grokwich/testy-babel-plugin', {
             enabled: true,
             moduleFormat: 'auto',
             includeImports: true
@@ -345,7 +345,7 @@ The plugin has no option for the environment. Set `TESTY_ENV` in the build proce
 
 ## CLI
 
-`@cmdr-dev/testy-cli` installs the binary `testy-cli`, also available as `testy`. It reads no configuration file. Note that its output starts with an emoji banner, so parse exit codes rather than text.
+`@grokwich/testy-cli` installs the binary `testy-cli`, also available as `testy`. It reads no configuration file. Note that its output starts with an emoji banner, so parse exit codes rather than text.
 
 ### `testy-cli transform <input...>`
 
@@ -389,7 +389,7 @@ Build errors are listed only with `--verbose`, including the code frame:
 ```
 Errors:
   • <dir>/src/bad.js: <dir>/src/bad.js: [testy] Message template variable not found: a
-  1 | import { testy } from "@cmdr-dev/testy";
+  1 | import { testy } from "@grokwich/testy";
 > 2 | export const f = (a) => testy(a > 0).msg("a is #{a}");
     |                         ^^^^^^^^^^^^
   3 |
@@ -420,7 +420,7 @@ Writes the built-in configuration to a file, with a comment header explaining ho
 }
 ```
 
-The generated TypeScript file imports the `UnifiedTestyConfig` type from `@cmdr-dev/testy-shared`. If that package is not resolvable in your project, change the import to `@cmdr-dev/testy`, which re-exports it.
+The generated TypeScript file imports the `UnifiedTestyConfig` type from `@grokwich/testy-shared`. If that package is not resolvable in your project, change the import to `@grokwich/testy`, which re-exports it.
 
 ### Other commands
 
@@ -432,7 +432,7 @@ The generated TypeScript file imports the `UnifiedTestyConfig` type from `@cmdr-
 
 ## Formatters and reporters
 
-All of these are exported by `@cmdr-dev/testy`.
+All of these are exported by `@grokwich/testy`.
 
 | Export | Kind | Behavior |
 |---|---|---|
@@ -457,8 +457,9 @@ interface Reporter {
 A failure is handled as follows:
 
 1. Reporter: the instance `reporter`, else `LogOnlyReporter` in `report-fast` mode, else none.
-2. Without a reporter, the `ValidationError` is thrown unformatted.
-3. With a reporter, the formatter is the instance `formatter`, else `GraphFormatter` if `format.formatter` is `'graph'`, else `DefaultFormatter`. The runtime calls `reporter.report(formatter.format(error), error)` and the check returns `false`.
+2. The formatter is the instance `formatter`, else `GraphFormatter` if `format.formatter` is `'graph'`, else `DefaultFormatter`.
+3. Without a reporter, the report is placed in the `ValidationError`'s `stack` and the error is thrown.
+4. With a reporter, the runtime calls `reporter.report(formatter.format(error), error)` and the check returns `false`.
 
 Errors other than a failed check are not routed through reporters. A `NodeEvaluationError` (a sub-expression threw or uses an unsupported form) is thrown in every mode.
 

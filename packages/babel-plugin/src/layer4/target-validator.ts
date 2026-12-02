@@ -12,7 +12,7 @@ import {
     TransformationError,
     NodeEvaluationError,
     BadValidationExpressionError
-} from '@cmdr-dev/testy-core';
+} from '@grokwich/testy-core';
 import { ExprNode, ExprNodes } from '../layer3/index.js';
 
 /**

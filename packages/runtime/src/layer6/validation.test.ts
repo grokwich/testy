@@ -6,7 +6,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { __testy_validate } from './validation.js';
-import { ValidationError, TestyScript } from '@cmdr-dev/testy-core';
+import { ValidationError, TestyScript } from '@grokwich/testy-core';
 
 describe('Runtime Validation', () => {
     describe('Success Cases', () => {

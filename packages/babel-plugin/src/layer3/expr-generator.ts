@@ -18,8 +18,8 @@ import {
     InternalError,
     TestyError,
     UserError
-} from '@cmdr-dev/testy-core';
-import { getLogger } from '@cmdr-dev/testy-shared';
+} from '@grokwich/testy-core';
+import { getLogger } from '@grokwich/testy-shared';
 
 const logger = getLogger('babel-plugin:expr-generator');
 

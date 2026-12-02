@@ -30,25 +30,25 @@ See also: the project [README](../README.md), [configuration.md](./configuration
 ## Installation
 
 ```bash
-npm install @cmdr-dev/testy
-npm install --save-dev @cmdr-dev/testy-babel-plugin
+npm install @grokwich/testy
+npm install --save-dev @grokwich/testy-babel-plugin
 ```
 
 | Package | Install as | Purpose |
 |---|---|---|
-| `@cmdr-dev/testy` | dependency | `assert`, `testy`, `createTesty`, formatters, reporters and the configuration API |
-| `@cmdr-dev/testy-babel-plugin` | dev dependency | Compiles Testy chains at build time (required) |
-| `@cmdr-dev/testy-runtime` | dependency of `@cmdr-dev/testy` | `__testy_validate`, imported by compiled code |
-| `@cmdr-dev/testy-cli` | optional dev dependency | `testy-cli` command for transforming files outside a Babel pipeline |
+| `@grokwich/testy` | dependency | `assert`, `testy`, `createTesty`, formatters, reporters and the configuration API |
+| `@grokwich/testy-babel-plugin` | dev dependency | Compiles Testy chains at build time (required) |
+| `@grokwich/testy-runtime` | dependency of `@grokwich/testy` | `__testy_validate`, imported by compiled code |
+| `@grokwich/testy-cli` | optional dev dependency | `testy-cli` command for transforming files outside a Babel pipeline |
 
-Compiled code contains `import { __testy_validate } from "@cmdr-dev/testy-runtime"`, so that package must be resolvable from your source files. npm and Yarn (classic) hoist it automatically. With pnpm's default layout, or any layout that does not hoist transitive dependencies, add it explicitly:
+Compiled code contains `import { __testy_validate } from "@grokwich/testy-runtime"`, so that package must be resolvable from your source files. npm and Yarn (classic) hoist it automatically. With pnpm's default layout, or any layout that does not hoist transitive dependencies, add it explicitly:
 
 ```bash
-pnpm add @cmdr-dev/testy @cmdr-dev/testy-runtime
-pnpm add -D @cmdr-dev/testy-babel-plugin
+pnpm add @grokwich/testy @grokwich/testy-runtime
+pnpm add -D @grokwich/testy-babel-plugin
 ```
 
-`@cmdr-dev/testy-core` and `@cmdr-dev/testy-shared` are internal packages; everything you need is re-exported by `@cmdr-dev/testy`.
+`@grokwich/testy-core` and `@grokwich/testy-shared` are internal packages; everything you need is re-exported by `@grokwich/testy`.
 
 ## Build setup
 
@@ -57,7 +57,7 @@ pnpm add -D @cmdr-dev/testy-babel-plugin
 ```javascript
 // babel.config.js
 module.exports = {
-    plugins: ['@cmdr-dev/testy-babel-plugin']
+    plugins: ['@grokwich/testy-babel-plugin']
 };
 ```
 
@@ -81,7 +81,7 @@ module.exports = {
                     loader: 'babel-loader',
                     options: {
                         presets: ['@babel/preset-typescript'],
-                        plugins: ['@cmdr-dev/testy-babel-plugin']
+                        plugins: ['@grokwich/testy-babel-plugin']
                     }
                 }
             }
@@ -101,7 +101,7 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
     plugins: [
-        react({ babel: { plugins: ['@cmdr-dev/testy-babel-plugin'] } })
+        react({ babel: { plugins: ['@grokwich/testy-babel-plugin'] } })
     ]
 });
 ```
@@ -227,13 +227,13 @@ These forms compile without error but fail when the check runs, with a `NodeEval
 | Tagged templates, assignments, comma expressions | Move them out of the check |
 | TypeScript `x as T`, `x!` | Write the check without the type assertion |
 
-A `NodeEvaluationError` is also thrown when evaluating a supported node throws, for example reading a property of `undefined`. It is not a `ValidationError`, it is thrown in every mode, and it is exported by `@cmdr-dev/testy-core`.
+A `NodeEvaluationError` is also thrown when evaluating a supported node throws, for example reading a property of `undefined`. It is not a `ValidationError`, it is thrown in every mode, and it is exported by `@grokwich/testy-core`.
 
 ## Instances
 
 ### `assert` and `testy`
 
-`@cmdr-dev/testy` exports two ready-made instances. They behave identically; they differ only in name, and the name selects their configuration:
+`@grokwich/testy` exports two ready-made instances. They behave identically; they differ only in name, and the name selects their configuration:
 
 | Instance | Intended for | Default (`development`, `local`, no environment) | `staging` | `production` |
 |---|---|---|---|---|
@@ -241,7 +241,7 @@ A `NodeEvaluationError` is also thrown when evaluating a supported node throws, 
 | `testy` | Expensive or development-only checks | `fail-fast` | `fail-fast` | `erased` |
 
 ```javascript
-import { assert, testy } from '@cmdr-dev/testy';
+import { assert, testy } from '@grokwich/testy';
 ```
 
 ### `createTesty`
@@ -249,7 +249,7 @@ import { assert, testy } from '@cmdr-dev/testy';
 Create your own instances with `createTesty`:
 
 ```javascript
-import { createTesty, GraphFormatter } from '@cmdr-dev/testy';
+import { createTesty, GraphFormatter } from '@grokwich/testy';
 
 const audit = createTesty({
     name: 'audit',               // selects configuration; defaults to 'default'
@@ -278,7 +278,7 @@ audit(ledger.total === sumOf(ledger.entries)).msg("Ledger total mismatch");
 
 The plugin decides at build time, file by file, which calls are Testy calls. It does not follow imports across files. A call is recognized when its callee is a plain identifier bound in the same file in one of these ways:
 
-1. `assert` or `testy` imported from `@cmdr-dev/testy` or `@cmdr-dev/testy-core` (aliases allowed: `import { assert as check }`).
+1. `assert` or `testy` imported from `@grokwich/testy` or `@grokwich/testy-core` (aliases allowed: `import { assert as check }`).
 2. A variable assigned from `createTesty(...)`, where `createTesty` was imported from one of those packages.
 3. `assert` or `testy` imported from your own module named `testy` or `testies` (for example `./validation/testy.js` or `./lib/testies/index.js`).
 4. A variable assigned from `getTesty(...)` imported from a module named `testy` or `testies`.
@@ -288,7 +288,7 @@ Matching is exact. `./testy-helpers.js` does not match `testy`, and `lib.assert(
 Both `import` and `require()` are recognized:
 
 ```javascript
-const { assert } = require('@cmdr-dev/testy');
+const { assert } = require('@grokwich/testy');
 ```
 
 ## Modes and environments
@@ -305,7 +305,7 @@ An instance `reporter` takes precedence over the mode: with one, every failure g
 Select an environment with the `TESTY_ENV` variable or from code:
 
 ```javascript
-import { initTesty } from '@cmdr-dev/testy';
+import { initTesty } from '@grokwich/testy';
 
 initTesty({ environment: 'staging' });
 ```
@@ -317,7 +317,7 @@ The built-in environments are `production`, `staging`, `development` and `local`
 With `TESTY_ENV=production` at build time, `testy()` chains disappear. A chain used as a statement is deleted; a chain inside an expression becomes `true`:
 
 ```javascript
-import { testy } from '@cmdr-dev/testy';
+import { testy } from '@grokwich/testy';
 
 export function rebuildIndex(index, items) {
     testy(index.size === items.length).msg("Index out of sync");
@@ -329,7 +329,7 @@ export function rebuildIndex(index, items) {
 compiles to:
 
 ```javascript
-import { testy } from '@cmdr-dev/testy';
+import { testy } from '@grokwich/testy';
 export function rebuildIndex(index, items) {
   const healthy = true;
   return healthy;
@@ -349,8 +349,8 @@ assert(qty > 0).msg("Quantity must be positive, got #{qty}").with("qty", qty);
 compiles to:
 
 ```javascript
-import { __testy_validate } from "@cmdr-dev/testy-runtime";
-import { assert } from '@cmdr-dev/testy';
+import { __testy_validate } from "@grokwich/testy-runtime";
+import { assert } from '@grokwich/testy';
 export function setQuantity(item, qty) {
   __testy_validate({
     testy: {
@@ -384,7 +384,7 @@ Each node is a closure over your variables, evaluated only when its parent needs
 
 ## Reading failure output
 
-In `fail-fast` mode a failed check throws a `ValidationError` and prints nothing. The error carries:
+In `fail-fast` mode a failed check throws a `ValidationError` and prints nothing itself. The error's `stack` includes the formatted report, so an uncaught failure or a test runner shows it. The error carries:
 
 | Property | Content |
 |---|---|
@@ -396,7 +396,7 @@ In `fail-fast` mode a failed check throws a `ValidationError` and prints nothing
 Render it with a formatter:
 
 ```javascript
-import { DefaultFormatter, ValidationError } from '@cmdr-dev/testy';
+import { DefaultFormatter, ValidationError } from '@grokwich/testy';
 
 try {
     withdraw({ balance: 50 }, 80);
@@ -440,7 +440,7 @@ Each line is one sub-expression and its value; `✗` marks falsy results. `Graph
 Use `assert` for cheap preconditions that should hold in production, and `testy` for checks you only want during development.
 
 ```javascript
-import { assert, testy } from '@cmdr-dev/testy';
+import { assert, testy } from '@grokwich/testy';
 
 export function applyDiscount(order, percent) {
     assert(order && order.total >= 0)
@@ -485,7 +485,7 @@ with("percent", percent):
 `this` is not supported inside a check yet, so destructure the fields first:
 
 ```javascript
-import { assert } from '@cmdr-dev/testy';
+import { assert } from '@grokwich/testy';
 
 export class Account {
     constructor(limit) {
@@ -518,7 +518,7 @@ export class Account {
 A context arrow keeps the response in one place and makes its fields available to the message:
 
 ```javascript
-import { assert } from '@cmdr-dev/testy';
+import { assert } from '@grokwich/testy';
 
 export function parseUser(data) {
     assert(ctx => typeof ctx.user.id === "number" && /^[^@\s]+@[^@\s]+$/.test(ctx.user.email))
@@ -560,7 +560,7 @@ with("id", ctx.user.id):
 A chain used inside an expression evaluates to the result of the check. In `fail-fast` mode a failure throws, so the guard only matters where failures are reported instead (`report-fast`, or an instance with a `reporter`). There the check returns `false` and you can fall back:
 
 ```javascript
-import { assert } from '@cmdr-dev/testy';
+import { assert } from '@grokwich/testy';
 
 export function loadSettings(raw) {
     const settings = raw ?? {};
@@ -580,7 +580,7 @@ Keep checks on in production and send failures to your monitoring service instea
 
 ```javascript
 // src/validation/testy.js
-import { createTesty, GraphFormatter } from '@cmdr-dev/testy';
+import { createTesty, GraphFormatter } from '@grokwich/testy';
 import { monitoring } from '../monitoring.js';
 
 export const assert = createTesty({
@@ -617,7 +617,7 @@ Notes:
 Inside a test runner the thrown `ValidationError` already fails the test. To see the breakdown, format it in a shared helper or a `catch`, or switch the default formatter for reported failures:
 
 ```javascript
-import { overrideTestyConfig } from '@cmdr-dev/testy';
+import { overrideTestyConfig } from '@grokwich/testy';
 
 overrideTestyConfig({ format: { formatter: 'graph', colors: true } });
 ```
@@ -629,7 +629,7 @@ overrideTestyConfig({ format: { formatter: 'graph', colors: true } });
 [../examples/checkout](../examples/checkout) is a small checkout flow with contract checks, compiled by the CLI. From the repository root:
 
 ```bash
-pnpm --filter @cmdr-dev/testy-example-checkout demo
+pnpm --filter @grokwich/testy-example-checkout demo
 ```
 
 ## Troubleshooting

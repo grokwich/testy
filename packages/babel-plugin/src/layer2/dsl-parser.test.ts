@@ -6,9 +6,9 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { TestyAST } from '@cmdr-dev/testy-core';
+import { TestyAST } from '@grokwich/testy-core';
 import { babelToTestyAST } from './index.js';
-import { findFirstCallExpression } from '@cmdr-dev/testy-test-utils';
+import { findFirstCallExpression } from '@grokwich/testy-test-utils';
 
 // Mock the basic testy DSL
 describe('L2: DSL Parsing (Simple)', () => {
@@ -164,25 +164,8 @@ describe('L2: Source Text to TestyAST Transformation', () => {
         expect(callExprPath).not.toBeNull();
         if (!callExprPath) return;
 
-        // Log the path info
-        console.debug(`Call Path is: ${callExprPath.toString()}`);
-        console.debug(`Parent Path is: ${callExprPath.parentPath?.toString() || 'null'}`);
-
-        // Check parent type
-        if (callExprPath.parentPath) {
-            console.debug(`Parent type: ${callExprPath.parentPath.type}`);
-
-            // Try to get the member expression
-            if (callExprPath.parentPath.isMemberExpression()) {
-                console.debug('Parent is a member expression!');
-            } else {
-                console.debug('Parent is NOT a member expression');
-            }
-        }
-
         // Transform to TestyAST
         const testyAST = babelToTestyAST(callExprPath);
-        console.debug('TestyAST result:', testyAST);
 
         // Testy the call-chain structure
         expect(testyAST).toBeDefined();
@@ -211,7 +194,6 @@ describe('L2: Source Text to TestyAST Transformation', () => {
 
         // Transform to TestyAST
         const testyAST = babelToTestyAST(callExprPath);
-        console.debug('testyAST result:', testyAST);
 
         // Assert the complex AST structure
         expect(testyAST).toBeDefined();
@@ -250,7 +232,6 @@ describe('L2: Source Text to TestyAST Transformation', () => {
 
         // Transform to TestyAST
         const testyAST = babelToTestyAST(callExprPath);
-        console.debug('TestyAST result:', testyAST);
 
         // testy DSL structure
         expect(testyAST).toBeDefined();

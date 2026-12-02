@@ -5,9 +5,9 @@
  * and validation scenarios, particularly for testing ValidationError cases.
  */
 
-import { ValidationError } from '@cmdr-dev/testy-core';
+import { ValidationError } from '@grokwich/testy-core';
 import { transformSync } from '@babel/core';
-import testyPlugin from '@cmdr-dev/testy-babel-plugin';
+import testyPlugin from '@grokwich/testy-babel-plugin';
 import { evalTransformedJSCode } from './eval-transformed-code.js';
 
 interface PluginOptions {

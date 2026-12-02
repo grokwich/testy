@@ -2,8 +2,8 @@
  * Graph-style formatter for Testy validation errors
  */
 
-import type { Formatter, ValidationError } from '@cmdr-dev/testy-core';
-import { colors, getLogger } from '@cmdr-dev/testy-shared';
+import type { Formatter, ValidationError } from '@grokwich/testy-core';
+import { colors, getLogger } from '@grokwich/testy-shared';
 import {
     formatMessageWithVariablesColored,
     formatStackTraceLocation,

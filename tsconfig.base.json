@@ -12,13 +12,13 @@
         "resolveJsonModule": true,
         "baseUrl": ".",
         "paths": {
-            "@cmdr-dev/testy-core": ["packages/core/src"],
-            "@cmdr-dev/testy-babel-plugin": ["packages/babel-plugin/src"],
-            "@cmdr-dev/testy-runtime": ["packages/runtime/src"],
-            "@cmdr-dev/testy-test-utils": ["packages/test-utils/src"],
-            "@cmdr-dev/testy-shared": ["packages/shared/src"],
-            "@cmdr-dev/testy-test-integration": ["packages/test-integration/src"],
-            "@cmdr-dev/testy": ["packages/testy/src"]
+            "@grokwich/testy-core": ["packages/core/src"],
+            "@grokwich/testy-babel-plugin": ["packages/babel-plugin/src"],
+            "@grokwich/testy-runtime": ["packages/runtime/src"],
+            "@grokwich/testy-test-utils": ["packages/test-utils/src"],
+            "@grokwich/testy-shared": ["packages/shared/src"],
+            "@grokwich/testy-test-integration": ["packages/test-integration/src"],
+            "@grokwich/testy": ["packages/testy/src"]
         },
         "composite": true,
         "declaration": true

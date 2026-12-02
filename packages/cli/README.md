@@ -1,17 +1,17 @@
-# @cmdr-dev/testy-cli
+# @grokwich/testy-cli
 
 Command-line interface for transforming Testy DSL expressions into runtime validation calls.
 
 ## Installation
 
 ```bash
-npm install -g @cmdr-dev/testy-cli
+npm install -g @grokwich/testy-cli
 ```
 
 Or use without installing:
 
 ```bash
-npx @cmdr-dev/testy-cli transform src/**/*.js
+npx @grokwich/testy-cli transform src/**/*.js
 ```
 
 ## Usage
@@ -100,7 +100,7 @@ The CLI processes files containing Testy DSL expressions like:
 
 ```javascript
 // Before transformation
-import { testy } from '@cmdr-dev/testy';
+import { testy } from '@grokwich/testy';
 
 function validateUser(user) {
     testy(user.age >= 18)
@@ -111,7 +111,7 @@ function validateUser(user) {
 
 ```javascript
 // After transformation
-import { __testy_validate } from '@cmdr-dev/testy-runtime';
+import { __testy_validate } from '@grokwich/testy-runtime';
 
 function validateUser(user) {
     __testy_validate({
@@ -147,7 +147,7 @@ function validateUser(user) {
 You can also use the CLI programmatically:
 
 ```javascript
-import { transformFiles, TransformConfig } from '@cmdr-dev/testy-cli';
+import { transformFiles, TransformConfig } from '@grokwich/testy-cli';
 
 const config: TransformConfig = {
     input: ['src/**/*.js'],
@@ -181,7 +181,7 @@ console.log(`Transformed ${results.length} files`);
 # GitHub Actions example
 - name: Transform Testy DSL
   run: |
-    npm install -g @cmdr-dev/testy-cli
+    npm install -g @grokwich/testy-cli
     testy-cli transform src/ --output dist/ --format esm
 ```
 

@@ -1,80 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { ExprNodeGenerator, ExprNode } from './expr-generator.js';
-import * as t from '@babel/types';
-import { generate } from '@babel/generator';
 
 
 describe('ExprNodeGenerator', () => {
   const generator = new ExprNodeGenerator();
 
-  // Helper function to convert Babel AST to readable code
-  function astToString(node: t.Node): string {
-    try {
-      return generate(node).code;
-    } catch (e) {
-      return `[Failed to generate: ${e instanceof Error ? e.message : String(e)}]`;
-    }
-  }
-
-  // Helper to visualize evaluator expressions
-  function visualizeEvaluator(evalExpr: t.ArrowFunctionExpression): string {
-    const params = evalExpr.params.map(p => (p as t.Identifier).name).join(', ');
-    const body = astToString(evalExpr.body);
-    return `(${params}) => ${body}`;
-  }
-
-  function visualizeNodes(nodes: Record<number, any>, rootId: number): string {
-    let result = '';
-
-    // First show the root node
-    result += `Root Node (ID: ${rootId}):\n`;
-    const rootNode = nodes[rootId];
-    result += `- code: "${rootNode.code}"\n`;
-    result += `- parent: ${rootNode.parent}\n`;
-    result += `- nodeType: ${rootNode.nodeType}\n`;
-
-    // Show metadata
-    if (Object.keys(rootNode.meta || {}).length > 0) {
-      result += `- meta: ${JSON.stringify(rootNode.meta)}\n`;
-    }
-
-    // Show evaluator function as string
-    if (rootNode.evaluatorExpr) {
-      result += `- evaluator: ${visualizeEvaluator(rootNode.evaluatorExpr)}\n`;
-    }
-
-    result += '\n';
-
-    // Then show all nodes in order
-    result += 'All Nodes:\n';
-    Object.entries(nodes)
-      .sort(([idA], [idB]) => Number(idA) - Number(idB))
-      .forEach(([id, node]) => {
-        result += `Node ID: ${id}\n`;
-        result += `- code: "${node.code}"\n`;
-        result += `- parent: ${node.parent}\n`;
-        result += `- nodeType: ${node.nodeType}\n`;
-
-        // Show location if available
-        if (node.loc) {
-          result += `- loc: [${node.loc[0]}, ${node.loc[1]}]\n`;
-        }
-
-        // Show metadata
-        if (Object.keys(node.meta || {}).length > 0) {
-          result += `- meta: ${JSON.stringify(node.meta)}\n`;
-        }
-
-        // Show evaluator function as string
-        if (node.evaluatorExpr) {
-          result += `- evaluator: ${visualizeEvaluator(node.evaluatorExpr)}\n`;
-        }
-
-        result += '\n';
-      });
-
-    return result;
-  }
 
   // Test cases with simple expressions
   const testCases = [
@@ -105,9 +35,6 @@ describe('ExprNodeGenerator', () => {
     it(`should generate nodes for: ${expr}`, () => {
       const { nodes, rootId } = generator.generateNodes(expr);
 
-      // Log the visualized nodes for inspection
-      console.log(`\n=== EXPRESSION: ${expr} ===\n`);
-      console.log(visualizeNodes(nodes, rootId));
 
       // Simple validation that something was generated
       expect(Object.keys(nodes).length).toBeGreaterThan(0);
@@ -120,9 +47,6 @@ describe('ExprNodeGenerator', () => {
     it(`should generate nodes for context arrow: ${expr}`, () => {
       const { nodes, rootId } = generator.generateNodes(expr, { isContextArrow: true });
 
-      // Log the visualized nodes for inspection
-      console.log(`\n=== CONTEXT ARROW EXPRESSION: ${expr} ===\n`);
-      console.log(visualizeNodes(nodes, rootId));
 
       // Simple validation that something was generated
       expect(Object.keys(nodes).length).toBeGreaterThan(0);
@@ -143,8 +67,6 @@ describe('ExprNodeGenerator', () => {
     const expr = "(x + y) * z";
     const { nodes, rootId } = generator.generateNodes(expr);
 
-    console.log(`\n=== PARENTHESES EXPRESSION: ${expr} ===\n`);
-    console.log(visualizeNodes(nodes, rootId));
 
     expect(Object.keys(nodes).length).toBeGreaterThan(0);
     expect(rootId).toBeGreaterThan(0);
@@ -154,8 +76,6 @@ describe('ExprNodeGenerator', () => {
     const expr = "Math.max(a, b, c + d)";
     const { nodes, rootId } = generator.generateNodes(expr);
 
-    console.log(`\n=== FUNCTION CALL EXPRESSION: ${expr} ===\n`);
-    console.log(visualizeNodes(nodes, rootId));
 
     expect(Object.keys(nodes).length).toBeGreaterThan(0);
     expect(rootId).toBeGreaterThan(0);
@@ -165,8 +85,6 @@ describe('ExprNodeGenerator', () => {
     const expr = "items.filter(x => x > 10).map(x => x * 2)";
     const { nodes, rootId } = generator.generateNodes(expr);
 
-    console.log(`\n=== METHOD CHAINING EXPRESSION: ${expr} ===\n`);
-    console.log(visualizeNodes(nodes, rootId));
 
     expect(Object.keys(nodes).length).toBeGreaterThan(0);
     expect(rootId).toBeGreaterThan(0);
@@ -177,8 +95,6 @@ describe('ExprNodeGenerator', () => {
     const expr = "user.age >= 18 && (user.role === 'admin' || user.permissions.includes('edit'))";
     const { nodes, rootId } = generator.generateNodes(expr);
 
-    console.log(`\n=== COMPLEX EXPRESSION: ${expr} ===\n`);
-    console.log(visualizeNodes(nodes, rootId));
 
     expect(Object.keys(nodes).length).toBeGreaterThan(0);
     expect(rootId).toBeGreaterThan(0);

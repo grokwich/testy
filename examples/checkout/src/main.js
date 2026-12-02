@@ -1,4 +1,4 @@
-import { DefaultFormatter, GraphFormatter, ValidationError } from '@cmdr-dev/testy';
+import { DefaultFormatter, GraphFormatter, ValidationError } from '@grokwich/testy';
 import { applyCoupon, placeOrder } from './checkout.js';
 
 // `pnpm demo` shows the tree report; `pnpm demo --steps` shows the numbered step list

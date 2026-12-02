@@ -1,4 +1,4 @@
-import { testy, assert } from '@cmdr-dev/testy';
+import { testy, assert } from '@grokwich/testy';
 
 export const MAX_DISCOUNT = 0.5;
 

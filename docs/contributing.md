@@ -65,10 +65,10 @@ Every package under `packages/` has `build`, `test`, `clean` and `lint`. The exa
 Run a single package, file or test with `--filter`:
 
 ```bash
-pnpm --filter @cmdr-dev/testy-babel-plugin test
-pnpm --filter @cmdr-dev/testy-core test:watch
-pnpm --filter @cmdr-dev/testy-test-integration exec vitest run src/regressions.test.ts
-pnpm --filter @cmdr-dev/testy-test-integration exec vitest run -t "short-circuit"
+pnpm --filter @grokwich/testy-babel-plugin test
+pnpm --filter @grokwich/testy-core test:watch
+pnpm --filter @grokwich/testy-test-integration exec vitest run src/regressions.test.ts
+pnpm --filter @grokwich/testy-test-integration exec vitest run -t "short-circuit"
 ```
 
 ## Repository layout
@@ -78,7 +78,7 @@ pnpm --filter @cmdr-dev/testy-test-integration exec vitest run -t "short-circuit
 ├── package.json            # testy-monorepo (private): turbo-driven scripts, engines, packageManager
 ├── pnpm-workspace.yaml     # packages/* and examples/*
 ├── turbo.json              # task pipeline
-├── tsconfig.base.json      # shared compiler options and @cmdr-dev/* path mappings
+├── tsconfig.base.json      # shared compiler options and @grokwich/* path mappings
 ├── tsconfig.json           # solution file with project references
 ├── eslint.config.js        # ESLint flat config (typescript-eslint)
 ├── deps.dot                # package dependency graph (Graphviz)
@@ -111,17 +111,17 @@ Layer 6 is the runtime package (`__testy_validate`, formatters, reporters); see 
 
 | Package | `private` | Role |
 | --- | --- | --- |
-| `@cmdr-dev/testy` | no | The package users install. Default `assert` and `testy` instances, `createTesty()`, core types, and re-exports of runtime and shared. |
-| `@cmdr-dev/testy-babel-plugin` | no | User-facing build-time plugin (dev dependency). Peer dependency on `@babel/core ^7`. |
-| `@cmdr-dev/testy-cli` | no | User-facing, optional. Bins `testy-cli` and `testy`; publishes `dist` and `bin`. |
-| `@cmdr-dev/testy-runtime` | no | Internal, installed through `@cmdr-dev/testy`. Transformed code imports `__testy_validate` from it, so it must be resolvable from user code. |
-| `@cmdr-dev/testy-core` | no | Internal: Layer 1 types, errors, constants, `createTesty()`. |
-| `@cmdr-dev/testy-shared` | no | Internal: logger, configuration, color helpers. Re-exported by `@cmdr-dev/testy`. |
-| `@cmdr-dev/testy-test-utils` | yes | Test helpers. Not published. |
-| `@cmdr-dev/testy-test-integration` | yes | Cross-package tests. Not published. |
-| `@cmdr-dev/testy-example-checkout` | yes | Runnable demo in `examples/checkout`. Its `demo` script compiles `src/` with `testy-cli transform 'src/**/*.js' --output dist --overwrite` and runs `node dist/main.js`. Not published. |
+| `@grokwich/testy` | no | The package users install. Default `assert` and `testy` instances, `createTesty()`, core types, and re-exports of runtime and shared. |
+| `@grokwich/testy-babel-plugin` | no | User-facing build-time plugin (dev dependency). Peer dependency on `@babel/core ^7`. |
+| `@grokwich/testy-cli` | no | User-facing, optional. Bins `testy-cli` and `testy`; publishes `dist` and `bin`. |
+| `@grokwich/testy-runtime` | no | Internal, installed through `@grokwich/testy`. Transformed code imports `__testy_validate` from it, so it must be resolvable from user code. |
+| `@grokwich/testy-core` | no | Internal: Layer 1 types, errors, constants, `createTesty()`. |
+| `@grokwich/testy-shared` | no | Internal: logger, configuration, color helpers. Re-exported by `@grokwich/testy`. |
+| `@grokwich/testy-test-utils` | yes | Test helpers. Not published. |
+| `@grokwich/testy-test-integration` | yes | Cross-package tests. Not published. |
+| `@grokwich/testy-example-checkout` | yes | Runnable demo in `examples/checkout`. Its `demo` script compiles `src/` with `testy-cli transform 'src/**/*.js' --output dist --overwrite` and runs `node dist/main.js`. Not published. |
 
-Users are documented against the three user-facing packages only. Internal packages may be published as dependencies but are not documented for end users; keep anything users need re-exported from `@cmdr-dev/testy`.
+Users are documented against the three user-facing packages only. Internal packages may be published as dependencies but are not documented for end users; keep anything users need re-exported from `@grokwich/testy`.
 
 ## Dependency graph
 
@@ -161,7 +161,7 @@ graph TD
 
 - TypeScript with `strict: true`, `module` and `moduleResolution` `Node16`, target `ES2022` (`tsconfig.base.json`). Each package's `tsconfig.json` extends it.
 - All packages are ESM. Relative imports must use the `.js` suffix even though the source is `.ts`, for example `import { evalTransformedJSCode } from './eval-transformed-code.js'`. Node16 resolution requires it.
-- Import other packages by name (`@cmdr-dev/testy-core`), never by relative path into another package's `src`.
+- Import other packages by name (`@grokwich/testy-core`), never by relative path into another package's `src`.
 
 ### Naming
 
@@ -185,7 +185,7 @@ Pick the class by who has to fix the problem. In the plugin, any error thrown wh
 Use the shared logger, not `console`:
 
 ```typescript
-import { getLogger } from '@cmdr-dev/testy-shared';
+import { getLogger } from '@grokwich/testy-shared';
 
 const logger = getLogger('babel-plugin:target-builder');
 logger.debug('Building target', { id });
@@ -194,7 +194,7 @@ logger.debug('Building target', { id });
 Logger names follow `package:module`. The default level is `warn`, so library internals stay quiet in user applications and test runs. Set `TESTY_LOG_LEVEL` (`debug`, `info`, `warn` or `error`) to change it:
 
 ```bash
-TESTY_LOG_LEVEL=debug pnpm --filter @cmdr-dev/testy-babel-plugin test
+TESTY_LOG_LEVEL=debug pnpm --filter @grokwich/testy-babel-plugin test
 ```
 
 The CLI is the one place that prints directly to the console, because that output is its user interface.
@@ -212,7 +212,7 @@ Run `pnpm lint` before sending a change. There is no CI configuration in the rep
 
 ## Testing strategy
 
-All tests use vitest and match `src/**/*.test.ts` (cli uses vitest's default include). Unit tests sit next to the code they test; cross-package tests live in `@cmdr-dev/testy-test-integration`. No coverage thresholds are configured.
+All tests use vitest and match `src/**/*.test.ts` (cli uses vitest's default include). Unit tests sit next to the code they test; cross-package tests live in `@grokwich/testy-test-integration`. No coverage thresholds are configured.
 
 ### What each package's tests cover
 
@@ -286,7 +286,7 @@ Fixtures in `src/fixtures/` are DSL sample inputs: `minimal.ts`, `simple.ts`, `t
 
 ### test-utils helpers
 
-`@cmdr-dev/testy-test-utils` exports:
+`@grokwich/testy-test-utils` exports:
 
 - Babel: `parseJavascript`, `findFirstCallExpression`, `findCallExpression`, `testyCallPredicate`
 - Logging: `createLogSpies`, `withLogSpies(spies => { ... })` for asserting on log output
@@ -299,7 +299,7 @@ The babel-plugin package also has `src/utils/test-helpers.ts` with `createExprNo
 The default `format.colors` is `'auto'`, which disables colors when output is not a TTY (turbo, pipes, CI). Tests must not depend on that detection. Set the value explicitly and reset it:
 
 ```typescript
-import { overrideTestyConfig, resetConfig } from '@cmdr-dev/testy-shared';
+import { overrideTestyConfig, resetConfig } from '@grokwich/testy-shared';
 
 beforeEach(() => {
     resetConfig();
@@ -317,7 +317,7 @@ Use `colors: true` in tests that assert on color, and check with `hasAnsiColors`
 4. Confirm the test fails before the fix and passes after it:
 
 ```bash
-pnpm build && pnpm --filter @cmdr-dev/testy-test-integration exec vitest run src/regressions.test.ts
+pnpm build && pnpm --filter @grokwich/testy-test-integration exec vitest run src/regressions.test.ts
 ```
 
 ## Keeping the docs accurate
@@ -331,7 +331,7 @@ The examples in the docs (transformed code, `TestyScript` objects, formatter out
   node packages/cli/bin/testy-cli.js transform example.js -o out
   ```
 
-  The file must import `testy` or `assert` (for example from `@cmdr-dev/testy`) for the CLI to detect the calls.
+  The file must import `testy` or `assert` (for example from `@grokwich/testy`) for the CLI to detect the calls.
 - Formatter output: the formatter tests print example output to the console (look for the `console.log` blocks in `formatter/*-v2.test.ts`). For a specific example, add a temporary test in `packages/test-integration/src/` that calls `expectTransformEvalToThrowValidationError(source)` and logs `DefaultFormatter.format(error)` or `GraphFormatter.format(error)` with `colors: false`, run it with `exec vitest run <file>`, copy the output, and delete the file.
 - Runtime messages and error text: copy from a failing run, do not retype.
 

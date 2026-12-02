@@ -67,8 +67,17 @@ describe('Logger', () => {
 
         logger.info('Message with metadata', meta);
 
-        expect(console.info).toHaveBeenCalledWith('[INFO] [test] Message with metadata');
-        expect(console.dir).toHaveBeenCalledWith(meta, { depth: null });
+        expect(console.info).toHaveBeenCalledWith('[INFO] [test] Message with metadata', meta);
+    });
+
+    it('writes error metadata to the same stream as the message', () => {
+        const logger = new Logger('test', LogLevel.DEBUG);
+        const meta = { code: 'USER_ERROR' };
+
+        logger.error('Failed', meta);
+
+        expect(console.error).toHaveBeenCalledWith('[ERROR] [test] Failed', meta);
+        expect(console.dir).not.toHaveBeenCalled();
     });
 
     it('should use custom formatter', () => {

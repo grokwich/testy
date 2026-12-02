@@ -967,7 +967,7 @@ The CLI tool provides a convenient way to apply the Babel transformation to proj
 
 ```bash
 # Transform JavaScript files (post-build)
-npx @cmdr-dev/testy transform 'dist/**/*.js'
+npx @grokwich/testy transform 'dist/**/*.js'
 ```
 
 This command will:
@@ -978,16 +978,16 @@ This command will:
 The CLI offers several configuration options:
 ```bash
 # Get help
-npx @cmdr-dev/testy --help
+npx @grokwich/testy --help
 
 # Specify output directory (instead of in-place)
-npx @cmdr-dev/testy transform 'dist/**/*.js' --outDir build
+npx @grokwich/testy transform 'dist/**/*.js' --outDir build
 
 # Preserve original files
-npx @cmdr-dev/testy transform 'dist/**/*.js' --keep-originals
+npx @grokwich/testy transform 'dist/**/*.js' --keep-originals
 
 # Enable verbose logging
-npx @cmdr-dev/testy transform 'dist/**/*.js' --verbose
+npx @grokwich/testy transform 'dist/**/*.js' --verbose
 ```
 
 ## Benefits of Enhanced Model

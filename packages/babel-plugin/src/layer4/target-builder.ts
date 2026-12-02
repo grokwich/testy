@@ -10,8 +10,8 @@ import {
     TestyAST,
     TransformationError,
     TestyError
-} from '@cmdr-dev/testy-core';
-import { getLogger } from '@cmdr-dev/testy-shared';
+} from '@grokwich/testy-core';
+import { getLogger } from '@grokwich/testy-shared';
 import { ExprNodeGenerator } from '../layer3/index.js';
 import { validateInputs, validateFinalStructure } from './target-validator.js';
 import { handleBuilderError } from './error-handling.js';

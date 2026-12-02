@@ -57,8 +57,6 @@ describe('Testy End-to-End Tests', () => {
         const transformedCode = result?.code || '';
 
         // Log the transformed code for debugging
-        console.log('TRANSFORMED CJS CODE:');
-        console.log(transformedCode);
 
         // Create a spy on __testy_validate to track calls
         const validateSpy = vi.fn(__testy_validate);
@@ -72,8 +70,6 @@ describe('Testy End-to-End Tests', () => {
          */
         const executableCode = transformedCode;
 
-        console.log('EXECUTABLE CJS CODE:');
-        console.log(executableCode);
 
         // Create an execution context with all the necessary functions and objects
         const executionContext: {
@@ -205,7 +201,7 @@ describe('Testy End-to-End Tests', () => {
 
         // Verify that __testy_validate is used but no require statements are generated (includeImports: false)
         expect(transformedCode).toContain('__testy_validate');
-        expect(transformedCode).not.toContain('require("@cmdr-dev/testy-runtime")');
+        expect(transformedCode).not.toContain('require("@grokwich/testy-runtime")');
 
         // Verify that context arrow functions are correctly transformed in the output code
         expect(transformedCode).toContain('ctx.user.age >= 18');

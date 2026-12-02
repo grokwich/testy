@@ -445,7 +445,7 @@ interface BabelPluginOptions {
 /*
 module.exports = {
   plugins: [
-    ['@cmdr-dev/testy-babel-plugin', {
+    ['@grokwich/testy-babel-plugin', {
       disableInProduction: true,
       verifyNames: ['verify', 'assert', 'expect']
     }]
@@ -475,7 +475,7 @@ export function getExtension(name: string): VerifyExtension<any> | undefined;
 export function getExtensionsForValue(value: unknown): VerifyExtension<any>[];
 
 // Type augmentation for TypeScript
-declare module '@cmdr-dev/testy' {
+declare module '@grokwich/testy' {
   interface TypedVerifyChain<T> {
     // Use conditional types to add extension methods
     T extends Date ? DateVerifyChain<T> :
@@ -706,7 +706,7 @@ export function createVerifyExtension<T>(options: {
 ```typescript
 // Webpack loader
 import { getOptions } from 'loader-utils';
-import { transform } from '@cmdr-dev/testy-transform';
+import { transform } from '@grokwich/testy-transform';
 
 export default function testyWebpackLoader(source: string): string {
   // Get loader options
@@ -735,7 +735,7 @@ export default function testyWebpackLoader(source: string): string {
 
 // ESBuild plugin
 import { Plugin } from 'esbuild';
-import { transform } from '@cmdr-dev/testy-transform';
+import { transform } from '@grokwich/testy-transform';
 
 export function testyEsbuildPlugin(options = {}): Plugin {
   return {
@@ -770,7 +770,7 @@ export function testyEsbuildPlugin(options = {}): Plugin {
 
 ```typescript
 import { Command } from 'commander';
-import { transform } from '@cmdr-dev/testy-transform';
+import { transform } from '@grokwich/testy-transform';
 import { glob } from 'glob';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'fs';
 import { dirname, join, relative } from 'path';
@@ -836,17 +836,17 @@ function runInit(options: any) {
   
   // Add testy to dependencies
   packageJson.devDependencies = packageJson.devDependencies || {};
-  packageJson.devDependencies['@cmdr-dev/testy'] = '^1.0.0';
+  packageJson.devDependencies['@grokwich/testy'] = '^1.0.0';
   
   // Add babel plugin if requested
   if (options.babel) {
     packageJson.devDependencies['@babel/core'] = '^7.0.0';
-    packageJson.devDependencies['@cmdr-dev/testy-babel-plugin'] = '^1.0.0';
+    packageJson.devDependencies['@grokwich/testy-babel-plugin'] = '^1.0.0';
     
     // Create babel.config.js
     const babelConfig = `module.exports = {
   plugins: [
-    ['@cmdr-dev/testy-babel-plugin', {
+    ['@grokwich/testy-babel-plugin', {
       disableInProduction: true
     }]
   ]
@@ -859,7 +859,7 @@ function runInit(options: any) {
   // Add webpack config if requested
   if (options.webpack) {
     packageJson.devDependencies['webpack'] = '^5.0.0';
-    packageJson.devDependencies['@cmdr-dev/testy-webpack-loader'] = '^1.0.0';
+    packageJson.devDependencies['@grokwich/testy-webpack-loader'] = '^1.0.0';
     
     // Create webpack.config.js
     const webpackConfig = `module.exports = {
@@ -870,7 +870,7 @@ function runInit(options: any) {
         exclude: /node_modules/,
         use: [
           {
-            loader: '@cmdr-dev/testy-webpack-loader',
+            loader: '@grokwich/testy-webpack-loader',
             options: {
               disableInProduction: true
             }
@@ -888,7 +888,7 @@ function runInit(options: any) {
   // Add typescript config if requested
   if (options.typescript) {
     packageJson.devDependencies['typescript'] = '^4.0.0';
-    packageJson.devDependencies['@types/cmdr-dev__testy'] = '^1.0.0';
+    packageJson.devDependencies['@types/grokwich__testy'] = '^1.0.0';
     
     // Create tsconfig.json if it doesn't exist
     if (!existsSync('tsconfig.json')) {

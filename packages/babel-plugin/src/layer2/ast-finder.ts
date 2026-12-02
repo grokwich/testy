@@ -6,15 +6,15 @@
 
 import * as t from '@babel/types';
 import { NodePath } from '@babel/traverse';
-import { getLogger, getBabelConfig } from '@cmdr-dev/testy-shared';
+import { getLogger, getBabelConfig } from '@grokwich/testy-shared';
 
 
 // Module logger
 const logger = getLogger('babel-plugin:ast-finder');
 
 // Fixed, non-configurable official package rules
-// @cmdr-dev/testy (conventional instances + createTesty) and @cmdr-dev/testy-core (createTesty)
-const OFFICIAL_PACKAGES = ['@cmdr-dev/testy', '@cmdr-dev/testy-core'];
+// @grokwich/testy (conventional instances + createTesty) and @grokwich/testy-core (createTesty)
+const OFFICIAL_PACKAGES = ['@grokwich/testy', '@grokwich/testy-core'];
 const OFFICIAL_FACTORY_NAME = 'createTesty';
 const CONVENTIONAL_INSTANCES = ['assert', 'testy'];
 
@@ -56,14 +56,14 @@ export function initConfig(): void {
  * The transform will be applied to calls that match one of these patterns:
  *
  * 1. Official Package Factory:
- *    - Import createTesty from @cmdr-dev/testy
+ *    - Import createTesty from @grokwich/testy
  *    - Call it to create a validation function
- *    - Example: `import {createTesty} from '@cmdr-dev/testy'; const assert = createTesty(); assert(x > 5);`
+ *    - Example: `import {createTesty} from '@grokwich/testy'; const assert = createTesty(); assert(x > 5);`
  *
  * 2. Official Package Conventional Instances:
- *    - Import conventional instances (assert, testy) directly from @cmdr-dev/testy
+ *    - Import conventional instances (assert, testy) directly from @grokwich/testy
  *    - These are pre-created instances using createTesty with sensible defaults
- *    - Example: `import {assert, testy} from '@cmdr-dev/testy'; assert(x > 5); testy(x > 5);`
+ *    - Example: `import {assert, testy} from '@grokwich/testy'; assert(x > 5); testy(x > 5);`
  *
  * 3. Custom Factory Function:
  *    - Import a factory from a module matching configurable patterns exactly (default: `testy`, `testies`)
@@ -149,7 +149,7 @@ const MODULE_EXTENSIONS = /\.(?:[cm]?[jt]sx?)$/;
  * Matching is exact, never by substring: a pattern matches the whole specifier
  * (`testy`), or the imported file's name without extension (`./lib/testy.js`),
  * or the folder name of an index module (`./testy/index`).
- * So `@cmdr-dev/testy-runtime` or `./testy-helpers` do NOT match `testy`.
+ * So `@grokwich/testy-runtime` or `./testy-helpers` do NOT match `testy`.
  */
 export function matchesModulePattern(source: string, patterns: string[]): boolean {
     const segments = source.split('/').filter(Boolean);
@@ -274,7 +274,7 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
 
             // OFFICIAL PACKAGE HANDLING (non-configurable)
             if (OFFICIAL_PACKAGES.some(pkg => source === pkg || source.startsWith(pkg + '/'))) {
-                // For object destructuring: const { createTesty, assert, testy } = require('@cmdr-dev/testy')
+                // For object destructuring: const { createTesty, assert, testy } = require('@grokwich/testy')
                 if (t.isObjectPattern(path.node.id)) {
                     path.node.id.properties.forEach(prop => {
                         if (t.isObjectProperty(prop) && t.isIdentifier(prop.key)) {
@@ -298,7 +298,7 @@ function analyzeTestyBindings(program: NodePath<t.Program>): TestyBindings {
                         }
                     });
                 }
-                // For direct assignment: const testy = require('@cmdr-dev/testy')
+                // For direct assignment: const testy = require('@grokwich/testy')
                 else if (t.isIdentifier(path.node.id)) {
                     const localName = path.node.id.name;
                     trackFactoryCalls(path, localName, officialFactories);

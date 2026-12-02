@@ -28,16 +28,16 @@ Design goals:
 ```mermaid
 flowchart LR
     SRC["source:<br/>testy(expr).msg().with()"] --> L2
-    subgraph BP["@cmdr-dev/testy-babel-plugin (build time)"]
+    subgraph BP["@grokwich/testy-babel-plugin (build time)"]
         L2["Layer 2<br/>call recognition +<br/>DSL parsing"] -->|TestyAST| L3["Layer 3<br/>expression node<br/>generation"]
         L3 -->|ExprNodes| L4["Layer 4<br/>TestyTarget build<br/>+ validation"]
         L4 -->|TestyTarget| L5["Layer 5<br/>TestyScript codegen<br/>+ plugin orchestration"]
     end
     L5 -->|"__testy_validate(TestyScript)"| L6
-    subgraph RT["@cmdr-dev/testy-runtime (run time)"]
+    subgraph RT["@grokwich/testy-runtime (run time)"]
         L6["Layer 6<br/>validation,<br/>formatting, reporting"]
     end
-    L1["Layer 1 (@cmdr-dev/testy-core)<br/>types, DSL fallback, errors"] -.-> BP
+    L1["Layer 1 (@grokwich/testy-core)<br/>types, DSL fallback, errors"] -.-> BP
     L1 -.-> RT
 ```
 
@@ -65,7 +65,7 @@ Source files live in layer folders that match these numbers: `packages/core/src/
 
 **Contracts and invariants.**
 
-- `createTesty({ name, enabled?, formatter?, reporter? })` returns a callable whose `config` property is read *live* by the runtime. `enabled` is a getter: an explicit value wins, otherwise `getInstanceConfig(name).enabled` from `@cmdr-dev/testy-shared` decides. Environment changes made after the instance was created therefore still apply. The instance name defaults to `default`.
+- `createTesty({ name, enabled?, formatter?, reporter? })` returns a callable whose `config` property is read *live* by the runtime. `enabled` is a getter: an explicit value wins, otherwise `getInstanceConfig(name).enabled` from `@grokwich/testy-shared` decides. Environment changes made after the instance was created therefore still apply. The instance name defaults to `default`.
 - When the plugin did not transform a call, Testy must fail loudly rather than pass silently. The core `testy()` export throws `Testy call not transformed!` with guidance. Instances from `createTesty()` return a `TestyDSLImpl` that records the chain. It evaluates the already-computed predicate value only when the chain is coerced to a primitive, so a bare untransformed `assert(x);` checks nothing.
 - The conventional `assert` and `testy` instances are created in `packages/testy/src/defaults.ts`, not in core.
 
@@ -85,12 +85,12 @@ Source files live in layer folders that match these numbers: `packages/core/src/
 
 **Call recognition.** On first use per file, `analyzeTestyBindings` scans the ESM imports and CommonJS `require`s of the program. It sorts the bindings it finds into four sets:
 
-1. variables initialized from `createTesty()` imported from `@cmdr-dev/testy` or `@cmdr-dev/testy-core` (or a subpath)
+1. variables initialized from `createTesty()` imported from `@grokwich/testy` or `@grokwich/testy-core` (or a subpath)
 2. the conventional instances `assert` and `testy` imported from those packages
 3. variables created by a client factory (`babel.clientFactories`, default `getTesty` from modules `testy` / `testies`)
 4. direct imports (`babel.directImports`, default `assert` / `testy` from modules `testy` / `testies`)
 
-Matching is **exact**, never by substring. A module pattern matches the whole import source, the file's base name without a JS/TS extension (`./lib/testy.js`), or the folder of an index module (`./testy/index`). So `./lib/testy-helpers.js` and `@cmdr-dev/testy-runtime` never match `testy`. Function names must equal a configured name exactly. The factory is matched by its *imported* name, so aliases work.
+Matching is **exact**, never by substring. A module pattern matches the whole import source, the file's base name without a JS/TS extension (`./lib/testy.js`), or the folder of an index module (`./testy/index`). So `./lib/testy-helpers.js` and `@grokwich/testy-runtime` never match `testy`. Function names must equal a configured name exactly. The factory is matched by its *imported* name, so aliases work.
 
 Only identifier callees are recognized. A member call `obj.testy(...)` is skipped, and the plugin logs an info message about it. The argument count is deliberately *not* checked in this step: a call to a recognized binding with the wrong number of arguments must fail the build, not be skipped.
 
@@ -200,7 +200,7 @@ Design decisions:
 - **Build-time erasure.** The plugin resolves the configured instance name (`getInstanceName`): the imported name for `import { testy as check }`, the `name` of a `createTesty({ name })` variable (`default` if none is given), otherwise the call-site name. If `getInstanceConfig(name).mode === 'erased'` in the build environment (for example `testy` under `TESTY_ENV=production`), the chain is removed. A whole statement is deleted; a chain inside a larger expression becomes `true`. Erasure runs *after* Layers 2–5, so an erased call must still be valid.
 - **Instance reference.** If the callee is bound in scope, `instance: <callee>` is appended to the TestyScript. Through it the runtime reads the instance's live `config` (name, enabled, formatter, reporter).
 - **Chain replacement.** `getChainEndPath` finds the outermost DSL call. A chain that is a statement of its own replaces that statement; otherwise only the chain is replaced, so `const ok = testy(x).msg("m") && y` keeps `&& y`.
-- **Deferred runtime import.** `Program.enter` resets the binding cache (`initConfig`) and *prepares* `import { __testy_validate } from "@cmdr-dev/testy-runtime"`. With `moduleFormat: 'auto'` it uses a `require` when the file already uses only `require`. `Program.exit` inserts the import only if `transformedCount > 0`. Erased calls do not count.
+- **Deferred runtime import.** `Program.enter` resets the binding cache (`initConfig`) and *prepares* `import { __testy_validate } from "@grokwich/testy-runtime"`. With `moduleFormat: 'auto'` it uses a `require` when the file already uses only `require`. `Program.exit` inserts the import only if `transformedCount > 0`. Erased calls do not count.
 
 The CLI (`packages/cli/src/transform.ts`) runs the same plugin through `@babel/core`'s `transformSync`.
 
@@ -222,7 +222,7 @@ The CLI (`packages/cli/src/transform.ts`) runs the same plugin through `@babel/c
 2. Evaluate the `with()` expressions in order into the context. A `ctx => …` value sees the earlier ones.
 3. Evaluate the `testy` nodes **lazily from the root**. `res` is a `Proxy`: reading `res[id]` evaluates node `id` on first access and memoizes the result. Operands that JavaScript would skip are never evaluated and are absent from `results`. A node that is re-entered while still in progress raises `BadValidationExpressionError`.
 4. A falsy root creates `ValidationError(message, failedTarget, context, results)`, where the message is the interpolated `msg` (or `Test validation failed`).
-5. Failure handling: the reporter is the instance `reporter`, else `LogOnlyReporter` in `report-fast`. With a reporter, the error is formatted (instance `formatter`, else `GraphFormatter` if `format.formatter === 'graph'`, else `DefaultFormatter`), passed to `reporter.report(text, error)`, and the call returns `false`. Without a reporter (`fail-fast`, the default), the error is thrown unformatted.
+5. Failure handling: the reporter is the instance `reporter`, else `LogOnlyReporter` in `report-fast`. With a reporter, the error is formatted (instance `formatter`, else `GraphFormatter` if `format.formatter === 'graph'`, else `DefaultFormatter`), passed to `reporter.report(text, error)`, and the call returns `false`. Without a reporter (`fail-fast`, the default), the same formatter's report is inserted into the error's `stack` and the error is thrown.
 
 Evaluation errors are wrapped: `NodeEvaluationError` for a node, `ContextEvaluationError` for a `with()`, and `UnexpectedError` for anything else that is not a `TestyError`. Rendered output is described in [failure-output.md](failure-output.md).
 
@@ -233,7 +233,7 @@ All artifacts below were produced by running the built packages: the dist module
 ### Source (`admit.js`)
 
 ```js
-import { testy } from '@cmdr-dev/testy';
+import { testy } from '@grokwich/testy';
 
 export function admit(user, minAge) {
   testy(user.age >= minAge && user.verified)
@@ -247,7 +247,7 @@ export function admit(user, minAge) {
 
 ### Layer 2: TestyAST
 
-`isTestyCall` matches because `testy` is a conventional instance imported from `@cmdr-dev/testy`. `babelToTestyAST` returns:
+`isTestyCall` matches because `testy` is a conventional instance imported from `@grokwich/testy`. `babelToTestyAST` returns:
 
 ```js
 {
@@ -304,8 +304,8 @@ The IDs are pre-order and continue across the `with()` expressions (root IDs 1, 
 ### Layer 5: generated code
 
 ```js
-import { __testy_validate } from "@cmdr-dev/testy-runtime";
-import { testy } from '@cmdr-dev/testy';
+import { __testy_validate } from "@grokwich/testy-runtime";
+import { testy } from '@grokwich/testy';
 export function admit(user, minAge) {
   __testy_validate({
     testy: {
@@ -353,7 +353,7 @@ The `with` entries are compacted here; Babel prints one property per line. Note 
 - `instance: testy` appears because `testy` is bound in scope
 - node 13 is the ctx node
 
-Built with `TESTY_ENV=production` instead, the same file compiles to just `import { testy } from '@cmdr-dev/testy'; export function admit(user, minAge) { return true; }`. The default config erases `testy` in production, and no runtime import is added.
+Built with `TESTY_ENV=production` instead, the same file compiles to just `import { testy } from '@grokwich/testy'; export function admit(user, minAge) { return true; }`. The default config erases `testy` in production, and no runtime import is added.
 
 ### Layer 6: runtime results
 
@@ -431,15 +431,15 @@ The header uses the calling instance's name (`testy(...)`, or `assert(...)` for 
 
 | Package | Path | Role | Layers |
 |---------|------|------|--------|
-| `@cmdr-dev/testy` | `packages/testy` | public entry point: re-exports core, shared and runtime, plus the `assert` / `testy` instances | — |
-| `@cmdr-dev/testy-core` | `packages/core` | types, errors, constants, `createTesty` | 1 |
-| `@cmdr-dev/testy-babel-plugin` | `packages/babel-plugin` | build-time pipeline; peer dependency `@babel/core` | 2–5 |
-| `@cmdr-dev/testy-runtime` | `packages/runtime` | `__testy_validate`, formatters, reporters | 6 |
-| `@cmdr-dev/testy-shared` | `packages/shared` | logger, unified config, `colors`; no Testy dependencies | all |
-| `@cmdr-dev/testy-cli` | `packages/cli` | `testy-cli transform`, `config init`, `info` (`watch` is a placeholder) | wraps 2–5 |
-| `@cmdr-dev/testy-test-utils` (private) | `packages/test-utils` | Babel parse helpers, logger spies, ANSI helpers | tests |
-| `@cmdr-dev/testy-test-integration` (private) | `packages/test-integration` | cross-package and end-to-end tests | tests |
-| `@cmdr-dev/testy-example-checkout` (private) | `examples/checkout` | runnable demo: a checkout flow compiled by the CLI (`pnpm demo`) | — |
+| `@grokwich/testy` | `packages/testy` | public entry point: re-exports core, shared and runtime, plus the `assert` / `testy` instances | — |
+| `@grokwich/testy-core` | `packages/core` | types, errors, constants, `createTesty` | 1 |
+| `@grokwich/testy-babel-plugin` | `packages/babel-plugin` | build-time pipeline; peer dependency `@babel/core` | 2–5 |
+| `@grokwich/testy-runtime` | `packages/runtime` | `__testy_validate`, formatters, reporters | 6 |
+| `@grokwich/testy-shared` | `packages/shared` | logger, unified config, `colors`; no Testy dependencies | all |
+| `@grokwich/testy-cli` | `packages/cli` | `testy-cli transform`, `config init`, `info` (`watch` is a placeholder) | wraps 2–5 |
+| `@grokwich/testy-test-utils` (private) | `packages/test-utils` | Babel parse helpers, logger spies, ANSI helpers | tests |
+| `@grokwich/testy-test-integration` (private) | `packages/test-integration` | cross-package and end-to-end tests | tests |
+| `@grokwich/testy-example-checkout` (private) | `examples/checkout` | runnable demo: a checkout flow compiled by the CLI (`pnpm demo`) | — |
 
 Dependencies between workspace packages, matching `packages/*/package.json` and `deps.dot`. Dashed edges are devDependencies.
 
@@ -465,11 +465,11 @@ graph TD
     test-integration -.-> test-utils
 ```
 
-Two facts shape this graph. First, the build-time pipeline (babel-plugin) and the run-time code (runtime) never depend on each other at run time; they share only core types and the shared config. Second, application bundles import only `@cmdr-dev/testy` and, through generated imports, `@cmdr-dev/testy-runtime`. The example app (not in `deps.dot`) depends on `testy`, `runtime` and `shared`, with `cli` as a devDependency.
+Two facts shape this graph. First, the build-time pipeline (babel-plugin) and the run-time code (runtime) never depend on each other at run time; they share only core types and the shared config. Second, application bundles import only `@grokwich/testy` and, through generated imports, `@grokwich/testy-runtime`. The example app (not in `deps.dot`) depends on `testy`, `runtime` and `shared`, with `cli` as a devDependency.
 
 ## Configuration in the architecture
 
-`@cmdr-dev/testy-shared` (`config.ts`, `default-config.ts`) holds a single `UnifiedTestyConfig` with these parts:
+`@grokwich/testy-shared` (`config.ts`, `default-config.ts`) holds a single `UnifiedTestyConfig` with these parts:
 
 - `runtime`: `mode` and `format.colors` / `format.formatter`
 - `babel`: the call-matching patterns
@@ -521,7 +521,7 @@ How each kind propagates:
 
   ```text
   bad.js: [testy] Message template variable not found: a
-    1 | import { testy } from '@cmdr-dev/testy';
+    1 | import { testy } from '@grokwich/testy';
   > 2 | testy(a > 1).msg("a is #{a}");
       | ^^^^^^^^^^^^
   ```

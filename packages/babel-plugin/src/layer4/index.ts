@@ -24,5 +24,5 @@ export {
 } from './error-handling.js';
 
 // Re-export types that might be needed by other layers
-import { TestyTarget, TestyAST } from '@cmdr-dev/testy-core';
+import { TestyTarget, TestyAST } from '@grokwich/testy-core';
 export type { TestyTarget, TestyAST };

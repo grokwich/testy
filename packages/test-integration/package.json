@@ -1,5 +1,5 @@
 {
-    "name": "@cmdr-dev/testy-test-integration",
+    "name": "@grokwich/testy-test-integration",
     "version": "0.1.0",
     "license": "MIT",
     "private": true,
@@ -13,11 +13,11 @@
         "lint": "eslint src"
     },
     "devDependencies": {
-        "@cmdr-dev/testy-core": "workspace:*",
-        "@cmdr-dev/testy-shared": "workspace:*",
-        "@cmdr-dev/testy-babel-plugin": "workspace:*",
-        "@cmdr-dev/testy-runtime": "workspace:*",
-        "@cmdr-dev/testy-test-utils": "workspace:*",
+        "@grokwich/testy-core": "workspace:*",
+        "@grokwich/testy-shared": "workspace:*",
+        "@grokwich/testy-babel-plugin": "workspace:*",
+        "@grokwich/testy-runtime": "workspace:*",
+        "@grokwich/testy-test-utils": "workspace:*",
         "@babel/core": "^7.27.1",
         "@babel/types": "^7.27.1",
         "@types/babel__core": "^7.20.5"

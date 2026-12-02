@@ -7,7 +7,7 @@
  */
 
 import * as vm from 'node:vm';
-import { __testy_validate } from '@cmdr-dev/testy-runtime';
+import { __testy_validate } from '@grokwich/testy-runtime';
 
 export interface EvalTransformedCodeOptions {
     /** Additional context variables to make available during execution */
@@ -63,12 +63,12 @@ export function evalTransformedJSCode(
     // Create default require function
     const defaultRequire = (moduleName: string) => {
         // Handle Testy runtime
-        if (moduleName === '@cmdr-dev/testy-runtime') {
+        if (moduleName === '@grokwich/testy-runtime') {
             return { __testy_validate };
         }
 
         // Handle Testy main package
-        if (moduleName === '@cmdr-dev/testy') {
+        if (moduleName === '@grokwich/testy') {
             return {
                 testy: () => ({ msg: () => ({ with: () => ({}) }) }),
                 assert: () => ({ msg: () => ({ with: () => ({}) }) }),

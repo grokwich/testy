@@ -2,7 +2,7 @@
  * Validation functions for examples.
  */
 
-import { createTesty } from '@cmdr-dev/testy-core';
+import { createTesty } from '@grokwich/testy-core';
 
 // Assertion that's enabled in all environments
 export const assert = createTesty({

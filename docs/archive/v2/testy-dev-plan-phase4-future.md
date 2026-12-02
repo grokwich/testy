@@ -26,7 +26,7 @@ pnpm init
 **packages/runtime/package.json**:
 ```json
 {
-  "name": "@cmdr-dev/testy-runtime",
+  "name": "@grokwich/testy-runtime",
   "version": "0.0.1",
   "type": "module",
   "main": "./dist/index.js",
@@ -37,7 +37,7 @@ pnpm init
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@cmdr-dev/testy-core": "workspace:*"
+    "@grokwich/testy-core": "workspace:*"
   }
 }
 ```
@@ -46,7 +46,7 @@ pnpm init
 
 **packages/runtime/src/verify.ts**:
 ```typescript
-import { VerificationError } from '@cmdr-dev/testy-core';
+import { VerificationError } from '@grokwich/testy-core';
 import { formatError } from './formatter.js';
 
 export interface VerifyMetadata {
@@ -191,7 +191,7 @@ pnpm init
 **packages/cli/package.json**:
 ```json
 {
-  "name": "@cmdr-dev/testy-cli",
+  "name": "@grokwich/testy-cli",
   "version": "0.0.1",
   "type": "module",
   "bin": {
@@ -204,7 +204,7 @@ pnpm init
   },
   "dependencies": {
     "@babel/core": "^7.0.0",
-    "@cmdr-dev/testy-babel-plugin": "workspace:*",
+    "@grokwich/testy-babel-plugin": "workspace:*",
     "commander": "^10.0.0",
     "glob": "^10.0.0",
     "chalk": "^5.0.0"
@@ -254,7 +254,7 @@ import * as babel from '@babel/core';
 import * as fs from 'fs';
 import * as path from 'path';
 import chalk from 'chalk';
-import testyBabelPlugin from '@cmdr-dev/testy-babel-plugin';
+import testyBabelPlugin from '@grokwich/testy-babel-plugin';
 
 export async function transform(pattern: string, options: any) {
   const files = await glob(pattern);
@@ -335,15 +335,15 @@ export async function init(options: any) {
   // Add Testy to dependencies
   const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
   packageJson.devDependencies = packageJson.devDependencies || {};
-  packageJson.devDependencies['@cmdr-dev/testy'] = '^1.0.0';
+  packageJson.devDependencies['@grokwich/testy'] = '^1.0.0';
 
   if (options.babel) {
-    packageJson.devDependencies['@cmdr-dev/testy-babel-plugin'] = '^1.0.0';
+    packageJson.devDependencies['@grokwich/testy-babel-plugin'] = '^1.0.0';
 
     // Create babel.config.js
     const babelConfig = `module.exports = {
   plugins: [
-    '@cmdr-dev/testy-babel-plugin'
+    '@grokwich/testy-babel-plugin'
   ]
 };`;
 
@@ -398,7 +398,7 @@ pnpm init
 **packages/testy/package.json**:
 ```json
 {
-  "name": "@cmdr-dev/testy",
+  "name": "@grokwich/testy",
   "version": "0.0.1",
   "type": "module",
   "main": "./dist/index.js",
@@ -414,12 +414,12 @@ pnpm init
     "test": "vitest"
   },
   "dependencies": {
-    "@cmdr-dev/testy-core": "workspace:*",
-    "@cmdr-dev/testy-matchers": "workspace:*",
-    "@cmdr-dev/testy-runtime": "workspace:*"
+    "@grokwich/testy-core": "workspace:*",
+    "@grokwich/testy-matchers": "workspace:*",
+    "@grokwich/testy-runtime": "workspace:*"
   },
   "peerDependencies": {
-    "@cmdr-dev/testy-babel-plugin": "workspace:*"
+    "@grokwich/testy-babel-plugin": "workspace:*"
   }
 }
 ```
@@ -429,11 +429,11 @@ pnpm init
 **packages/testy/src/index.ts**:
 ```typescript
 // Re-export core functionality
-export * from '@cmdr-dev/testy-core';
-export * from '@cmdr-dev/testy-matchers';
+export * from '@grokwich/testy-core';
+export * from '@grokwich/testy-matchers';
 
 // Re-export runtime for direct import if needed
-export { _testy_verify } from '@cmdr-dev/testy-runtime';
+export { _testy_verify } from '@grokwich/testy-runtime';
 
 // Re-export primary functions
 export {
@@ -442,7 +442,7 @@ export {
   expect,
   testy,
   createVerify
-} from '@cmdr-dev/testy-core';
+} from '@grokwich/testy-core';
 
 // Export types
 export type {
@@ -451,7 +451,7 @@ export type {
   VerifyFunction,
   ValidationResult,
   VerificationError
-} from '@cmdr-dev/testy-core';
+} from '@grokwich/testy-core';
 ```
 
 ## Future Phases
@@ -495,7 +495,7 @@ pnpm clean
 pnpm turbo run build --watch
 
 # Run specific package test
-pnpm --filter @cmdr-dev/testy-core test
+pnpm --filter @grokwich/testy-core test
 ```
 
 ### Publishing Process

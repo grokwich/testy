@@ -16,7 +16,7 @@
         "clean:turbo": "find . -name '.turbo' -type d -prune -exec rm -rf '{}' +",
         "clean:mess": "node scripts/clean-generated.cjs",
         "lint": "turbo run lint",
-        "demo": "pnpm build && pnpm --filter @cmdr-dev/testy-example-checkout demo",
+        "demo": "pnpm build && pnpm --filter @grokwich/testy-example-checkout demo",
         "cloc": "npx cloc . --exclude-list-file=.gitignore --exclude-dir=node_modules,.git"
     },
     "devDependencies": {

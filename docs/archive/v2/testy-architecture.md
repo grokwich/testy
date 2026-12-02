@@ -127,15 +127,15 @@ graph TD
 
 ### Package Names and Structure
 
-- `@cmdr-dev/testy` - Main package that users install
+- `@grokwich/testy` - Main package that users install
 - Internal packages (not published independently):
-  - `@cmdr-dev/testy-core`
-  - `@cmdr-dev/testy-matchers`
-  - `@cmdr-dev/testy-babel-plugin`
-  - `@cmdr-dev/testy-runtime`
-  - `@cmdr-dev/testy-cli`
-  - `@cmdr-dev/testy-test-utils`
-  - `@cmdr-dev/testy-babel-plugin-test`
+  - `@grokwich/testy-core`
+  - `@grokwich/testy-matchers`
+  - `@grokwich/testy-babel-plugin`
+  - `@grokwich/testy-runtime`
+  - `@grokwich/testy-cli`
+  - `@grokwich/testy-test-utils`
+  - `@grokwich/testy-babel-plugin-test`
 
 ## Core API Design
 
@@ -348,22 +348,22 @@ The typing strategy ensures:
 
 ## Distribution Strategy
 
-Testy is published to npm under the `@cmdr-dev` organization namespace:
+Testy is published to npm under the `@grokwich` organization namespace:
 
 1. Main package:
-   - `@cmdr-dev/testy` - Comprehensive package with all functionality
+   - `@grokwich/testy` - Comprehensive package with all functionality
 
 2. Internal packages (not published separately):
-   - `@cmdr-dev/testy-core`
-   - `@cmdr-dev/testy-matchers`
-   - `@cmdr-dev/testy-babel-plugin`
-   - `@cmdr-dev/testy-runtime`
-   - `@cmdr-dev/testy-cli`
-   - `@cmdr-dev/testy-test-utils`
-   - `@cmdr-dev/testy-babel-plugin-test`
+   - `@grokwich/testy-core`
+   - `@grokwich/testy-matchers`
+   - `@grokwich/testy-babel-plugin`
+   - `@grokwich/testy-runtime`
+   - `@grokwich/testy-cli`
+   - `@grokwich/testy-test-utils`
+   - `@grokwich/testy-babel-plugin-test`
 
 This approach provides:
-- Simple installation experience for users: `npm install @cmdr-dev/testy`
+- Simple installation experience for users: `npm install @grokwich/testy`
 - Clean internal code organization
 - Easy maintenance and evolution of the codebase
 

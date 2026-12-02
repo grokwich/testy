@@ -7,9 +7,9 @@
  */
 
 import { beforeEach, describe, expect, it } from 'vitest';
-import { overrideTestyConfig, resetConfig } from '@cmdr-dev/testy-shared';
-import { hasAnsiColors, stripAnsi, extractAnsiCodes } from '@cmdr-dev/testy-test-utils';
-import { GraphFormatter } from '@cmdr-dev/testy-runtime';
+import { overrideTestyConfig, resetConfig } from '@grokwich/testy-shared';
+import { hasAnsiColors, stripAnsi, extractAnsiCodes } from '@grokwich/testy-test-utils';
+import { GraphFormatter } from '@grokwich/testy-runtime';
 import { expectTransformEvalToThrowValidationError } from '../validation-testing.js';
 
 describe('GraphFormatter V2', () => {
@@ -285,10 +285,6 @@ describe('GraphFormatter V2', () => {
 
             const result = GraphFormatter.format(error);
 
-            console.log('\n🔍 GraphFormatter V2 Tree Structure Output:');
-            console.log('─'.repeat(60));
-            console.log(result);
-            console.log('─'.repeat(60));
 
             expect(result).toContain('FAILED: User Grace must meet all requirements');
             expect(result).toContain('testy(ctx.ageValid && ctx.statusValid && ctx.verified)');
@@ -354,10 +350,6 @@ describe('GraphFormatter V2', () => {
 
             const result = GraphFormatter.format(error);
 
-            console.log('\n🔍 GraphFormatter V2 Color Output:');
-            console.log('─'.repeat(60));
-            console.log(result);
-            console.log('─'.repeat(60));
 
             // Verify colors are present
             expect(hasAnsiColors(result)).toBe(true);
@@ -376,9 +368,6 @@ describe('GraphFormatter V2', () => {
             const lines = result.split('\n');
             const failedLine = lines[0]; // First line should be "FAILED: <message>"
 
-            console.log('\n🔍 FAILED Line Analysis:');
-            console.log('Raw FAILED line:', JSON.stringify(failedLine));
-            console.log('Has ANSI in FAILED line:', hasAnsiColors(failedLine));
 
             // Test template variable coloring specifically in the FAILED message line
             expect(failedLine).toMatch(/\u001b\[33mHenry/); // Yellow "Henry" in message
@@ -463,10 +452,6 @@ describe('GraphFormatter V2', () => {
 
             const result = GraphFormatter.format(error);
 
-            console.log('\n🔍 GraphFormatter V2 vs DefaultFormatter Comparison:');
-            console.log('─'.repeat(60));
-            console.log(result);
-            console.log('─'.repeat(60));
 
             // Verify GraphFormatter's tree structure
             const plainResult = stripAnsi(result);

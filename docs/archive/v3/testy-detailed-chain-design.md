@@ -6,7 +6,7 @@ The verification chain system provides a fluent API for building verifications w
 
 ## System Architecture
 
-### 1. Chain Building Layer (`@cmdr-dev/testy-core`)
+### 1. Chain Building Layer (`@grokwich/testy-core`)
 
 The chain building layer provides the core interfaces and classes for constructing verification chains:
 
@@ -32,7 +32,7 @@ class VerifyChainBuilder<T> implements VerifyChain<T> {
 }
 ```
 
-### 2. Expression Building Layer (`@cmdr-dev/testy-babel-plugin`)
+### 2. Expression Building Layer (`@grokwich/testy-babel-plugin`)
 
 The expression building layer handles converting expressions into AST nodes and evaluator functions:
 
@@ -48,7 +48,7 @@ interface ExpressionBuilder {
 }
 ```
 
-### 3. Chain Transformation Layer (`@cmdr-dev/testy-babel-plugin`)
+### 3. Chain Transformation Layer (`@grokwich/testy-babel-plugin`)
 
 The transformation layer converts chain data into the final VerifyInput structure:
 

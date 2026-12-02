@@ -6,7 +6,7 @@
  */
 
 import * as t from '@babel/types';
-import { TestyTarget } from '@cmdr-dev/testy-core';
+import { TestyTarget } from '@grokwich/testy-core';
 
 /**
  * Create the final __testy_validate() call with the given testy target.

@@ -4,7 +4,7 @@
 
 import { declare } from '@babel/helper-plugin-utils';
 import * as t from '@babel/types';
-import { getLogger, getInstanceConfig } from '@cmdr-dev/testy-shared';
+import { getLogger, getInstanceConfig } from '@grokwich/testy-shared';
 
 // Import from our layered architecture
 import { initConfig, isTestyCall } from '../layer2/ast-finder.js';
@@ -70,7 +70,7 @@ function getCalleeName(callee: t.Node): string | null {
 
 /**
  * The configured name of the instance being called, for build-time config lookups:
- * - `import { testy as check } from '@cmdr-dev/testy'` -> 'testy' (the imported name)
+ * - `import { testy as check } from '@grokwich/testy'` -> 'testy' (the imported name)
  * - `const check = createTesty({ name: 'testy' })`     -> 'testy' (the createTesty name)
  * - otherwise the name used at the call site.
  */
@@ -198,7 +198,7 @@ export default declare((api: BabelAPI, opts: PluginOptions) => {
                     }
 
                     // Create import for __testy_validate if it doesn't exist
-                    const runtimeImport = '@cmdr-dev/testy-runtime'
+                    const runtimeImport = '@grokwich/testy-runtime'
 
                     // Determine module format to use
                     let moduleFormat = options.moduleFormat || DEFAULT_OPTIONS.moduleFormat;

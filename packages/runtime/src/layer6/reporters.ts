@@ -2,7 +2,7 @@
  * Built-in reporters for validation failures.
  */
 
-import type { Reporter, ValidationError } from '@cmdr-dev/testy-core';
+import type { Reporter, ValidationError } from '@grokwich/testy-core';
 
 /**
  * Fail-fast reporter - prints the formatted failure to stderr and throws the error.

@@ -16,7 +16,7 @@ import {
     TestyAST,
     TransformationError,
     UserError
-} from '@cmdr-dev/testy-core';
+} from '@grokwich/testy-core';
 import { createExprNode } from '../utils/test-helpers.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExprNodes } from '../layer3/expr-generator.js'
@@ -543,8 +543,8 @@ describe('L4: Testy Target Builder', () => {
                 with: []
             } as TestyAST;
 
-            // Mock console methods
-            console.error = vi.fn();
+            // Silence and observe the error report (restored in afterEach)
+            vi.spyOn(console, 'error').mockImplementation(() => {});
 
             // Should not throw but return placeholder
             const result = buildTestyTarget(testyAST, {} as ExprNodes, [], true);
@@ -567,8 +567,8 @@ describe('L4: Testy Target Builder', () => {
                 with: []
             };
 
-            // Mock console methods
-            console.error = vi.fn();
+            // Silence and observe the error report (restored in afterEach)
+            vi.spyOn(console, 'error').mockImplementation(() => {});
 
             // Create verify nodes with a cycle to trigger internal error
             const testyNodes: ExprNodes = {
@@ -746,8 +746,11 @@ describe('L4: Testy Target Builder', () => {
                 with: []
             } as TestyAST;
 
+            vi.spyOn(console, 'error').mockImplementation(() => {});
+
             // Should not throw when suppressErrors is true
             const testyTarget = compileTestyAST(testyAST, true);
+            expect(console.error).toHaveBeenCalled();
 
             // Should return a placeholder
             expect(testyTarget).toBeDefined();

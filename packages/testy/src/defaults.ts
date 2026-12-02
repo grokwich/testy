@@ -6,8 +6,8 @@
  * - testy(): Development assertions (disabled in production)
  */
 
-import { createTesty } from '@cmdr-dev/testy-core';
-import { getInstanceConfig } from '@cmdr-dev/testy-shared';
+import { createTesty } from '@grokwich/testy-core';
+import { getInstanceConfig } from '@grokwich/testy-shared';
 
 /**
  * Production-safe assertions that remain active even in production builds.
@@ -15,7 +15,7 @@ import { getInstanceConfig } from '@cmdr-dev/testy-shared';
  *
  * @example
  * ```javascript
- * import { assert } from '@cmdr-dev/testy';
+ * import { assert } from '@grokwich/testy';
  *
  * assert(userId && typeof userId === 'string')
  *     .msg("User ID must be valid string")
@@ -37,7 +37,7 @@ export const assert = createTesty({
  *
  * @example
  * ```javascript
- * import { testy } from '@cmdr-dev/testy';
+ * import { testy } from '@grokwich/testy';
  *
  * testy(validateComplexBusinessRules(order))
  *     .msg("Complex business validation failed")

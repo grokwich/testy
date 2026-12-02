@@ -8,7 +8,7 @@ import chalk from 'chalk';
 import * as path from 'path';
 import { transformFiles, printSummary, TransformConfig } from './transform.js';
 import { generateConfig, ConfigGeneratorOptions } from './config-generator.js';
-import { getLogger, LogLevel, resetConfig } from '@cmdr-dev/testy-shared';
+import { getLogger, LogLevel, resetConfig } from '@grokwich/testy-shared';
 
 const logger = getLogger('testy-cli', LogLevel.INFO);
 
@@ -140,7 +140,7 @@ export function createProgram(): Command {
                     .replace(/\.ts$/, '.js');
                 const importAttr = importPath.endsWith('.json') ? " with { type: 'json' }" : '';
                 console.log(`\n  ${chalk.yellow(`import config from '${importPath}'${importAttr};`)}`);
-                console.log(`  ${chalk.yellow(`import { overrideTestyConfig } from '@cmdr-dev/testy-shared';`)}`);
+                console.log(`  ${chalk.yellow(`import { overrideTestyConfig } from '@grokwich/testy-shared';`)}`);
                 console.log(`  ${chalk.yellow(`overrideTestyConfig(config.runtime);`)}`);
 
             } catch (error: any) {

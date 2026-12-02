@@ -6,7 +6,7 @@
  */
 
 import { TestyDSL, TestyConfig } from './types.js';
-import { getLogger, registerInstance, getInstanceConfig } from '@cmdr-dev/testy-shared';
+import { getLogger, registerInstance, getInstanceConfig } from '@grokwich/testy-shared';
 
 // Module logger
 const logger = getLogger('core:testy-dsl');
@@ -42,7 +42,7 @@ export function testy(_predicateExpr: any): TestyDSL {
             '1. Babel plugin not configured in your build process\n' +
             '2. Testy call not recognized due to naming/import pattern\n\n' +
             'Make sure your calls follow one of these patterns:\n\n' +
-            '1. Created from the official package: import { createTesty } from "@cmdr-dev/testy"\n' +
+            '1. Created from the official package: import { createTesty } from "@grokwich/testy"\n' +
             '   const assert = createTesty()\n' +
             '   assert(condition)\n\n' +
             '2. Created from your custom factory: import { getTesty } from "./validation/testy"\n' +

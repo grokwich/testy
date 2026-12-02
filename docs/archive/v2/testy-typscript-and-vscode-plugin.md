@@ -271,7 +271,7 @@ function getCompletionsInVerifyExpression(
 ### NPM Package
 
 ```bash
-npm install --save-dev @cmdr-dev/testy-typescript-plugin
+npm install --save-dev @grokwich/testy-typescript-plugin
 ```
 
 ### TypeScript Configuration
@@ -282,7 +282,7 @@ npm install --save-dev @cmdr-dev/testy-typescript-plugin
   "compilerOptions": {
     "plugins": [
       {
-        "name": "@cmdr-dev/testy-typescript-plugin"
+        "name": "@grokwich/testy-typescript-plugin"
       }
     ]
   }
@@ -295,7 +295,7 @@ npm install --save-dev @cmdr-dev/testy-typescript-plugin
 // .vscode/settings.json
 {
   "typescript.tsserver.pluginPaths": [
-    "node_modules/@cmdr-dev/testy-typescript-plugin"
+    "node_modules/@grokwich/testy-typescript-plugin"
   ],
   "typescript.enablePromptUseWorkspaceTsdk": true
 }
@@ -366,7 +366,7 @@ Enable plugin debugging in VS Code:
       "protocol": "inspector",
       "port": 7777,
       "sourceMaps": true,
-      "outFiles": ["${workspaceFolder}/node_modules/@cmdr-dev/testy-typescript-plugin/dist/**/*.js"]
+      "outFiles": ["${workspaceFolder}/node_modules/@grokwich/testy-typescript-plugin/dist/**/*.js"]
     }
   ]
 }

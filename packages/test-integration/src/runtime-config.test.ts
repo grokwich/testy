@@ -5,10 +5,10 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { transformSync } from '@babel/core';
-import testyPlugin from '@cmdr-dev/testy-babel-plugin';
-import { createTesty, ValidationError } from '@cmdr-dev/testy-core';
-import { overrideTestyConfig, resetConfig, setTestyEnvironment } from '@cmdr-dev/testy-shared';
-import { __testy_validate } from '@cmdr-dev/testy-runtime';
+import testyPlugin from '@grokwich/testy-babel-plugin';
+import { createTesty, ValidationError } from '@grokwich/testy-core';
+import { overrideTestyConfig, resetConfig, setTestyEnvironment } from '@grokwich/testy-shared';
+import { __testy_validate } from '@grokwich/testy-runtime';
 
 function transform(code: string): string {
     return transformSync(code, {
@@ -27,7 +27,7 @@ function run(code: string, extra: Record<string, unknown> = {}): unknown {
 }
 
 const FAILING = `
-    import { createTesty } from '@cmdr-dev/testy';
+    import { createTesty } from '@grokwich/testy';
     const check = createTesty({ name: 'check', reporter, formatter });
     const x = 1;
     check(x > 5).msg("x must exceed 5");
@@ -85,7 +85,7 @@ describe('Runtime configuration', () => {
         overrideTestyConfig({ format: { formatter: 'graph' } });
 
         run(`
-            import { createTesty } from '@cmdr-dev/testy';
+            import { createTesty } from '@grokwich/testy';
             const check = createTesty({ name: 'check', reporter });
             const order = null;
             check(order && order.id).with("order", order);
@@ -93,9 +93,9 @@ describe('Runtime configuration', () => {
         expect(reports[0]).toContain('order');
     });
 
-    it('recognizes createTesty imported from @cmdr-dev/testy-core', () => {
+    it('recognizes createTesty imported from @grokwich/testy-core', () => {
         expect(transform(`
-            import { createTesty } from '@cmdr-dev/testy-core';
+            import { createTesty } from '@grokwich/testy-core';
             const check = createTesty();
             check(x > 5);
         `)).toContain('__testy_validate(');
@@ -103,7 +103,7 @@ describe('Runtime configuration', () => {
 
     it('applies environment changes made after the instance was created', () => {
         const code = `
-            import { createTesty } from '@cmdr-dev/testy';
+            import { createTesty } from '@grokwich/testy';
             const testy = createTesty({ name: 'testy' });
             const x = 1;
             setEnv('production');      // production: testy is 'erased' -> skipped at runtime
@@ -115,7 +115,7 @@ describe('Runtime configuration', () => {
     it("erases calls at build time when the build environment says 'erased'", () => {
         setTestyEnvironment('production');
         const out = transform(`
-            import { assert, testy } from '@cmdr-dev/testy';
+            import { assert, testy } from '@grokwich/testy';
             testy(x > 5).msg("dev-only check");
             assert(y > 0);
         `);
@@ -127,7 +127,7 @@ describe('Runtime configuration', () => {
     it('erases by configured instance name, not the call-site name', () => {
         setTestyEnvironment('production');
         const out = transform(`
-            import { createTesty, testy as devCheck } from '@cmdr-dev/testy';
+            import { createTesty, testy as devCheck } from '@grokwich/testy';
             const check = createTesty({ name: 'testy' });
             const guard = createTesty({ name: 'assert' });
             check(a > 0);
@@ -145,7 +145,7 @@ describe('Runtime configuration', () => {
         overrideTestyConfig({ format: { formatter: 'graph' } });
 
         run(`
-            import { createTesty } from '@cmdr-dev/testy';
+            import { createTesty } from '@grokwich/testy';
             const assert = createTesty({ name: 'assert', reporter });
             const order = { id: "A-1", items: [{ sku: "KB", qty: 1 }], total: 0 };
             assert(order.total > 0 && order.items.length > 0).with("id", order.id);
@@ -164,7 +164,7 @@ describe('Runtime configuration', () => {
         overrideTestyConfig({ format: { formatter: 'graph', colors: false } });
 
         run(`
-            import { createTesty } from '@cmdr-dev/testy';
+            import { createTesty } from '@grokwich/testy';
             const check = createTesty({ name: 'check', reporter });
             const items = []; const user = null;
             check(items.length === 0 && user && user.active);
@@ -178,5 +178,32 @@ describe('Runtime configuration', () => {
         expect(emptyItems).toMatch(/items\.length > 0 = false ❌$/m);
         expect(emptyItems).not.toMatch(/items\.length = 0 ❌/);
         expect(emptyItems).not.toContain('-1 = -1');
+    });
+
+    it('puts the failure report in the stack of a thrown error and keeps its data out of the dump', () => {
+        overrideTestyConfig({ format: { colors: false } });
+        let caught: ValidationError | undefined;
+        try {
+            run(`
+                import { createTesty } from '@grokwich/testy';
+                const testy = createTesty({ name: 'testy' });
+                const greeting = "Hello";
+                testy(greeting === "Hi");
+            `);
+        } catch (error) {
+            caught = error as ValidationError;
+        }
+
+        expect(caught).toBeInstanceOf(ValidationError);
+        const stack = caught!.stack ?? '';
+        expect(stack).toMatch(/^ValidationError: Test validation failed\n/);
+        expect(stack).toContain('greeting → "Hello"');
+        expect(stack.indexOf('greeting → "Hello"')).toBeLessThan(stack.indexOf('    at '));
+
+        // Readable, but not enumerable: Node does not print them for an uncaught error
+        expect(caught!.results[1]).toBe(false);
+        expect(caught!.context).toEqual({});
+        expect(Object.keys(caught!)).not.toContain('failedTarget');
+        expect(Object.keys(caught!)).not.toContain('results');
     });
 });

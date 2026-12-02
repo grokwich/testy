@@ -4,8 +4,8 @@
  */
 
 import { beforeEach, describe, expect, it } from 'vitest';
-import { overrideTestyConfig, resetConfig } from '@cmdr-dev/testy-shared';
-import { DefaultFormatter, GraphFormatter } from '@cmdr-dev/testy-runtime';
+import { overrideTestyConfig, resetConfig } from '@grokwich/testy-shared';
+import { DefaultFormatter, GraphFormatter } from '@grokwich/testy-runtime';
 import { expectTransformEvalToSucceed, expectTransformEvalToThrowValidationError } from './validation-testing.js';
 
 describe('Short-circuit evaluation', () => {

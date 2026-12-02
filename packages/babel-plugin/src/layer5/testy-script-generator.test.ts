@@ -8,7 +8,7 @@
  */
 
 import * as t from '@babel/types';
-import { TestyTarget } from '@cmdr-dev/testy-core';
+import { TestyTarget } from '@grokwich/testy-core';
 import { describe, expect, it } from 'vitest';
 import { generateValidateCall } from './testy-script-generator.js';
 

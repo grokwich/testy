@@ -13,8 +13,8 @@ import {
     ExpressionSyntaxError,
     TransformationError,
     UnexpectedError
-} from '@cmdr-dev/testy-core';
-import { getLogger } from '@cmdr-dev/testy-shared';
+} from '@grokwich/testy-core';
+import { getLogger } from '@grokwich/testy-shared';
 
 // Module logger
 const logger = getLogger('babel-plugin:error-handling');

@@ -7,8 +7,8 @@
 
 import * as t from '@babel/types';
 import { NodePath } from '@babel/traverse';
-import { getLogger } from '@cmdr-dev/testy-shared';
-import { TestyAST, TestyError, DslSyntaxError } from '@cmdr-dev/testy-core';
+import { getLogger } from '@grokwich/testy-shared';
+import { TestyAST, TestyError, DslSyntaxError } from '@grokwich/testy-core';
 
 // Module logger
 const logger = getLogger('babel-plugin:babel-to-testy-ast');

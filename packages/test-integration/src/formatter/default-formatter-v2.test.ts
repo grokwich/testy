@@ -6,9 +6,9 @@
  */
 
 import { beforeEach, describe, expect, it } from 'vitest';
-import { overrideTestyConfig, resetConfig } from '@cmdr-dev/testy-shared';
-import { hasAnsiColors } from '@cmdr-dev/testy-test-utils';
-import { DefaultFormatter } from '@cmdr-dev/testy-runtime';
+import { overrideTestyConfig, resetConfig } from '@grokwich/testy-shared';
+import { hasAnsiColors } from '@grokwich/testy-test-utils';
+import { DefaultFormatter } from '@grokwich/testy-runtime';
 import { expectTransformEvalToThrowValidationError } from '../validation-testing.js';
 
 describe('DefaultFormatter V2', () => {
@@ -347,10 +347,6 @@ describe('DefaultFormatter V2', () => {
 
             const result = DefaultFormatter.format(error);
 
-            console.log('\n🔍 DefaultFormatter V2 Step-by-Step Output:');
-            console.log('─'.repeat(60));
-            console.log(result);
-            console.log('─'.repeat(60));
 
             // Verify the step-by-step structure
             expect(result).toContain('FAILED: User Frank must be 18+ and active (current: age 17, status pending)');

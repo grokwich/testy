@@ -28,7 +28,7 @@ describe('isTestyCall', () => {
 
     it('identifies official package factory results', () => {
         expect(classify(`
-            import { createTesty } from '@cmdr-dev/testy';
+            import { createTesty } from '@grokwich/testy';
             const check = createTesty();
             check(x > 5);
         `)).toMatchObject({ check: true });
@@ -36,7 +36,7 @@ describe('isTestyCall', () => {
 
     it('identifies conventional instances, including aliases', () => {
         expect(classify(`
-            import { assert, testy as devCheck } from '@cmdr-dev/testy';
+            import { assert, testy as devCheck } from '@grokwich/testy';
             assert(x > 5);
             devCheck(x > 5);
         `)).toMatchObject({ assert: true, devCheck: true });

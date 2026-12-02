@@ -42,9 +42,9 @@ export const consoleWriter: LogWriter = {
     write(formatted: string, level: LogLevel, meta?: Record<string, any>): void {
         const consoleMethod = (console[level as keyof Console] as (...args: unknown[]) => void) || console.log;
 
+        // Details go to the same stream as the message (stderr for warn and error)
         if (meta) {
-            consoleMethod(formatted);
-            console.dir(meta, { depth: null });
+            consoleMethod(formatted, meta);
         } else {
             consoleMethod(formatted);
         }

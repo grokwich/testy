@@ -14,4 +14,4 @@ export {
 export { ExprNodes };
 
 // Re-export ExprNodes type
-import { ExprNodes } from '@cmdr-dev/testy-core';
+import { ExprNodes } from '@grokwich/testy-core';

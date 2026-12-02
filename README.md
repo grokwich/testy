@@ -2,11 +2,55 @@
 
 **Assertions that explain themselves.** Testy is a design-by-contract library for TypeScript and JavaScript. You write ordinary boolean expressions, and a Babel plugin compiles each one so that a failed check reports the value of every sub-expression, not just `false`.
 
-![TypeScript](https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&logoColor=white)
-![Node](https://img.shields.io/badge/Node-22-339933?logo=node.js&logoColor=white)
-![Babel plugin](https://img.shields.io/badge/Babel-plugin-f9dc3e?logo=babel&logoColor=black)
-![Tests](https://img.shields.io/badge/tests-vitest-6e9f18?logo=vitest&logoColor=white)
-![License: MIT](https://img.shields.io/badge/license-MIT-blue)
+<p>
+  <img src="https://img.shields.io/badge/TypeScript-5-3178c6?logo=typescript&amp;logoColor=white" alt="TypeScript">
+  <img src="https://img.shields.io/badge/Node-22-339933?logo=node.js&amp;logoColor=white" alt="Node">
+  <img src="https://img.shields.io/badge/Babel-plugin-f9dc3e?logo=babel&amp;logoColor=black" alt="Babel plugin">
+  <img src="https://img.shields.io/badge/tests-vitest-6e9f18?logo=vitest&amp;logoColor=white" alt="Tests">
+  <img src="https://img.shields.io/badge/license-MIT-blue" alt="License: MIT">
+  <img src="https://img.shields.io/badge/status-experimental-orange" alt="Status: experimental">
+</p>
+
+> **Experimental.** Testy has not yet had enough real-world use to be relied on in production. Everything documented here is implemented, and the full test suite passes cleanly, but expect rough edges. See [Status and roadmap](#status-and-roadmap).
+
+### Hello, world
+
+```js
+import { testy } from '@grokwich/testy';
+
+const greeting = "Hello";
+const name = "World";
+
+testy(greeting + ", " + name === "Hello, Testy");
+```
+
+Compile it with the Babel plugin (or `testy-cli transform`, see [Quick start](#quick-start)) and run it with `TESTY_ENV=local`, the built-in environment that selects the tree view. The uncaught error shows every sub-expression and its value (Node output, trimmed):
+
+```text
+ValidationError: Test validation failed
+
+FAILED: Test validation failed
+at hello.js:6:1
+
+testy(greeting + ", " + name === "Hello, Testy")  ❌
+    └─ greeting + ", " + name = "Hello, World"
+           └─ greeting + ", " = "Hello, "
+                  └─ greeting = "Hello"
+           └─ name = "World"
+
+    at hello.js:6:1
+```
+
+Without `TESTY_ENV=local`, the same report is printed as a numbered step list.
+
+### A real-world check
+
+The hello world used a bare expression. Two optional calls turn a failure into a report someone else can act on:
+
+- **`.msg(template)`** sets the headline of the report, the `FAILED:` line. It must be a string literal; values go in through `#{name}` placeholders.
+- **`.with(name, value)`** names a value. It fills the matching `#{name}` in the message, gets its own section in the report, and is available as `ctx.name` in a [context arrow](#check-values-you-named-with-a-context-arrow).
+
+Why `.with()` instead of a template literal like `` `Coupon ${coupon.code}` ``? The message is checked at build time: the Babel plugin reads the template and fails the build if a `#{name}` has no matching `.with()`, so a broken message never ships. And each `.with()` value is compiled like the check itself, so the report shows the code that produced it (`with("max", MAX_DISCOUNT * 100 + "%")`) next to its value. `.with()` values are evaluated on every call, before the check, so keep them cheap.
 
 ```js
 testy(coupon.percent > 0 && coupon.percent <= MAX_DISCOUNT)
@@ -14,6 +58,8 @@ testy(coupon.percent > 0 && coupon.percent <= MAX_DISCOUNT)
     .with("code", coupon.code)
     .with("max", MAX_DISCOUNT * 100 + "%");
 ```
+
+This is the checkout example in [`examples/checkout`](examples/checkout), run with `pnpm demo`, which uses the tree view:
 
 <p align="center">
   <img src="docs/images/failure-report.svg" alt="Testy failure report: every sub-expression of the failed check with its value, a skipped operand marked as not evaluated" width="640">
@@ -25,6 +71,7 @@ Every failure answers *which part* was wrong and *what the values were*: the rig
 
 ## Contents
 
+- [Why I built Testy](#why-i-built-testy)
 - [Why Testy](#why-testy)
 - [Quick start](#quick-start)
 - [How-to](#how-to)
@@ -33,6 +80,18 @@ Every failure answers *which part* was wrong and *what the values were*: the rig
 - [Documentation](#documentation)
 - [Development](#development)
 - [Status and roadmap](#status-and-roadmap)
+- [Acknowledgments](#acknowledgments)
+- [License](#license)
+
+## Why I built Testy
+
+I'm a big supporter of the **Fail Fast** philosophy, as described in Jim Shore's article [*Fail Fast*](https://martinfowler.com/ieeeSoftware/failFast.pdf). A system that fails immediately and visibly, at the point where an assumption breaks, is far easier to debug and far more trustworthy than one that carries on with bad data and fails somewhere else, later, for reasons nobody can reconstruct. The catch is that a fail-fast check is only as useful as the message it leaves behind: a bare `assertion failed` sends you back to the debugger.
+
+Testy is intended to be a simple library that makes these principles cheap to apply: write the expectation as a plain expression, and let a failure explain itself. That is why `fail-fast` is Testy's default mode, and why every failure reports the value of each sub-expression.
+
+Whether assertions belong in production is a long-running debate. Groovy's power assert is always on; Java's `assert` is disabled at runtime unless the JVM is started with `-ea`. The most common objection is cost: evaluating checks on every call in production. Testy's answer is to let each check choose. `assert()` is always on: it runs in every environment, production included, for the contracts you never want to stop enforcing. `testy()` runs only outside production: a production build removes the `testy(...)` call from the compiled code, so it has zero runtime cost there.
+
+When I started working with Claude 3, Testy grew into two things at once: a power-assert library for JavaScript and TypeScript, and a training project for working with coding agents. The agent is held to the same standard as the library: every example in these docs is generated from a real run, and nothing is committed without the lib testing green.
 
 ## Why Testy
 
@@ -70,6 +129,7 @@ with("id", order.id):
 - **Real JavaScript semantics.** Evaluation is lazy: `&&`, `||`, `??` and `a ? b : c` short-circuit, so guard expressions like `user && user.email` behave as they do in plain code. Skipped operands are shown as `(not evaluated)`.
 - **Readable messages.** `.msg("Order #{id} ...")` templates are filled from named `.with()` values, and every named value is listed in the report.
 - **Mistakes fail the build, not production.** A `#{var}` with no matching `.with()`, or a malformed call, stops the Babel build with a code frame pointing at the line.
+- **Always-on or zero-cost: you choose per check.** `assert()` runs in every environment, development, test and production alike; `testy()` runs everywhere except production, and is removed from production builds entirely, so it costs nothing there. This settles the usual objection to production assertions (see [below](#choose-assert-every-environment-production-included-or-testy-non-production-only)).
 - **Production modes per instance.** `fail-fast`, `report-fast` (log and continue), `disabled`, or `erased`, which removes the check from the compiled output entirely.
 - **Pluggable output.** Two built-in formatters, ANSI colors that switch off automatically when output is not a terminal, and custom formatters and reporters, for example to send failures to your monitoring.
 - **Precise call detection.** Only calls bound to Testy instances are transformed; an unrelated `assert` from another library is left alone.
@@ -94,22 +154,22 @@ TESTY_ENV=production pnpm demo   # testy() checks erased, assert() logs and cont
 > The packages are not on npm yet. Until they are published, run them from this repository as shown above. The setup below is what a project needs once they are.
 
 ```bash
-npm install @cmdr-dev/testy
-npm install --save-dev @cmdr-dev/testy-babel-plugin
+npm install @grokwich/testy
+npm install --save-dev @grokwich/testy-babel-plugin
 ```
 
 Add the plugin to your Babel config:
 
 ```json
 {
-  "plugins": ["@cmdr-dev/testy-babel-plugin"]
+  "plugins": ["@grokwich/testy-babel-plugin"]
 }
 ```
 
 Write a check:
 
 ```js
-import { assert, testy } from '@cmdr-dev/testy';
+import { assert, testy } from '@grokwich/testy';
 
 export function ship(order) {
     testy(order.weight > 0 && order.weight < 30)
@@ -127,14 +187,130 @@ npx testy-cli transform 'src/**/*.js' --output dist
 
 ## How-to
 
-### Choose `assert` or `testy`
+### Choose `assert` (every environment, production included) or `testy` (non-production only)
 
-Both work the same way. They differ in what the built-in `production` environment does with them:
+Should assertions run in production? Groovy says yes (power asserts are always on); Java says no by default (`assert` is skipped unless the JVM runs with `-ea`), mostly because of the cost of evaluating checks on every call. Testy does not force one answer: it ships two ready-made instances. They are written the same way and behave the same way in development, where both fail fast; they differ in production:
 
 | Instance | Use for | Development | `TESTY_ENV=production` |
 |---|---|---|---|
-| `assert` | invariants that must hold in production | throws on failure | logs the report and continues (`report-fast`) |
-| `testy` | development and test-time checks | throws on failure | removed from the build (`erased`) |
+| `assert` | **always-on** contracts: runs in every environment, production included | throws on failure | stays in the build; a failure logs the full report and execution continues (`report-fast`) |
+| `testy` | **non-production** checks: runs in development, test and other environments, never in production | throws on failure | the call is physically removed from the compiled code (`erased`): zero production cost |
+
+The mode comes from the active environment, chosen with `TESTY_ENV` or `setTestyEnvironment()` (see [configuration](docs/configuration.md)).
+
+```js
+import { assert, testy } from '@grokwich/testy';
+
+export function withdraw(account, amount) {
+  assert(account.balance >= amount)
+    .msg("Account #{id} cannot cover #{amount}")
+    .with("id", account.id)
+    .with("amount", amount);
+
+  testy(amount % 5 === 0).msg("Amounts are multiples of 5");
+
+  account.balance -= amount;
+}
+```
+
+The Babel plugin compiles each chain into a call to the runtime. What it emits depends on the build environment. Condensed (`…` stands for the generated node table, shown in full below):
+
+**Development build** (`TESTY_ENV` not set): both checks are compiled and evaluated.
+
+```js
+export function withdraw(account, amount) {
+  __testy_validate({ testy: { code: "account.balance >= amount", … }, …, instance: assert });
+  __testy_validate({ testy: { code: "amount % 5 === 0", … }, …, instance: testy });
+  account.balance -= amount;
+}
+```
+
+**Production build** (`TESTY_ENV=production`): the `assert(...)` check stays; the `testy(...)` call is gone from the output, so there is nothing left to evaluate.
+
+```js
+export function withdraw(account, amount) {
+  __testy_validate({ testy: { code: "account.balance >= amount", … }, …, instance: assert });
+  account.balance -= amount;
+}
+```
+
+As a diff from the development build to the production build:
+
+```diff
+ export function withdraw(account, amount) {
+   __testy_validate({ testy: { code: "account.balance >= amount", … }, …, instance: assert });
+-  __testy_validate({ testy: { code: "amount % 5 === 0", … }, …, instance: testy });
+   account.balance -= amount;
+ }
+```
+
+<details>
+<summary>Full production output</summary>
+
+```js
+import { __testy_validate } from "@grokwich/testy-runtime";
+import { assert, testy } from '@grokwich/testy';
+export function withdraw(account, amount) {
+  __testy_validate({
+    testy: {
+      code: "account.balance >= amount",
+      loc: [4, 9],
+      nodes: {
+        1: [null, null, (ctx, res) => res[2] >= res[4]],
+        2: [1, [0, 15], (ctx, res) => res[3].balance],
+        3: [2, [0, 7], (ctx, res) => account],
+        4: [1, [19, 6], (ctx, res) => amount]
+      }
+    },
+    with: [{
+      name: "id",
+      code: "account.id",
+      loc: [6, 16],
+      nodes: {
+        5: [null, null, (ctx, res) => res[6].id],
+        6: [5, [0, 7], (ctx, res) => account]
+      }
+    }, {
+      name: "amount",
+      code: "amount",
+      loc: [7, 20],
+      nodes: {
+        7: [null, null, (ctx, res) => amount]
+      }
+    }],
+    msg: {
+      template: "Account #{id} cannot cover #{amount}",
+      loc: [5, 9]
+    },
+    instance: assert
+  });
+  account.balance -= amount;
+}
+```
+
+</details>
+
+In production, `withdraw({ id: "AC-7", balance: 40 }, 52)` logs the report and keeps going:
+
+```text
+FAILED: Account AC-7 cannot cover 52
+at src/bank.js:5:3
+
+assert(account.balance >= amount):
+1. account.balance >= amount → false ✗
+2. account.balance → 40
+3. account → {id: "AC-7", balance: 40}
+4. amount → 52
+
+with("id", account.id):
+1. account.id → "AC-7"
+2. account → {id: "AC-7", balance: 40}
+
+with("amount", amount):
+1. amount → 52
+```
+
+To fail fast in production too, create your own instance with a reporter that throws, `createTesty({ name: 'contract', reporter: FailFastReporter })`, or one that alerts your monitoring (see [Create your own instance](#create-your-own-instance)).
 
 ### Add a message and named values
 
@@ -171,7 +347,7 @@ If `customer` is `null`, the check fails with a normal report. `customer.email` 
 ### Create your own instance
 
 ```js
-import { createTesty, LogOnlyReporter } from '@cmdr-dev/testy';
+import { createTesty, LogOnlyReporter } from '@grokwich/testy';
 
 // A named instance with its own reporter: failures are logged, never thrown
 export const contract = createTesty({ name: 'contract', reporter: LogOnlyReporter });
@@ -196,7 +372,7 @@ const monitored = createTesty({
 ### Configure environments and output
 
 ```js
-import { setTestyEnvironment, overrideTestyConfig } from '@cmdr-dev/testy';
+import { setTestyEnvironment, overrideTestyConfig } from '@grokwich/testy';
 
 setTestyEnvironment('production');                        // or set TESTY_ENV=production
 overrideTestyConfig({ format: { formatter: 'graph' } });  // 'default' (steps) or 'graph' (tree)
@@ -282,12 +458,12 @@ The pipeline is split into six layers with typed hand-offs between them (TestyAS
 
 | Package | Role |
 |---|---|
-| `@cmdr-dev/testy` | Public entry point: `assert`, `testy`, `createTesty`, configuration |
-| `@cmdr-dev/testy-babel-plugin` | Compiler: call detection, parsing, node generation, code generation |
-| `@cmdr-dev/testy-runtime` | Lazy evaluation, formatters, reporters |
-| `@cmdr-dev/testy-cli` | `testy-cli transform`, `config init`, `info` |
-| `@cmdr-dev/testy-core` | Shared types, DSL fallback, error classes |
-| `@cmdr-dev/testy-shared` | Configuration, environments, logging, colors |
+| `@grokwich/testy` | Public entry point: `assert`, `testy`, `createTesty`, configuration |
+| `@grokwich/testy-babel-plugin` | Compiler: call detection, parsing, node generation, code generation |
+| `@grokwich/testy-runtime` | Lazy evaluation, formatters, reporters |
+| `@grokwich/testy-cli` | `testy-cli transform`, `config init`, `info` |
+| `@grokwich/testy-core` | Shared types, DSL fallback, error classes |
+| `@grokwich/testy-shared` | Configuration, environments, logging, colors |
 | `test-utils`, `test-integration` | Test helpers and end-to-end suites (private) |
 
 ## Documentation
@@ -316,13 +492,19 @@ See [contributing](docs/contributing.md) for the repository layout and how to ad
 
 ## Status and roadmap
 
-Testy is a working prototype. Everything described above is implemented and tested. Planned:
+Testy is **experimental**. Everything described above is implemented, and the full test suite (230+ tests across every layer, including end-to-end tests that compile and run real code) passes cleanly. It has not yet had enough real-world use to be considered production-ready: try it, but evaluate it before relying on it in production. Planned:
 
 - Publishing the packages to npm
 - Enforcing `.throws()` (it is parsed, but not yet checked at runtime)
 - Array, object and `await` expressions inside checks
 - Loading a project config file (`testy.config.*`) automatically
 
+## Acknowledgments
+
+- **Fail Fast.** Jim Shore's [*Fail Fast*](https://martinfowler.com/ieeeSoftware/failFast.pdf) (IEEE Software, 2004) is the philosophy behind Testy's default mode: stop at the first broken assumption, and say exactly what broke.
+- **Groovy Power Asserts.** The idea of an assertion that prints the value of every sub-expression comes from Groovy's [power assert](https://zetcode.com/groovy/assert/), which makes a failed `assert` explain itself.
+- **Design by Contract.** Bertrand Meyer's [Design by Contract](https://en.wikipedia.org/wiki/Design_by_contract) is the foundation for using runtime assertions to enforce formal expectations (preconditions, postconditions and invariants) as a way to improve software quality and correctness.
+
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Feel free to fork it and make it your own. There is no obligation to send pull requests back.

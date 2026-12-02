@@ -38,7 +38,7 @@ The simplest approach using the extension registry:
 
 ```typescript
 // date-extensions.ts
-import { VerifyExtension, VerifyChain, registerExtension } from '@cmdr-dev/testy';
+import { VerifyExtension, VerifyChain, registerExtension } from '@grokwich/testy';
 
 // Define extension interface for better type hints
 export interface DateVerifyChain<T extends Date> extends VerifyChain<T> {
@@ -120,7 +120,7 @@ For domain-specific classes, you can create specialized verifications that work 
 
 ```typescript
 // user-extensions.ts
-import { VerifyChain, registerExtension, VerifyExtension } from '@cmdr-dev/testy';
+import { VerifyChain, registerExtension, VerifyExtension } from '@grokwich/testy';
 
 // Define a User class
 class User {
@@ -201,7 +201,7 @@ const userVerifyExtension: VerifyExtension<User> = {
 registerExtension(userVerifyExtension);
 
 // Type augmentation for automatic type inference
-declare module '@cmdr-dev/testy' {
+declare module '@grokwich/testy' {
   interface TypedVerifyChain<T> {
     T extends User ? UserVerifyChain<T> : VerifyChain<T>;
   }
@@ -230,7 +230,7 @@ This approach provides seamless typing with no explicit casts required:
 
 ```typescript
 // date-extensions.ts
-import { VerifyChain } from '@cmdr-dev/testy';
+import { VerifyChain } from '@grokwich/testy';
 
 // Define the extension methods
 export interface DateVerifyChain<T extends Date> extends VerifyChain<T> {
@@ -242,7 +242,7 @@ export interface DateVerifyChain<T extends Date> extends VerifyChain<T> {
 }
 
 // Augment the module declaration to add Date handling
-declare module '@cmdr-dev/testy' {
+declare module '@grokwich/testy' {
   // Update TypedVerifyChain for conditional type resolution
   interface TypedVerifyChain<T> {
     T extends Date ? DateVerifyChain<T> : 
@@ -257,7 +257,7 @@ declare module '@cmdr-dev/testy' {
 
 Usage:
 ```typescript
-import { verify } from '@cmdr-dev/testy';
+import { verify } from '@grokwich/testy';
 import './date-extensions'; // Import extension for side effects
 
 function verifyDateRange(date: Date): void {
@@ -309,7 +309,7 @@ function validateUser(user: User): void {
 Another approach is to extend the verify function itself:
 
 ```typescript
-import { verify as baseVerify, VerifyChain } from '@cmdr-dev/testy';
+import { verify as baseVerify, VerifyChain } from '@grokwich/testy';
 
 // Create a specialized verify function with custom type resolution
 export function verify<T>(value: T): ExtendedVerifyChain<T> {
@@ -354,7 +354,7 @@ The extension mechanism can be used for many domains. Here are some examples sho
 
 ```typescript
 // network-extensions.ts
-import { VerifyExtension, VerifyChain, registerExtension } from '@cmdr-dev/testy';
+import { VerifyExtension, VerifyChain, registerExtension } from '@grokwich/testy';
 
 // Define extension interface
 export interface HttpResponseVerifyChain<T extends Response> extends VerifyChain<T> {
@@ -438,7 +438,7 @@ const httpResponseExtension: VerifyExtension<Response> = {
 registerExtension(httpResponseExtension);
 
 // Type augmentation
-declare module '@cmdr-dev/testy' {
+declare module '@grokwich/testy' {
   interface TypedVerifyChain<T> {
     T extends Response ? HttpResponseVerifyChain<T> : VerifyChain<T>;
   }
@@ -468,7 +468,7 @@ async function testEndpoint() {
 
 ```typescript
 // collection-extensions.ts
-import { VerifyExtension, VerifyChain, registerExtension } from '@cmdr-dev/testy';
+import { VerifyExtension, VerifyChain, registerExtension } from '@grokwich/testy';
 
 export interface CollectionVerifyChain<T extends any[]> extends VerifyChain<T> {
   isEmpty(): CollectionVerifyChain<T>;
@@ -588,7 +588,7 @@ verify(users)
 ```typescript
 // user-extensions.test.ts
 import { describe, test, expect } from 'vitest';
-import { verify } from '@cmdr-dev/testy';
+import { verify } from '@grokwich/testy';
 import { User } from './user-extensions';
 
 describe('User Extensions', () => {
@@ -632,7 +632,7 @@ describe('User Extensions', () => {
 
 ```typescript
 // auth-extensions.ts
-import { VerifyExtension, registerExtensions } from '@cmdr-dev/testy';
+import { VerifyExtension, registerExtensions } from '@grokwich/testy';
 import { userExtension } from './user-extensions';
 import { sessionExtension } from './session-extensions';
 import { tokenExtension } from './token-extensions';
@@ -669,7 +669,7 @@ export const authPlugin = {
 
 ```typescript
 // Future API for dynamic extension loading
-import { loadExtension } from '@cmdr-dev/testy';
+import { loadExtension } from '@grokwich/testy';
 
 // Load extensions on demand
 async function loadDomainExtensions() {
@@ -687,7 +687,7 @@ if (typeof window !== 'undefined') {
 
 ```typescript
 // Future API for composing extensions
-import { composeExtensions } from '@cmdr-dev/testy';
+import { composeExtensions } from '@grokwich/testy';
 
 const dateTimeExtension = composeExtensions(
   dateExtension,

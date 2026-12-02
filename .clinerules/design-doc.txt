@@ -2,7 +2,7 @@ If you are missing, or lacking in context, then please refer to the design docs 
 
 All the spec docs are located here...
 
-/Users/marko/cmdr/git/cmdr-dev-testy/docs/testy-*.md
+docs/*.md (start with docs/architecture.md and docs/guide.md)
 
 After reading these design docs, then review the Development Plan again.
 

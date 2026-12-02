@@ -2,7 +2,7 @@
  * Stack trace utilities for extracting Testy call locations
  */
 
-import type { ValidationError } from '@cmdr-dev/testy-core';
+import type { ValidationError } from '@grokwich/testy-core';
 
 /**
  * Extract the source location of the testy() call from stack trace

@@ -2,7 +2,7 @@
  * Default formatter for Testy validation errors - simple, step-by-step format without colors
  */
 
-import type { Formatter, ValidationError } from '@cmdr-dev/testy-core';
+import type { Formatter, ValidationError } from '@grokwich/testy-core';
 import {
     extractExpressionFromLocation,
     formatDumpValue,
@@ -14,7 +14,7 @@ import {
     isLiteralStep,
     uniqueDumpEntries
 } from './format-utils.js';
-import { getLogger } from '@cmdr-dev/testy-shared';
+import { getLogger } from '@grokwich/testy-shared';
 
 interface ExpressionNode {
     expression: string;

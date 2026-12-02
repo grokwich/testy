@@ -13,8 +13,8 @@ export { GraphFormatter } from './layer6/graph-formatter.js';
 export { DefaultFormatter } from './layer6/default-formatter.js';
 
 // Re-export core types for convenience
-export type { Formatter, Reporter } from '@cmdr-dev/testy-core';
-export { ValidationError } from '@cmdr-dev/testy-core';
+export type { Formatter, Reporter } from '@grokwich/testy-core';
+export { ValidationError } from '@grokwich/testy-core';
 
 // Built-in reporters
 export { FailFastReporter, LogOnlyReporter, getDefaultReporter } from './layer6/reporters.js';

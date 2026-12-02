@@ -8,7 +8,7 @@ Related documents:
 - [Failure output](./failure-output.md): how the formatters read nodes and results
 - [Architecture](./architecture.md): the plugin layers that build a TestyTarget
 
-Every example in this document is real plugin output. Each source file starts with `import { testy } from '@cmdr-dev/testy';` on line 1, and the default plugin options were used. The plugin also inserts `import { __testy_validate } from "@cmdr-dev/testy-runtime";`, omitted below.
+Every example in this document is real plugin output. Each source file starts with `import { testy } from '@grokwich/testy';` on line 1, and the default plugin options were used. The plugin also inserts `import { __testy_validate } from "@grokwich/testy-runtime";`, omitted below.
 
 ## Pipeline
 
@@ -114,7 +114,7 @@ type TestyScriptNode = [
 ];
 ```
 
-The tuple indices are exported from `@cmdr-dev/testy-core` as `PARENT = 0`, `LOC = 1`, `EVAL = 2`.
+The tuple indices are exported from `@grokwich/testy-core` as `PARENT = 0`, `LOC = 1`, `EVAL = 2`.
 
 | Field | Emitted | Content |
 |-------|---------|---------|

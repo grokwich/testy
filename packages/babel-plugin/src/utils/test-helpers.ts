@@ -2,7 +2,7 @@
  * Test helper utilities for creating ExprNode objects with required metadata.
  */
 
-import { ExprNode } from '@cmdr-dev/testy-core';
+import { ExprNode } from '@grokwich/testy-core';
 
 /**
  * Create an ExprNode with the required nodeType and meta properties.
