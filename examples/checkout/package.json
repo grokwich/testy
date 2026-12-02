@@ -1,0 +1,19 @@
+{
+    "name": "@cmdr-dev/testy-example-checkout",
+    "version": "0.1.0",
+    "license": "MIT",
+    "private": true,
+    "description": "Runnable Testy demo: a checkout flow with contract checks, compiled by the Testy CLI",
+    "type": "module",
+    "scripts": {
+        "demo": "testy-cli transform 'src/**/*.js' --output dist --overwrite > /dev/null && node dist/main.js"
+    },
+    "dependencies": {
+        "@cmdr-dev/testy": "workspace:*",
+        "@cmdr-dev/testy-runtime": "workspace:*",
+        "@cmdr-dev/testy-shared": "workspace:*"
+    },
+    "devDependencies": {
+        "@cmdr-dev/testy-cli": "workspace:*"
+    }
+}

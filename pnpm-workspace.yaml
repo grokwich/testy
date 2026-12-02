@@ -1,6 +1,8 @@
 packages:
   # Core packages
   - 'packages/*'
+  # Runnable examples
+  - 'examples/*'
   # Exclude test files from being treated as packages
   - '!**/*.test.ts'
   - '!**/*.spec.ts'
