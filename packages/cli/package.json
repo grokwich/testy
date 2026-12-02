@@ -22,10 +22,7 @@
     },
     "dependencies": {
         "@babel/core": "^7.23.0",
-        "@babel/parser": "^7.23.0",
-        "@babel/generator": "^7.23.0",
         "@cmdr-dev/testy-babel-plugin": "workspace:^",
-        "@cmdr-dev/testy-core": "workspace:^",
         "@cmdr-dev/testy-shared": "workspace:^",
         "commander": "^11.1.0",
         "glob": "^10.3.0",

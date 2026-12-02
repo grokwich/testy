@@ -14,7 +14,6 @@ packages/
 ├── testy/             # Main user-facing package (re-exports + default assert/testy instances)
 ├── cli/               # testy-cli command-line tool
 ├── test-utils/        # Testing utilities
-├── test-fixtures/     # DSL source fixtures for tests (private)
 └── test-integration/  # Cross-package integration / end-to-end tests (private)
 ```
 
@@ -38,7 +37,6 @@ Testy is published to npm under the `@cmdr-dev` organization namespace:
 
 4. Development-only packages (not published):
    - `@cmdr-dev/testy-test-utils`
-   - `@cmdr-dev/testy-test-fixtures`
    - `@cmdr-dev/testy-test-integration`
 
 This approach provides:
@@ -58,7 +56,6 @@ packages/core/
 │   │   ├── types.ts          # Core type definitions
 │   │   ├── errors.ts         # TestyError hierarchy, ValidationError, ErrorCodes
 │   │   ├── constants.ts      # TestyScriptNode tuple indices (PARENT, LOC, EVAL)
-│   │   ├── utils.ts          # Helper utilities
 │   │   └── testy-dsl.ts      # createTesty() factory and TestyDSL implementation
 │   └── tests/
 │       └── L1-types.test.ts
@@ -97,10 +94,10 @@ The babel plugin package handles transformation of testy DSL, organized in a lay
 ```
 packages/babel-plugin/
 ├── src/
-│   ├── index.ts              # Package entry point (re-exports layer5 plugin as default, PluginOptions, utils)
+│   ├── index.ts              # Package entry point (re-exports layer5 plugin as default and PluginOptions)
 │   ├── types.d.ts            # Type definitions
 │   ├── layer2/               # Layer 2: DSL Parsing
-│   │   ├── ast-finder.ts     # Testy call/binding detection (findTestyCalls, isTestyCall)
+│   │   ├── ast-finder.ts     # Testy call/binding detection (isTestyCall, initConfig, resetBindingCache)
 │   │   ├── babel-to-testy-ast.ts # TestyAST construction
 │   │   ├── call-matching.test.ts # Exact module/function name matching (matchesModulePattern, isTestyCall)
 │   │   ├── dsl-parser.test.ts # Tests for DSL parsing
@@ -108,7 +105,7 @@ packages/babel-plugin/
 │   ├── layer3/               # Layer 3: Expression Generation
 │   │   ├── expr-generator.ts # Expression node generation (ExprNodeGenerator)
 │   │   ├── expr-generator.test.ts # Tests for expression generation
-│   │   └── index.ts          # Layer exports (buildExpressionNodes)
+│   │   └── index.ts          # Layer exports (ExprNodeGenerator, error types)
 │   ├── layer4/               # Layer 4: Target Builder
 │   │   ├── error-handling.ts # Error management
 │   │   ├── target-builder.ts # TestyTarget assembly
@@ -121,17 +118,13 @@ packages/babel-plugin/
 │   │   ├── testy-script-generator.ts # TestyTarget -> TestyScript AST, __testy_validate call
 │   │   ├── testy-script-generator.test.ts
 │   │   └── index.ts          # Layer exports
-│   └── utils/                # Shared utilities
-│       ├── babel-helpers.ts  # Babel-specific utilities (parseCode, findNodes, getLocation, ...)
-│       ├── transform-js-code.ts # transformJsCode(): transform a JS module string (testing API)
-│       ├── transform-js-code.test.ts
-│       ├── test-helpers.ts   # createExprNode() test helper
-│       └── index.ts          # Utils exports
+│   └── utils/
+│       └── test-helpers.ts   # createExprNode() test helper
 ```
 
 ### Key Components:
 - TestyDSL parser (`babelToTestyAST`) - DSL to TestyAST conversion
-- Expression generator (`buildExpressionNodes` / `ExprNodeGenerator`) - Expression to nodes conversion
+- Expression generator (`ExprNodeGenerator`) - Expression to nodes conversion
 - Target builder (`compileTestyAST`, `buildTestyTarget`) - Final structure assembly
 - Script generator (`targetToScriptAST`, `generateValidateCall`) - TestyScript and evaluator generation
 - Babel plugin visitor (`layer5/plugin.ts`) - DSL identification and replacement
@@ -178,9 +171,9 @@ packages/test-integration/
 │   ├── formatter/
 │   │   ├── default-formatter-v2.test.ts
 │   │   └── graph-formatter-v2.test.ts
-│   ├── eval-transformed-code.ts    # Helpers: evalTransformedJSCode, expectTransformedCodeTo*
+│   ├── eval-transformed-code.ts    # Helper: evalTransformedJSCode
 │   ├── validation-testing.ts       # Helpers: expectTransformEvalToSucceed / ...ToThrowValidationError
-│   └── fixtures/                   # Source fixtures (minimal.ts, simple.ts, testies.ts, validation-tests.js, validation-tests-cjs.cjs)
+│   └── fixtures/                   # Source fixtures (minimal.ts, simple.ts, testies.ts, validation-tests-cjs.cjs)
 └── README.md
 
 packages/test-utils/
@@ -190,14 +183,6 @@ packages/test-utils/
 │   ├── logger-spy.ts    # createLogSpies, withLogSpies
 │   ├── logger-spy.test.ts
 │   └── ansi-utils.ts    # stripAnsi, hasAnsiColors, extractAnsiCodes
-
-packages/test-fixtures/
-├── src/
-│   ├── index.ts
-│   └── dsl/
-│       ├── basic/       # simple.ts, with-msg.ts
-│       ├── context/     # with-obj.ts, with-vars.ts
-│       └── errors/      # malformed.ts, throws.ts
 ```
 
 ## Shared Utilities
@@ -266,7 +251,6 @@ graph TD
     D --> E[test-utils]
     E --> B
     E --> C
-    F[test-fixtures] --> B
 ```
 
 (`test-integration` also depends on `core` and `shared`; `babel-plugin` has dev-dependencies on `runtime` and `test-utils`.)

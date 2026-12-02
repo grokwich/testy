@@ -23,14 +23,6 @@ export function parseJavascript(js_source: string): any {
 }
 
 /**
- * Predicate for finding any function call with a single argument
- * Useful for simple test cases where we just need any function call
- */
-export const singleArgCallPredicate = (path: NodePath<t.CallExpression>): boolean => {
-    return path.node.arguments.length === 1;
-};
-
-/**
  * Predicate for finding testy function calls specifically
  */
 export const testyCallPredicate = (path: NodePath<t.CallExpression>): boolean => {

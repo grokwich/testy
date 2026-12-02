@@ -21,7 +21,6 @@ export const ErrorCodes = {
     INTERNAL_ERROR: "INTERNAL_ERROR",
     UNEXPECTED_INTERNAL_ERROR: "UNEXPECTED_INTERNAL_ERROR",
     NODE_EVALUATION_INTERNAL_ERROR: "NODE_EVALUATION_INTERNAL_ERROR",
-    DSL_PARSER_INTERNAL_ERROR: "DSL_PARSER_INTERNAL_ERROR",
     TRANSFORMATION_INTERNAL_ERROR: "TRANSFORMATION_INTERNAL_ERROR",
     CONTEXT_EVALUATION_INTERNAL_ERROR: "CONTEXT_EVALUATION_INTERNAL_ERROR",
     BAD_VALIDATION_EXPRESSION_INTERNAL_ERROR: "BAD_VALIDATION_EXPRESSION_INTERNAL_ERROR",
@@ -189,16 +188,6 @@ export class NodeEvaluationError extends InternalError {
 }
 
 /**
- * Error for TestyDSL parser failures
- */
-export class DslParserError extends InternalError {
-    constructor(message: string, options: TestyErrorOptions = {}) {
-        super(message, ErrorCodes.DSL_PARSER_INTERNAL_ERROR, options);
-        this.name = 'DslParserError';
-    }
-}
-
-/**
  * Error for transformation failures
  */
 export class TransformationError extends InternalError {
@@ -230,7 +219,7 @@ export class BadValidationExpressionError extends InternalError {
 
 // Type unions for error categories
 export type UserErrorType = DslSyntaxError | ExpressionSyntaxError | ContextError;
-export type InternalErrorType = TransformationError | NodeEvaluationError | BadValidationExpressionError | UnexpectedError | DslParserError | ContextEvaluationError;
+export type InternalErrorType = TransformationError | NodeEvaluationError | BadValidationExpressionError | UnexpectedError | ContextEvaluationError;
 
 /**
  * Check if an error is a user error (developer mistake)
@@ -253,7 +242,6 @@ export function isInternalError(error: unknown): error is InternalErrorType {
            error instanceof NodeEvaluationError ||
            error instanceof BadValidationExpressionError ||
            error instanceof UnexpectedError ||
-           error instanceof DslParserError ||
            error instanceof ContextEvaluationError;
 }
 

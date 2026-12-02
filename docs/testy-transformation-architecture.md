@@ -74,11 +74,6 @@ class ExprNodeGenerator {
     rootId: number;
   };
 }
-// Convenience wrapper (uses a fresh generator, IDs start at 1)
-function buildExpressionNodes(source: string, options?: { isContextArrow?: boolean }): {
-  nodes: Record<number, ExprNode>;
-  rootId: number;
-};
 
 // Phase 3 (layer4): build final structure
 function compileTestyAST(testyAST: TestyAST, suppressErrors?: boolean): TestyTarget; // runs Phase 2 + buildTestyTarget
@@ -220,7 +215,7 @@ throw new ExpressionSyntaxError(
 
 ### 3. InternalError
 
-Represents bugs in Testy's implementation. Subclasses in core: `UnexpectedError`, `NodeEvaluationError`, `DslParserError`, `TransformationError`, `ContextEvaluationError`, `BadValidationExpressionError`. The babel plugin adds `NodeGenerationError` (Layer 3, code `TRANSFORMATION_INTERNAL_ERROR`) and `TestyBuilderError` (Layer 4, extends `TransformationError`).
+Represents bugs in Testy's implementation. Subclasses in core: `UnexpectedError`, `NodeEvaluationError`, `TransformationError`, `ContextEvaluationError`, `BadValidationExpressionError`. The babel plugin adds `NodeGenerationError` (Layer 3, code `TRANSFORMATION_INTERNAL_ERROR`) and `TestyBuilderError` (Layer 4, extends `TransformationError`).
 
 ```typescript
 // Expression generation failure (Layer 3)
@@ -236,8 +231,6 @@ throw new TransformationError(
 );
 ```
 
-`DslParserError` exists in core but is not currently thrown by the Layer 2 parser (see Phase 1 below).
-
 ### Error Handling Strategy
 
 1. **ValidationError**: Allow to propagate up to application code (runtime only).
@@ -251,7 +244,7 @@ In all non-validation cases during transformation, the Babel plugin throws `path
 ### Phase 1: DSL Parsing
 - A wrong argument count (`expected exactly one argument (the validation expression), got N`), invalid DSL method arguments (`msg()` without a string literal, `with()` without a string name and value, `throws()` without an argument) and block-bodied context arrows throw plain `Error`s inside `babelToTestyAST`, which rethrows them as `DslSyntaxError` (`Invalid Testy call: ...`). The plugin turns this into a build error with a code frame.
 - Calls that don't match a recognized binding (see [TestyDSL Parser](./testy-dsl-parser.md); module patterns and function names match exactly) are skipped; an info message is logged if the callee is named `testy`/`assert`, and, when `includeImports` is true, for a member call `obj.testy(...)` (member calls are not transformed; assign the instance to a variable first). A call to a recognized binding is never skipped for having the wrong number of arguments.
-- *Planned / not yet implemented*: duplicate with() name detection, and reporting internal parser failures as `DslParserError` in Layer 2.
+- *Planned / not yet implemented*: duplicate with() name detection. Internal parser failures are reported as `DslSyntaxError` like user mistakes.
 
 ### Phase 2: Node Generation
 - **UserError**: `ExpressionSyntaxError` when Babel cannot parse the expression string

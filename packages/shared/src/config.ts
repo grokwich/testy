@@ -219,13 +219,6 @@ export function getBabelConfig() {
 }
 
 /**
- * Get CLI configuration
- */
-export function getCliConfig() {
-    return getResolvedConfig().cli;
-}
-
-/**
  * Initialize Testy with early configuration
  */
 export function initTesty(options: {

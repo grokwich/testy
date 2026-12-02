@@ -6,7 +6,6 @@
 
 import * as t from '@babel/types';
 import { NodePath } from '@babel/traverse';
-import traverse from '@babel/traverse';
 import { getLogger, getBabelConfig } from '@cmdr-dev/testy-shared';
 
 
@@ -49,34 +48,6 @@ export function initConfig(): void {
     if (config.debug?.logBindingResolution) {
         logger.debug('Testy configuration loaded', { config });
     }
-}
-
-/**
- * Find all testy() DSL call sites in a Babel AST.
- *
- * @param ast The Babel AST to search
- * @returns Array of NodePaths for each testy() call found
- */
-export function findTestyCalls(ast: t.File): NodePath<t.CallExpression>[] {
-    // Reset binding cache for new file
-    resetBindingCache();
-
-    const testyCalls: NodePath<t.CallExpression>[] = [];
-
-    // Use traverse to find all testy() calls
-    (traverse as unknown as (ast: any, visitors: any) => void)(ast, {
-        CallExpression(path: NodePath<t.CallExpression>) {
-            if (isTestyCall(path)) {
-                testyCalls.push(path);
-            }
-        }
-    });
-
-    // Reset binding cache for new file
-    resetBindingCache();
-
-    logger.debug(`Found ${testyCalls.length} testy() calls`);
-    return testyCalls;
 }
 
 /**

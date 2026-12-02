@@ -376,8 +376,6 @@ function formatErrorMessage(testyScript: TestyScript, context: Record<string, an
 
 A placeholder without a matching context entry is left as-is. In transformed code this does not happen: the Babel plugin rejects a template variable without a matching `.with()` at build time (`ContextError`, `Message template variable not found: <name>`).
 
-`@cmdr-dev/testy-core` also exports a `formatMessage(template, context)` utility (`packages/core/src/layer1/utils.ts`) that renders missing variables as `<name>`; the runtime does not use it.
-
 ## Error Handling
 
 Testy uses a three-tier error handling system to clearly distinguish between different types of errors. All classes are defined in `packages/core/src/layer1/errors.ts`:
@@ -466,7 +464,6 @@ abstract class InternalError extends TestyError {}
 
 // Specific internal error types (constructor: (message, options))
 class NodeEvaluationError extends InternalError {}          // NODE_EVALUATION_INTERNAL_ERROR
-class DslParserError extends InternalError {}               // DSL_PARSER_INTERNAL_ERROR
 class TransformationError extends InternalError {}          // TRANSFORMATION_INTERNAL_ERROR
 class ContextEvaluationError extends InternalError {}       // CONTEXT_EVALUATION_INTERNAL_ERROR
 class BadValidationExpressionError extends InternalError {} // BAD_VALIDATION_EXPRESSION_INTERNAL_ERROR

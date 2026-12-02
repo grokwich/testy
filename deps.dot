@@ -5,18 +5,15 @@ digraph G {
   "babel-plugin" -> "shared";
   "babel-plugin" -> "test-utils";
   "cli" -> "babel-plugin";
-  "cli" -> "core";
   "cli" -> "shared";
   "core" -> "shared";
   "runtime" -> "core";
   "runtime" -> "shared";
-  "test-fixtures" -> "core";
   "test-integration" -> "babel-plugin";
   "test-integration" -> "core";
   "test-integration" -> "runtime";
   "test-integration" -> "shared";
   "test-integration" -> "test-utils";
-  "test-utils" -> "core";
   "test-utils" -> "shared";
   "testy" -> "core";
   "testy" -> "runtime";

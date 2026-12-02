@@ -5,7 +5,7 @@
  * and transforming them into TestyAST structures.
  */
 
-export { findTestyCalls, isTestyCall, initConfig, resetBindingCache } from './ast-finder.js';
+export { isTestyCall, initConfig, resetBindingCache } from './ast-finder.js';
 export { babelToTestyAST, getChainEndPath } from './babel-to-testy-ast.js';
 
 // Re-export types that might be needed by other layers

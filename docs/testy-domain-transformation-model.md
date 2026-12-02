@@ -34,7 +34,7 @@ graph TD
 
 1. **Source Parsing**: JavaScript Source Code containing TestyDSL is parsed into a Babel-AST (done by Babel itself; the plugin visits the resulting AST)
 2. **DSL Extraction** (Layer 2): testy() call sites are identified (`isTestyCall`) and the call chain is converted to a TestyAST (`babelToTestyAST`)
-3. **Expression Parsing** (Layer 3): The expressions in the TestyAST are parsed to create Expression Nodes (`ExprNodeGenerator` / `buildExpressionNodes`)
+3. **Expression Parsing** (Layer 3): The expressions in the TestyAST are parsed to create Expression Nodes (`ExprNodeGenerator`)
 4. **Target Building** (Layer 4): The TestyAST and Expression Nodes are combined to create a TestyTarget (`compileTestyAST` / `buildTestyTarget`)
 5. **Script Generation** (Layer 5): The TestyTarget is transformed into the Babel-AST of a compact TestyScript object literal, including a generated evaluator arrow function per node (`targetToScriptAST`)
 6. **Code Generation** (Layer 5): The TestyScript literal is wrapped in a `__testy_validate(...)` call (`generateValidateCall`); the plugin adds `instance: <callee>` when the called instance is bound in scope, replaces the DSL chain with the call (the whole statement when the chain is a statement of its own), and, if at least one call in the file was transformed, adds an `import { __testy_validate } from "@cmdr-dev/testy-runtime"` (or `require`) to the file. Calls of an instance whose mode is `erased` in the build environment are removed instead (see [Code Generation](#6-code-generation))
@@ -68,7 +68,7 @@ The transformation pipeline is implemented across several packages, each respons
    - Integration tests for the full pipeline and the formatters
    - Dev-depends on testy-core, testy-shared, testy-babel-plugin, testy-runtime and testy-test-utils
 
-   (Test helpers live in **@cmdr-dev/testy-test-utils**, e.g. `parseJavascript`, and **@cmdr-dev/testy-test-fixtures**.)
+   (Test helpers live in **@cmdr-dev/testy-test-utils**, e.g. `parseJavascript`; DSL source fixtures in `packages/test-integration/src/fixtures/`.)
 
 6. **@cmdr-dev/testy-shared**:
    - Shared utilities used by multiple packages
@@ -482,14 +482,13 @@ const source = `
 const ast = parseJavascript(source);
 ```
 
-### isTestyCall / findTestyCalls (Layer 2)
+### isTestyCall (Layer 2)
 
 ```typescript
 function isTestyCall(path: NodePath): boolean
-function findTestyCalls(ast: t.File): NodePath<t.CallExpression>[]
 ```
 
-Decide whether a call expression is a Testy call by resolving its binding: instances created with `createTesty()`, the conventional `assert`/`testy` instances, client factories and direct imports configured under `babel.clientFactories` / `babel.directImports` in the unified config. Module patterns and function names match exactly, never as substrings (see [TestyDSL Parser](./testy-dsl-parser.md)). The argument count is not checked here: a recognized Testy call with the wrong number of arguments is reported by `babelToTestyAST` as a build error. A path without scope information (not from a real Babel traversal) is never a Testy call. `findTestyCalls` returns every such call site in a file.
+Decides whether a call expression is a Testy call by resolving its binding: instances created with `createTesty()`, the conventional `assert`/`testy` instances, client factories and direct imports configured under `babel.clientFactories` / `babel.directImports` in the unified config. Module patterns and function names match exactly, never as substrings (see [TestyDSL Parser](./testy-dsl-parser.md)). The argument count is not checked here: a recognized Testy call with the wrong number of arguments is reported by `babelToTestyAST` as a build error. A path without scope information (not from a real Babel traversal) is never a Testy call. The plugin calls it from its `CallExpression` visitor (when `includeImports` is set).
 
 ### babelToTestyAST (Layer 2)
 
@@ -514,20 +513,22 @@ Extracts the TestyAST structure from a testy() call and the `.msg()`, `.with()` 
 #### Example
 
 ```typescript
-const path = findTestyCalls(ast)[0];
+const path = findFirstCallExpression(source)!;   // test-utils: first `testy(...)` call
 const testyAST = babelToTestyAST(path);
 ```
 
-### buildExpressionNodes (Layer 3)
+### ExprNodeGenerator.generateNodes (Layer 3)
 
 ```typescript
-function buildExpressionNodes(
-  source: string,
-  options?: { isContextArrow?: boolean }
-): { nodes: ExprNodes; rootId: number }
+class ExprNodeGenerator {
+  generateNodes(
+    source: string,
+    options?: { isContextArrow?: boolean }
+  ): { nodes: ExprNodes; rootId: number }
+}
 ```
 
-Builds expression nodes from a JavaScript expression string. It creates a fresh `ExprNodeGenerator`, so node IDs start at 1 on each call.
+Builds expression nodes from a JavaScript expression string. A new generator starts node IDs at 1; further calls on the same generator continue the sequence, so IDs stay unique across expressions.
 
 #### Parameters
 
@@ -541,9 +542,10 @@ Builds expression nodes from a JavaScript expression string. It creates a fresh 
 #### Example
 
 ```typescript
-const { nodes: validationNodes } = buildExpressionNodes("user.age >= minAge");
-const { nodes: withNodes1 } = buildExpressionNodes("user.age");
-const { nodes: withNodes2 } = buildExpressionNodes("minAge");
+const generator = new ExprNodeGenerator();
+const { nodes: validationNodes } = generator.generateNodes("user.age >= minAge"); // IDs 1-4
+const { nodes: withNodes1 } = generator.generateNodes("user.age");                // IDs 5-6
+const { nodes: withNodes2 } = generator.generateNodes("minAge");                  // ID 7
 ```
 
 ### compileTestyAST (Layer 4)
@@ -668,7 +670,7 @@ The resulting TestyAST contains the validation expression, message template, wit
 
 ### 3. Expression Parsing
 
-The expressions in the TestyAST are then parsed to create Expression Nodes. `compileTestyAST` does this with a single `ExprNodeGenerator` so that IDs are globally unique; `buildExpressionNodes` is the standalone equivalent for one expression.
+The expressions in the TestyAST are then parsed to create Expression Nodes. `compileTestyAST` does this with a single `ExprNodeGenerator` so that IDs are globally unique.
 
 ```typescript
 const generator = new ExprNodeGenerator();
@@ -772,7 +774,7 @@ file.js: [testy] Invalid Testy call: expected exactly one argument (the validati
 
 ### Expression Errors
 
-If an expression string cannot be parsed, the `ExprNodeGenerator` (used by `buildExpressionNodes` and `compileTestyAST`) throws an `ExpressionSyntaxError` (`Expression parsing error: ...`, a `UserError`); any other failure during node generation is wrapped in a `NodeGenerationError` (a babel-plugin-local `InternalError` with code `TRANSFORMATION_INTERNAL_ERROR`). Unsupported node types are not rejected at build time; their generated evaluator throws `Unsupported expression: <code>` when it runs.
+If an expression string cannot be parsed, the `ExprNodeGenerator` (used by `compileTestyAST`) throws an `ExpressionSyntaxError` (`Expression parsing error: ...`, a `UserError`); any other failure during node generation is wrapped in a `NodeGenerationError` (a babel-plugin-local `InternalError` with code `TRANSFORMATION_INTERNAL_ERROR`). Unsupported node types are not rejected at build time; their generated evaluator throws `Unsupported expression: <code>` when it runs.
 
 ### Target Building Errors
 

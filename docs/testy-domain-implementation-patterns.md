@@ -22,7 +22,7 @@ Testy follows a consistent naming convention to ensure clarity and maintainabili
 
 - **Error classes** end with `Error` (e.g., `ValidationError`, `NodeEvaluationError`)
 - **Interface names** describe the entity they represent (e.g., `TestyTarget`, `ExprNode`)
-- **Function names** start with a verb that describes the action (e.g., `buildExpressionNodes`, `compileTestyAST`)
+- **Function names** start with a verb that describes the action (e.g., `generateNodes`, `compileTestyAST`)
 - **Boolean variables and functions** start with `is`, `has`, or `should` (e.g., `isEnabled`, `hasErrors`)
 
 #### Domain-Specific Terminology
@@ -50,13 +50,12 @@ The core module (`@cmdr-dev/testy-core`, Layer 1, `src/layer1/`) provides the fu
 - **errors.ts**: Error classes, `ErrorCodes` and type guards
 - **constants.ts**: TestyScript tuple indices (`PARENT`, `LOC`, `EVAL`)
 - **testy-dsl.ts**: `createTesty()`, the `TestyFunction` type and the untransformed-call fallback `testy()`
-- **utils.ts**: Utility functions
 
 #### Babel Plugin Module
 
 The Babel plugin module (`@cmdr-dev/testy-babel-plugin`, Layers 2-5) provides the transformation pipeline:
 
-- **layer2/ast-finder.ts**: Finds testy() call sites (`isTestyCall`, `findTestyCalls`); module patterns and function names match exactly (`matchesModulePattern`)
+- **layer2/ast-finder.ts**: Finds testy() call sites (`isTestyCall`); module patterns and function names match exactly (`matchesModulePattern`)
 - **layer2/babel-to-testy-ast.ts**: Parses the TestyDSL call chain into a TestyAST (`babelToTestyAST`)
 - **layer3/expr-generator.ts**: Generates expression nodes from JavaScript expressions (`ExprNodeGenerator`)
 - **layer4/target-builder.ts**: Builds TestyTarget from TestyAST and expression nodes (`compileTestyAST`, `buildTestyTarget`), with **target-validator.ts** and **error-handling.ts**
@@ -119,7 +118,7 @@ Functions with similar purposes have similar signatures:
 // Transform functions follow a consistent pattern
 function parseJavascript(js_source: string): BabelAST;               // test-utils
 function babelToTestyAST(path: NodePath<CallExpression>): TestyAST;   // throws DslSyntaxError
-function buildExpressionNodes(
+new ExprNodeGenerator().generateNodes(
   source: string,
   options?: { isContextArrow?: boolean }
 ): { nodes: ExprNodes; rootId: number };
@@ -176,7 +175,7 @@ interface TestyConfig {
 }
 ```
 
-Global runtime and build settings (mode, `format.colors`, `format.formatter`, Babel binding patterns, CLI defaults) live in the unified configuration of `@cmdr-dev/testy-shared` (`UnifiedTestyConfig`, read with `getRuntimeConfig()`, `getBabelConfig()`, `getCliConfig()`; the runtime section is overridden with `overrideTestyConfig()` / `initTesty()`, while overriding the `babel` and `cli` sections is *planned / not yet implemented*). `createTesty()` keeps the given `formatter` / `reporter` on the instance's `config` and reads `enabled` live: an explicit `enabled` value (or getter) wins, otherwise `getInstanceConfig(name).enabled` decides, so environment changes made after the instance was created still apply.
+Global runtime and build settings (mode, `format.colors`, `format.formatter`, Babel binding patterns, CLI defaults) live in the unified configuration of `@cmdr-dev/testy-shared` (`UnifiedTestyConfig`, read with `getResolvedConfig()`, `getRuntimeConfig()`, `getBabelConfig()`; the runtime section is overridden with `overrideTestyConfig()` / `initTesty()`, while overriding the `babel` and `cli` sections is *planned / not yet implemented*). `createTesty()` keeps the given `formatter` / `reporter` on the instance's `config` and reads `enabled` live: an explicit `enabled` value (or getter) wins, otherwise `getInstanceConfig(name).enabled` decides, so environment changes made after the instance was created still apply.
 
 ## Extension Points
 
@@ -353,7 +352,7 @@ Tests for generating expression nodes from JavaScript expressions (`layer3/expr-
 ```typescript
 describe("L3: Expression Node Generator", () => {
   it("should generate nodes for a simple expression", () => {
-    const { nodes, rootId } = buildExpressionNodes("x > 5");
+    const { nodes, rootId } = new ExprNodeGenerator().generateNodes("x > 5");
 
     expect(Object.keys(nodes).length).toBe(3);
     expect(rootId).toBe(1);
@@ -380,7 +379,7 @@ describe("L4: Testy Target Builder", () => {
       with: []
     };
 
-    const { nodes } = buildExpressionNodes("x > 5");
+    const { nodes } = new ExprNodeGenerator().generateNodes("x > 5");
     const target = buildTestyTarget(testyAST, nodes, []);
 
     expect(target).toBeDefined();
@@ -441,29 +440,7 @@ Testy uses test fixtures to provide consistent test data:
 
 #### DSL Fixtures
 
-Fixtures for testing the TestyDSL live in `@cmdr-dev/testy-test-fixtures` (`src/dsl/basic`, `src/dsl/context`, `src/dsl/errors`). Each module contains real DSL usage (functions calling a `createTesty()` instance) plus plain-data TestyAST-shaped samples:
-
-```typescript
-// test-fixtures/src/dsl/basic/simple.ts
-export const basicTesty = createTesty({ name: 'testy', enabled: true });
-
-export const numericValidation = () => {
-  basicTesty(10 > 5);
-};
-
-export const simpleDSL = {
-  basic: { expression: 'x > 5', loc: [1, 10] },
-  // ...
-};
-
-// test-fixtures/src/dsl/context/with-vars.ts
-export const messageWithContext = () => {
-  varTesty(x > min)
-    .msg("Value #{x} must be greater than #{min}")
-    .with("x", x)
-    .with("min", min);
-};
-```
+DSL source fixtures live in `packages/test-integration/src/fixtures/` (`minimal.ts`, `simple.ts`, `testies.ts`, `validation-tests-cjs.cjs`). Most unit tests instead inline the DSL source as a string and parse it with `@cmdr-dev/testy-test-utils` (`parseJavascript`, `findFirstCallExpression`).
 
 #### End-to-End Helpers
 
@@ -478,12 +455,12 @@ Testy uses several techniques to verify the correctness of its implementation:
 Unit tests for individual functions and classes:
 
 ```typescript
-describe("formatMessage", () => {           // @cmdr-dev/testy-core utils
+describe("formatMessageWithVariables", () => {   // runtime layer6/format-utils.ts (internal)
   it("should format a message with placeholders", () => {
-    const template = "Value #{value} must be greater than #{min}";
+    const template = "FAILED: Value #{value} must be greater than #{min}";
     const context = { value: 3, min: 5 };
-    const result = formatMessage(template, context);
-    expect(result).toBe("Value 3 must be greater than 5");
+    const result = formatMessageWithVariables(template, context);
+    expect(result).toBe("FAILED: Value 3 must be greater than 5");
   });
 });
 ```
@@ -711,14 +688,15 @@ function buildWithContextAndResults(
 Testy uses pure functions where possible:
 
 ```typescript
-function formatMessage(
-  template: string,
+// runtime layer6/format-utils.ts (simplified)
+function formatMessageWithVariables(
+  message: string,
   context: Record<string, any>
 ): string {
-  return template.replace(/#{([^}]+)}/g, (_, name) => {
-    const value = context[name];
-    return value !== undefined ? String(value) : `<${name}>`;
-  });
+  // ... split off the "FAILED: " prefix ...
+  return prefix + body.replace(/#\{([^}]+)\}/g, (match, varName) =>
+    Object.hasOwn(context, varName) ? String(context[varName]) : match
+  );
 }
 ```
 

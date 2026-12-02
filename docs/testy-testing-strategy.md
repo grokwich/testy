@@ -27,14 +27,12 @@ packages/babel-plugin/
 │   │   ├── target-builder.ts
 │   │   ├── target-builder.test.ts # Phase 3: TestyTarget assembly tests
 │   │   └── target-validator.ts
-│   ├── layer5/                # Layer 5: Script Generator
-│   │   ├── plugin.ts
-│   │   ├── build-errors.test.ts # Usage errors fail the build (code frame)
-│   │   ├── testy-script-generator.ts
-│   │   ├── testy-script-generator.test.ts # Phase 4: TestyScript generation tests
-│   │   └── index.ts
-│   └── utils/
-│       └── transform-js-code.test.ts      # DSL module -> transformed module
+│   └── layer5/                # Layer 5: Script Generator
+│       ├── plugin.ts
+│       ├── build-errors.test.ts # Usage errors fail the build (code frame)
+│       ├── testy-script-generator.ts
+│       ├── testy-script-generator.test.ts # Phase 4: TestyScript generation tests
+│       └── index.ts
 
 packages/runtime/src/layer6/validation.test.ts       # Layer 6: runtime validation (hand-written TestyScripts)
 
@@ -67,7 +65,7 @@ packages/test-integration/
 
 ### Running Tests
 
-Every package's `test` script is `vitest run` (single run; `test-fixtures` has no tests and no `test` script). Where defined, `test:watch` runs `vitest` in watch mode (core, shared, testy, test-utils, cli) and `test:coverage` runs `vitest run --coverage` (all test packages except cli; v8 provider).
+Every package's `test` script is `vitest run` (single run). Where defined, `test:watch` runs `vitest` in watch mode (core, shared, testy, test-utils, cli) and `test:coverage` runs `vitest run --coverage` (all test packages except cli; v8 provider).
 
 ```bash
 pnpm test               # all packages via turbo (builds dependencies first)
@@ -128,7 +126,7 @@ describe('TestyDSL Parser', () => {
 });
 ```
 
-Deciding *whether* a call is a Testy call (imports, factories, configured patterns) is the job of `isTestyCall` / `findTestyCalls` in `ast-finder.ts`, tested in `test-integration/src/ast-finder.test.ts` against real Babel traversal (`parseSync` + `traverse`, since binding analysis needs real scopes); exact (never substring) module/function name matching is tested in `babel-plugin/src/layer2/call-matching.test.ts`. Usage errors such as a wrong argument count fail the build with a code frame (`layer5/build-errors.test.ts`).
+Deciding *whether* a call is a Testy call (imports, factories, configured patterns) is the job of `isTestyCall` in `ast-finder.ts`, tested in `test-integration/src/ast-finder.test.ts` against real Babel traversal (`parseSync` + `traverse`, since binding analysis needs real scopes); exact (never substring) module/function name matching is tested in `babel-plugin/src/layer2/call-matching.test.ts`. Usage errors such as a wrong argument count fail the build with a code frame (`layer5/build-errors.test.ts`).
 
 ## 2. Expression Node Generator Tests
 
@@ -137,7 +135,7 @@ Tests for generating expression nodes (evaluator functions are generated later, 
 ```typescript
 describe('Expression Node Generator', () => {
   it('generates nodes for binary expressions', () => {
-    const { nodes, rootId } = buildExpressionNodes('x > 5');
+    const { nodes, rootId } = new ExprNodeGenerator().generateNodes('x > 5');
     
     // Check node structure
     expect(Object.keys(nodes)).toHaveLength(3);
@@ -153,7 +151,7 @@ describe('Expression Node Generator', () => {
   });
   
   it('generates nodes for member expressions', () => {
-    const { nodes } = buildExpressionNodes('user.profile.age');
+    const { nodes } = new ExprNodeGenerator().generateNodes('user.profile.age');
     
     // Check node structure
     expect(Object.keys(nodes)).toHaveLength(3);
@@ -293,7 +291,7 @@ For debugging complex expression trees. `expr-generator.test.ts` contains a loca
 ```typescript
 describe('Visual Debugging', () => {
   it('visualizes expression tree', () => {
-    const { nodes } = buildExpressionNodes('user.profile.age > config.minAge');
+    const { nodes } = new ExprNodeGenerator().generateNodes('user.profile.age > config.minAge');
     const visualization = visualizeExpressionTree(nodes);
     
     // Tree structure should look like (pre-order IDs, root first):
@@ -316,12 +314,11 @@ describe('Visual Debugging', () => {
 
 Test utilities that exist today:
 
-- `@cmdr-dev/testy-test-utils`: `parseJavascript`, `findFirstCallExpression`, `findCallExpression`, `singleArgCallPredicate`, `testyCallPredicate`, `createLogSpies`, `withLogSpies`, `stripAnsi`, `hasAnsiColors`, `extractAnsiCodes`
+- `@cmdr-dev/testy-test-utils`: `parseJavascript`, `findFirstCallExpression`, `findCallExpression`, `testyCallPredicate`, `createLogSpies`, `withLogSpies`, `stripAnsi`, `hasAnsiColors`, `extractAnsiCodes`
 - `babel-plugin/src/utils/test-helpers.ts`: `createExprNode()`
-- `babel-plugin` `utils.transformJsCode(code, pluginOptions)`: transform a DSL module string into a module with `__testy_validate` calls
-- `test-integration/src/eval-transformed-code.ts`: `evalTransformedJSCode`, `expectTransformedCodeToSucceed`, `expectTransformedCodeToThrow`
-- `test-integration/src/validation-testing.ts`: `expectTransformEvalToSucceed`, `expectTransformEvalToThrowValidationError`
-- `@cmdr-dev/testy-test-fixtures`: DSL source fixtures (`dsl/basic`, `dsl/context`, `dsl/errors`)
+- `test-integration/src/eval-transformed-code.ts`: `evalTransformedJSCode`
+- `test-integration/src/validation-testing.ts`: `expectTransformEvalToSucceed`, `expectTransformEvalToThrowValidationError` (transform with the real Babel plugin, then evaluate)
+- `test-integration/src/fixtures/`: DSL source fixtures (`minimal.ts`, `simple.ts`, `testies.ts`, `validation-tests-cjs.cjs`)
 
 Proposed helpers (**not yet implemented**):
 

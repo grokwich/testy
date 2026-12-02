@@ -188,7 +188,7 @@ function evaluateScriptNodesWithResults(
     logger.debug('Evaluating script nodes:', {
         nodeCount: Object.keys(nodes).length,
         firstNode: Object.keys(nodes).length > 0 ?
-            JSON.stringify(nodes[Object.keys(nodes)[0] as unknown as number], (key, value) => {
+            JSON.stringify(nodes[Object.keys(nodes)[0] as unknown as number], (_key, value) => {
                 return typeof value === 'function' ? '[Function]' : value;
             }) : 'none',
         context: Object.keys(context)

@@ -9,7 +9,6 @@
 export * from './layer1/types.js';
 export * from './layer1/errors.js';
 export * from './layer1/constants.js';
-export * from './layer1/utils.js';
 
 // Export DSL implementation and factory functions
 export { createTesty, testy } from './layer1/testy-dsl.js';

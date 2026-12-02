@@ -29,7 +29,7 @@ export default tseslint.config(
     {
         // Tests and fixtures: loose typing, DSL callback signatures such as `(res, ctx) => ...`,
         // and ANSI escape regexes are all intentional here
-        files: ['**/*.test.ts', '**/test-fixtures/**', '**/test-utils/**', '**/test-integration/**'],
+        files: ['**/*.test.ts', '**/test-utils/**', '**/test-integration/**'],
         rules: {
             '@typescript-eslint/no-explicit-any': 'off',
             '@typescript-eslint/no-unused-expressions': 'off',
@@ -42,7 +42,7 @@ export default tseslint.config(
     },
     {
         // DSL fixtures are sample inputs for the transform: constant conditions and CommonJS are deliberate
-        files: ['**/test-fixtures/src/**', '**/test-integration/src/fixtures/**'],
+        files: ['**/test-integration/src/fixtures/**'],
         rules: {
             'no-constant-binary-expression': 'off',
             'no-constant-condition': 'off',

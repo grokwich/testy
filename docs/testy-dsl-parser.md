@@ -48,7 +48,7 @@ interface TestyAST {
 
 Layer 2 lives in `packages/babel-plugin/src/layer2/`:
 
-- `ast-finder.ts`: `isTestyCall()`, `findTestyCalls()`, `initConfig()`, `resetBindingCache()` (call-site identification)
+- `ast-finder.ts`: `isTestyCall()`, `initConfig()`, `resetBindingCache()` (call-site identification)
 - `babel-to-testy-ast.ts`: `babelToTestyAST()` (TestyAST extraction), `getChainEndPath()` (outermost call of the DSL chain)
 
 ### 1. Entry Point
@@ -146,7 +146,7 @@ export function isTestyCall(path: NodePath): boolean {
 }
 ```
 
-The binding cache is reset per file by `initConfig()` (called from the plugin's `Program.enter`) and by `findTestyCalls()`.
+The binding cache is reset per file by `initConfig()` (called from the plugin's `Program.enter`) and by `resetBindingCache()`.
 
 When the plugin runs with `includeImports: false` (test/VM environments), it skips this analysis and uses a permissive name check instead (`looksLikeTestyCall` in `layer5/plugin.ts`: callee named `testy` or `assert`, or a member call `obj.testy(...)`). Because this check guesses by name only, it also requires exactly one argument, so e.g. Node's `assert(value, message)` is not mistaken for a Testy call.
 
@@ -498,8 +498,6 @@ file.js: [testy] Invalid Testy call: expected exactly one argument (the validati
 ### 3. InternalError
 
 Unexpected failures (e.g. Babel traversal issues) are caught by the same `try/catch` in `babelToTestyAST` and, like user mistakes, rethrown as `DslSyntaxError` (`Invalid Testy call: ...`); `TestyError`s pass through unchanged. Either way the build fails.
-
-*Planned / not yet implemented*: distinguishing internal parser failures as `DslParserError` (the class exists in `@cmdr-dev/testy-core` but is not used by the parser).
 
 ## Implementation Examples
 

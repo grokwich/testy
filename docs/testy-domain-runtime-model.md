@@ -381,7 +381,6 @@ graph TD
     D --> K[TransformationError]
     D --> L[BadValidationExpressionError]
     D --> M[UnexpectedError]
-    D --> N[DslParserError]
 ```
 
 `UserError` and `InternalError` are abstract. The Babel plugin adds two build-time subclasses of its own: `NodeGenerationError` (extends `InternalError`) and `TestyBuilderError` (extends `TransformationError`).
@@ -469,7 +468,6 @@ Internal errors are caused by issues within the Testy system itself. They includ
 - **NodeEvaluationError**: Failed to evaluate an expression node (this includes exceptions thrown by user code called from the expression, e.g. a property access on `null`)
 - **ContextEvaluationError**: Failed to evaluate a with expression
 - **TransformationError**: Failed to transform the DSL
-- **DslParserError**: The TestyDSL parser failed
 - **BadValidationExpressionError**: The validation expression is malformed (e.g., no root node)
 - **UnexpectedError**: An unexpected error occurred
 
@@ -565,7 +563,6 @@ const ErrorCodes = {
   INTERNAL_ERROR: "INTERNAL_ERROR",
   UNEXPECTED_INTERNAL_ERROR: "UNEXPECTED_INTERNAL_ERROR",
   NODE_EVALUATION_INTERNAL_ERROR: "NODE_EVALUATION_INTERNAL_ERROR",
-  DSL_PARSER_INTERNAL_ERROR: "DSL_PARSER_INTERNAL_ERROR",
   TRANSFORMATION_INTERNAL_ERROR: "TRANSFORMATION_INTERNAL_ERROR",
   CONTEXT_EVALUATION_INTERNAL_ERROR: "CONTEXT_EVALUATION_INTERNAL_ERROR",
   BAD_VALIDATION_EXPRESSION_INTERNAL_ERROR: "BAD_VALIDATION_EXPRESSION_INTERNAL_ERROR",

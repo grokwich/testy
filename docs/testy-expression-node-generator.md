@@ -51,17 +51,10 @@ The expression-level wrapper (code, loc, nodes, isContextArrow) is not produced 
 
 ### 1. Entry Point
 
-```typescript
-// layer3/index.ts – convenience wrapper with a fresh generator (IDs start at 1)
-export function buildExpressionNodes(
-  source: string,
-  options: { isContextArrow?: boolean } = {}
-): { nodes: Record<number, ExprNode>; rootId: number } {
-  const generator = new ExprNodeGenerator();
-  return generator.generateNodes(source, options);
-}
+A fresh `ExprNodeGenerator` starts IDs at 1; `compileTestyAST` (Layer 4) uses one generator for the validation and all `.with()` expressions so IDs stay unique.
 
-// layer3/expr-generator.ts
+```typescript
+// layer3/expr-generator.ts (re-exported from layer3/index.ts)
 export class ExprNodeGenerator {
   private nodes: Record<number, ExprNode> = {};
   private nextId = 1;   // NOT reset between generateNodes() calls
@@ -154,7 +147,7 @@ In context arrow mode only the `ctx` node reads from the context (`(ctx, res) =>
 
 ## Expression Types
 
-The examples below show the generated nodes (from `buildExpressionNodes`, `absLoc`/`babelExpr` omitted) together with the evaluator that Layer 5 emits for each node.
+The examples below show the generated nodes (from a fresh `new ExprNodeGenerator().generateNodes(...)`, `absLoc`/`babelExpr` omitted) together with the evaluator that Layer 5 emits for each node.
 
 ### 1. Binary Expressions
 
@@ -244,7 +237,7 @@ In context arrow mode, the `ctx` identifier node returns the context object (the
 
 ### 2. Property Access
 
-Member expressions read the already-evaluated object from `res`. Access is not guarded: if the object is `null`/`undefined`, the native `TypeError` is thrown and wrapped by the runtime in a `NodeEvaluationError`. (The `propAccess()` helper in `@cmdr-dev/testy-core` is not used by generated evaluators.)
+Member expressions read the already-evaluated object from `res`. Access is not guarded: if the object is `null`/`undefined`, the native `TypeError` is thrown and wrapped by the runtime in a `NodeEvaluationError`.
 
 ```typescript
 (ctx, res) => res[2].profile
@@ -319,7 +312,7 @@ See [Runtime Expression Verification](./testy-target-validation.md).
 const expr = "user.profile.age >= config.minAge";
 
 // Generated nodes
-const { nodes, rootId } = buildExpressionNodes(expr);
+const { nodes, rootId } = new ExprNodeGenerator().generateNodes(expr);
 
 // Result (rootId = 1)
 {
@@ -346,7 +339,7 @@ const { nodes, rootId } = buildExpressionNodes(expr);
 const expr = "ctx.userAge >= ctx.minAge";
 
 // Generated nodes
-const { nodes, rootId } = buildExpressionNodes(expr, { isContextArrow: true });
+const { nodes, rootId } = new ExprNodeGenerator().generateNodes(expr, { isContextArrow: true });
 
 // Result (rootId = 1) – each `ctx` identifier is its own node
 {

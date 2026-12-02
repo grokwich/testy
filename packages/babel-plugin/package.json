@@ -30,8 +30,7 @@
     "devDependencies": {
         "@babel/generator": "^7.27.1",
         "@cmdr-dev/testy-runtime": "workspace:*",
-        "@cmdr-dev/testy-test-utils": "workspace:*",
-        "@types/babel__generator": "^7.27.0"
+        "@cmdr-dev/testy-test-utils": "workspace:*"
     },
     "peerDependencies": {
         "@babel/core": "^7.0.0"

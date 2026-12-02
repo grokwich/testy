@@ -51,7 +51,7 @@ flowchart TD
 
 **Key Components**:
 - TestyDSL parser (`babelToTestyAST`)
-- Testy call and binding detection (`findTestyCalls`, `isTestyCall` in `ast-finder.ts`), driven by the `babel` configuration section; module patterns and function names match exactly, never by substring (`matchesModulePattern`)
+- Testy call and binding detection (`isTestyCall` in `ast-finder.ts`), driven by the `babel` configuration section; module patterns and function names match exactly, never by substring (`matchesModulePattern`)
 
 **Packages**:
 - `@cmdr-dev/testy-babel-plugin` (`layer2/` directory)
@@ -74,7 +74,7 @@ A set of Expression Nodes are built for the testy() expression and each of the w
 **Output**: Expression nodes with parent references (no evaluator functions yet; those are generated in Layer 5).
 
 **Key Components**:
-- Expression generator (`buildExpressionNodes`, `ExprNodeGenerator`)
+- Expression generator (`ExprNodeGenerator.generateNodes`)
 - Parent-child relationship establishment
 - Global ID sequencing: one `ExprNodeGenerator` is shared for the testy() expression and all with() expressions of a call, so node IDs are unique across the whole target
 
@@ -187,7 +187,7 @@ graph TD
     F --> B
 ```
 
-(Simplified: `cli` also depends on `core` and `shared`, `test-integration` on `core` and `shared`, `test-utils` on `shared`, `test-fixtures` on `core`; `babel-plugin` has dev-dependencies on `runtime` and `test-utils`. See `deps.dot` at the repository root.)
+(Simplified: `cli` also depends on `shared`, `test-integration` on `core` and `shared`, `test-utils` on `shared`; `babel-plugin` has dev-dependencies on `runtime` and `test-utils`. See `deps.dot` at the repository root.)
 
 ### Package Responsibilities
 
@@ -223,8 +223,8 @@ graph TD
 7. **@cmdr-dev/testy-cli**:
    - Command-line wrapper around the Babel plugin (Layers 2-5) for transforming files, plus `config init`
 
-8. **@cmdr-dev/testy-test-utils** / **@cmdr-dev/testy-test-fixtures**:
-   - Test helpers and DSL fixtures used by tests
+8. **@cmdr-dev/testy-test-utils**:
+   - Test helpers used by tests
 
 ## Transformation Flow Example
 

@@ -465,43 +465,6 @@ export class ExprNodeGenerator {
         return null;
     }
 
-    /**
-     * Find a child node of a specific type.
-     *
-     * @param parentId The parent node ID
-     * @param nodeType The node type to find
-     * @returns The found node with its ID, or null if not found
-     */
-    private findChildNodeByType(parentId: number, nodeType: string): { id: number; node: ExprNode } | null {
-        for (const [nodeId, node] of Object.entries(this.nodes)) {
-            if (node.parent === parentId && node.nodeType === nodeType) {
-                return { id: parseInt(nodeId, 10), node };
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Find the first child node of a parent.
-     *
-     * @param parentId The parent node ID
-     * @returns The found node with its ID, or null if not found
-     */
-    private findChildNodeByParent(parentId: number): { id: number; node: ExprNode } | null {
-        // Find all children and return the first one (typically the object in a member expression)
-        const children: { id: number; node: ExprNode }[] = [];
-
-        for (const [nodeId, node] of Object.entries(this.nodes)) {
-            if (node.parent === parentId) {
-                children.push({ id: parseInt(nodeId, 10), node });
-            }
-        }
-
-        // Sort by ID to get the first child (object comes before property in processing order)
-        children.sort((a, b) => a.id - b.id);
-
-        return children.length > 0 ? children[0] : null;
-    }
 
     /**
      * Convert Babel's line/column position to a character offset in the original source.

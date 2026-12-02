@@ -198,17 +198,6 @@ export function formatContextExpression(value: any): string {
 }
 
 /**
- * Format context value line
- */
-export function formatContextValue(key: string, value: any, dumpSection: string[]): string {
-    const valueInfo = formatValue(value);
-    if (valueInfo.shouldDump) {
-        dumpSection.push(formatDumpValue(key, value));
-    }
-    return `${key} = ${valueInfo.formatted}`;
-}
-
-/**
  * Format context value line with colors
  */
 export function formatContextValueColored(key: string, value: any, dumpSection: string[], colors: any): string {

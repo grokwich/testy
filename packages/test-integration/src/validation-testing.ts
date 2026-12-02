@@ -6,13 +6,29 @@
  */
 
 import { ValidationError } from '@cmdr-dev/testy-core';
-import { utils } from '@cmdr-dev/testy-babel-plugin';
+import { transformSync } from '@babel/core';
+import testyPlugin from '@cmdr-dev/testy-babel-plugin';
 import { evalTransformedJSCode } from './eval-transformed-code.js';
 
-// Define interface locally to avoid circular dependencies
 interface PluginOptions {
     moduleFormat?: 'esm' | 'cjs';
     includeImports?: boolean;
+}
+
+/**
+ * Transform DSL code with the Testy Babel plugin and return the generated code.
+ */
+function transformJsCode(dslCode: string, pluginOptions: PluginOptions): string {
+    const result = transformSync(dslCode, {
+        plugins: [[testyPlugin, pluginOptions]],
+        filename: 'transform_dsl_to_testy_code.cjs',
+        configFile: false,
+        babelrc: false
+    });
+    if (!result || !result.code) {
+        throw new Error(`Babel transformation failed: ${dslCode}`);
+    }
+    return result.code;
 }
 
 /**
@@ -31,7 +47,7 @@ export function expectTransformEvalToSucceed(
         moduleFormat: 'cjs',
         includeImports: false  // Let evalTransformedJSCode handle dependencies
     };
-    const transformedJS = utils.transformJsCode(dslCode, pluginOptions);
+    const transformedJS = transformJsCode(dslCode, pluginOptions);
 
     // Execute using the unified utility
     return evalTransformedJSCode(transformedJS, {

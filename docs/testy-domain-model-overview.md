@@ -191,8 +191,8 @@ The Testy system is organized into several packages, each responsible for specif
 5. **@cmdr-dev/testy-test-integration**:
    - Integration tests for the full pipeline and the formatters (private, not published)
 
-6. **@cmdr-dev/testy-test-utils** and **@cmdr-dev/testy-test-fixtures**:
-   - Test helpers (Babel parsing helpers, logger spies, ANSI helpers) and DSL fixtures
+6. **@cmdr-dev/testy-test-utils**:
+   - Test helpers (Babel parsing helpers, logger spies, ANSI helpers)
 
 7. **@cmdr-dev/testy-shared**:
    - Shared utilities used by multiple packages; has no dependency on other Testy packages
@@ -227,9 +227,9 @@ The Testy system is organized into several packages, each responsible for specif
 ### Transform Functions
 
 - **parseJavascript(js_source: string): BabelAST**: Parses JavaScript source code into a Babel-AST (test helper in `@cmdr-dev/testy-test-utils`; the plugin itself receives the AST from Babel).
-- **isTestyCall(path: NodePath): boolean** / **findTestyCalls(ast: File): NodePath<CallExpression>[]**: Identify testy() call sites (Layer 2, `ast-finder.ts`).
+- **isTestyCall(path: NodePath): boolean**: Identifies testy() call sites (Layer 2, `ast-finder.ts`).
 - **babelToTestyAST(path: NodePath<CallExpression>): TestyAST**: Extracts the TestyAST structure from a testy() call and its `.msg()/.with()/.throws()` chain (Layer 2); throws a `DslSyntaxError` (`Invalid Testy call: ...`) for a malformed call.
-- **buildExpressionNodes(source: string, options?: { isContextArrow?: boolean }): { nodes: ExprNodes; rootId: number }**: Builds expression nodes from a JavaScript expression string (Layer 3, wraps `ExprNodeGenerator`).
+- **ExprNodeGenerator.generateNodes(source: string, options?: { isContextArrow?: boolean }): { nodes: ExprNodes; rootId: number }**: Builds expression nodes from a JavaScript expression string (Layer 3); one generator instance keeps node IDs unique across calls.
 - **compileTestyAST(testyAST: TestyAST, suppressErrors?: boolean): TestyTarget**: Generates all expression nodes (with globally unique IDs) and builds the TestyTarget (Layer 4; used by the plugin with `suppressErrors = false`, so errors fail the build).
 - **buildTestyTarget(testyAST: TestyAST, testyExprNodes: ExprNodes, withExprNodes: ExprNodes[], suppressErrors?: boolean): TestyTarget**: Builds a TestyTarget from a TestyAST and pre-built expression nodes (Layer 4).
 - **targetToScriptAST(testyTarget: TestyTarget): ObjectExpression**: Transforms a TestyTarget into the Babel-AST of a TestyScript object literal, generating the evaluator functions (Layer 5).
@@ -240,4 +240,4 @@ The Testy system is organized into several packages, each responsible for specif
 - **TestyError**: Base class for all Testy errors (carries an `ErrorCode` `code` and optional `details`).
 - **ValidationError**: Error thrown when an invariant is violated (extends `TestyError` directly; code `VALIDATION_ERROR`).
 - **UserError**: Abstract base class for errors caused by incorrect usage of the Testy API (`DslSyntaxError`, `ExpressionSyntaxError`, `ContextError`).
-- **InternalError**: Abstract base class for errors caused by internal issues in the Testy system (`UnexpectedError`, `NodeEvaluationError`, `DslParserError`, `TransformationError`, `ContextEvaluationError`, `BadValidationExpressionError`).
+- **InternalError**: Abstract base class for errors caused by internal issues in the Testy system (`UnexpectedError`, `NodeEvaluationError`, `TransformationError`, `ContextEvaluationError`, `BadValidationExpressionError`).

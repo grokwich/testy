@@ -19,7 +19,6 @@
     },
     "dependencies": {
         "@cmdr-dev/testy-core": "workspace:*",
-        "@cmdr-dev/testy-shared": "workspace:*",
-        "chalk": "^5.4.1"
+        "@cmdr-dev/testy-shared": "workspace:*"
     }
 }

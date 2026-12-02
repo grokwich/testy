@@ -63,7 +63,6 @@ testy-cli config init --format ts
 
 ### Development-only packages (not published)
 - `@cmdr-dev/testy-test-utils`: test helpers (`parseJavascript`, `findFirstCallExpression`, `findCallExpression`, `withLogSpies`, `stripAnsi`, `hasAnsiColors`, ...)
-- `@cmdr-dev/testy-test-fixtures` (`"private": true`): DSL source fixtures (`src/dsl/basic`, `src/dsl/context`, `src/dsl/errors`)
 - `@cmdr-dev/testy-test-integration` (`"private": true`): cross-package integration and end-to-end tests
 
 The repository root `package.json` is named `testy-monorepo` (private); it is not a published package.
@@ -117,7 +116,6 @@ graph TD
     E --> D
     
     F[@cmdr-dev/testy-cli] --> E
-    F --> C
     F --> D
     
     B --> C
